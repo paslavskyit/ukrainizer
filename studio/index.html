@@ -225,7 +225,7 @@ function liveHTML(a){if(!a)return"";const pv=a.total?a.done/a.total:null,h=a.cla
   <div class="small muted">${ago(h.age)} тому${a.term?" · сесія у вкладці Claude":" · сесія у вікні терміналу"}</div></div>${a.term&&TAB!=="claude"?`<button onclick="setTab('claude')">${I.term}До Claude</button>`:""}</div>`;
  if(a.live)return `<div class="live"><span class="spin"></span><div style="flex:1"><div><b>Claude працює</b> · ${esc(a.label||"робота над проєктом")}${a.total?` — готово ${a.done} з ${a.total} частин`:""}${a.note?` · ${esc(a.note)}`:""}</div>
   <div class="lbar ${pv==null?"ind":""}"><i style="width:${pv==null?35:Math.max(3,pv*100)}%"></i></div>
-  <div class="small muted">${a.agents_active?`активних помічників: <b style="color:var(--text)">${a.agents_active}</b>${a.agents_total?" із "+a.agents_total:""} · `:""}остання дія ${ago(a.age)} тому · оновлюється само</div></div></div>`;
+  <div class="small muted">${a.agents_active?`активних помічників: <b style="color:var(--text)">${a.agents_active}</b>${a.agents_total?" із "+a.agents_total:""} · `:""}остання дія ${ago(a.age)} тому · оновлюється автоматично</div></div></div>`;
  if(a.stage&&a.total&&a.done<a.total)return `<div class="live paused"><span class="icn">⏸</span><div style="flex:1"><div><b>Призупинено</b> · ${esc(a.label)} — готово ${a.done} з ${a.total} частин</div>
   <div class="lbar"><i style="width:${Math.max(3,pv*100)}%"></i></div><div class="small muted">остання активність ${ago(a.age)} тому — продовжіть сесію Claude Code, щоб доробити етап</div></div></div>`;
  return"";}
@@ -259,7 +259,7 @@ async function select(id){if(CUR!==id&&edDirty()){toast("Спершу збере
  try{DET=await api("/api/project?id="+encodeURIComponent(id));renderMain();}catch(e){$("main").innerHTML=`<div class="empty bad">${esc(e.message)}</div>`;}}
 
 function renderMain(keepHero){const d=DET,p=d.project,st=d.stats,im=d.images;
- const w=d.source_words?fmt(d.source_words)+" слів":"обсяг — після розвідки";
+ const w=d.source_words?fmt(d.source_words)+" слів":"обсяг — після аналізу";
  const oldBg=keepHero&&document.querySelector(".hero .bg.in");
  $("main").innerHTML=`<div class="hero ${TAB==="editor"||TAB==="claude"||!im.hero?"compact ":""}${oldBg?"":"loading"}"><div class="bg ${oldBg?"in":""}" id="herobg" ${oldBg?`style="background-image:url('${img(im.hero)}')"`:""}></div><div class="in">
   ${im.logo?fadeImg(im.logo,"logo"):`<h1>${esc(p.title)}</h1>`}
@@ -283,7 +283,7 @@ function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats,ov=d.over
  const line=(label,val,js,cls="")=>`<div class="kv ${js?"click":""}" ${js?`onclick="${js}"`:""}><span>${label}</span><b class="${cls}">${val}</b></div>`;
  /* next step: one suggestion with one action */
  let nx;
- if(!started)nx=[`Почніть із розвідки: Claude знайде тексти гри, порахує обсяг і витрати.`,act("claudeGo(false)",I.term+"Запустити Claude","primary")];
+ if(!started)nx=[`Почніть з аналізу гри: Claude знайде тексти, порахує обсяг і витрати.`,act("claudeGo(false)",I.term+"Запустити Claude","primary")];
  else if(!ov.editable&&trp<.999)nx=[`Переклад ще не зібрано${ov.draft?" — є чернетки перекладачів":""}. Продовжіть роботу з Claude.`,act("claudeGo(true)",I.term+"Продовжити з Claude","primary")];
  else if(c.todo)nx=[`Неперекладених рядків: ${fmt(c.todo)}.`,act("edGoFilter('todo')",I.edit+"Відкрити в редакторі","primary")];
  else if(ov.unbuilt)nx=[`${ov.unbuilt} ${plural(ov.unbuilt,"ваша правка ще не в грі","ваші правки ще не в грі","ваших правок ще не в грі")} — мод треба перезібрати.`,act("claudeTask(buildPrompt())",I.term+"Перезібрати мод з Claude","primary")];
@@ -293,7 +293,7 @@ function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats,ov=d.over
  else nx=[`Усе зроблено: реліз v${esc(pk.version)} відповідає перекладу${c.warn?` (рядків з попередженнями: ${fmt(c.warn)} — можна переглянути)`:""}.`,c.warn?act("edGoFilter('warn')",I.edit+"Переглянути"):""];
  /* tiles */
  const tTr=`<div class="card"><h3>Переклад</h3>${started?`<div class="big">${pct(trp)}</div>${bar(trp)}
-   <div class="small muted" style="margin-top:5px">${fmt(st.tr_lines)} з ${fmt(st.lines||0)} рядків · ${fmt(st.words||(st.quick&&st.quick.words)||0)} англ. слів${ov.draft&&!ov.editable?" · чернетки":""}</div>`:`<div class="muted">Обсяг порахує Claude на етапі розвідки.</div>`}</div>`;
+   <div class="small muted" style="margin-top:5px">${fmt(st.tr_lines)} з ${fmt(st.lines||0)} рядків · ${fmt(st.words||(st.quick&&st.quick.words)||0)} англ. слів${ov.draft&&!ov.editable?" · чернетки":""}</div>`:`<div class="muted">Обсяг порахує Claude на етапі аналізу.</div>`}</div>`;
  const tQ=`<div class="card"><h3>Якість</h3>${st.lines?line("Неперекладені",fmt(c.todo||0),c.todo?"edGoFilter('todo')":"",c.todo?"warn":"ok")
    +line("З попередженнями",fmt(c.warn||0),c.warn?"edGoFilter('warn')":"",c.warn?"warn":"ok")
    +line("Змінено на перевірках",fmt(c.reviewed||0),c.reviewed?"edGoFilter('reviewed')":"")
@@ -305,7 +305,7 @@ function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats,ov=d.over
    <div style="margin-top:7px">${ov.unbuilt?line("Ще не в грі",fmt(ov.unbuilt),"claudeTask(buildPrompt())","warn")+`<div class="small muted">клік — Claude перезбере мод</div>`:ov.edits?line("Усі вже в грі","✓","","ok"):act("edGo('')",I.edit+"Відкрити редактор")}</div></div>`;
  /* game */
  const refs=ov.refs||[],refTxt=refs.includes("pl")?'<span class="ok">польська — головна довідка</span>':refs.includes("cs")?'<span class="warn">чеська (польської немає)</span>':refs.includes("ru")?'<span class="warn">лише російська (запасна)</span>':'<span class="muted">ще не визначено</span>';
- const langs=sc&&sc.langs.length?sc.langs.map(l=>`<span class="lang ${l==="pl"?"ref":l==="uk"?"uk":""}">${l}${l==="uk"?" · вже є?":""}</span>`).join(""):`<span class="muted small">у архівах рушія — стануть відомі після розвідки</span>`;
+ const langs=sc&&sc.langs.length?sc.langs.map(l=>`<span class="lang ${l==="pl"?"ref":l==="uk"?"uk":""}">${l}${l==="uk"?" · вже є?":""}</span>`).join(""):`<span class="muted small">у архівах рушія — стануть відомі після аналізу</span>`;
  const game=`<div class="card"><h3>Гра</h3><div style="font-weight:600;margin-bottom:2px">${esc(p.title)}</div>
    <div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px" title="${esc(p.game_path||"")}">${esc(p.game_path||"шлях не вказано")}</div>
    ${line("Магазин",esc([(p.store||"тека").toUpperCase(),p.store==="steam"&&p.appid?"app "+p.appid:"",d.build?"збірка "+d.build:""].filter(Boolean).join(" · ")))}
@@ -336,7 +336,7 @@ let sTimer;function renderStrings(){const st=DET.stats,stg=st.stages,trp=st.word
   <div class="card"><h3>Рядків</h3><div class="big">${fmt(st.lines)}</div><div class="muted small">з текстом для перекладу</div></div>
   <div class="card"><h3>Слів (англ.)</h3><div class="big">${st.has_source?fmt(st.words):"—"}</div><div class="muted small">українською: ${fmt(st.uk_words)}</div></div>
   <div class="card"><h3>Перекладено</h3><div class="big">${pct(trp)}</div>${bar(trp)}<div class="muted small" style="margin-top:4px">${fmt(st.tr_lines)} рядків · ${fmt(st.tr_words)} слів</div></div>
-  <div class="card"><h3>Перевірки</h3>${sline("Літературна редактура",stg.edit,"edit")}${sline("Коректура",stg.proof,"proof")}${sline("Чоловічі й жіночі форми",stg.gender,"gender")}</div></div>
+  <div class="card"><h3>Перевірки</h3>${sline("Літературна редактура",stg.edit,"edit")}${sline("Коректура",stg.proof,"proof")}${sline("Рід персонажів",stg.gender,"gender")}</div></div>
  <div class="card"><div class="rowflex" style="margin-bottom:7px"><h3 style="margin:0;margin-right:auto">Розділи гри</h3><button class="primary" onclick="edGo('')">${I.edit}Відкрити редактор</button></div>
   <table><tr><th>Розділ <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">— клік відкриває його в редакторі</span></th><th class="num">Рядків</th><th class="num">Слів</th><th style="width:34%">Перекладено</th></tr>
   ${st.groups.map(g=>{const x=g.words?g.tr_words/g.words:0,real=g.name!=="Інше";return `<tr class="${real?"grp":""}" ${real?`onclick="edGo(${esc(JSON.stringify(g.name))})"`:""}><td>${esc(g.name)}</td><td class="num">${fmt(g.lines)}</td><td class="num">${fmt(g.words)}</td><td><div class="rowflex">${bar(x).replace('class="bar"','class="bar" style="flex:1"')}<span class="small muted">${pct(x)}</span></div></td></tr>`}).join("")}</table></div>`;}

@@ -52,12 +52,12 @@ PRICES = {
 MODEL_KEY = {'claude-opus-5-5': 'opus', 'claude-sonnet-5-5': 'sonnet', 'claude-fable-5-2': 'fable', 'claude-haiku-5-5': 'haiku'}
 
 ROLES = [  # key, Ukrainian label
-    ('main', 'Координація: розвідка, шрифти, тести, збірка, реліз'),
+    ('main', 'Координація: аналіз гри, шрифти, тести, збірка, реліз'),
     ('tr', 'Переклад'),
     ('au', 'Аудит глосарія'),
     ('ed', 'Літературна редактура'),
     ('pr', 'Коректура'),
-    ('ge', 'Перевірка чоловічих і жіночих форм'),
+    ('ge', 'Перевірка роду персонажів'),
 ]
 # coordinator (1-hour cache writes): write, read, out tokens
 MAIN = {'simple': (500e3, 35e6, 160e3), 'medium': (800e3, 46e6, 205e3), 'complex': (1.45e6, 80e6, 284e3)}

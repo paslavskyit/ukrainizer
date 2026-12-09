@@ -193,7 +193,7 @@ def detect_engine(path):
     if g('renpy', 'game/*.rpa'): return "Ren'Py", ['renpy']
     if g('www/js/rpg_core.js', 'js/rmmz_core.js'): return 'RPG Maker MV/MZ', ['js/rpg_core']
     if g('Game.rgss3a'): return 'RPG Maker VX Ace', ['Game.rgss3a']
-    return 'Невідомо', ['потрібна розвідка']
+    return 'Невідомо', ['потрібен аналіз гри']
 
 
 def scan_game(path):
@@ -651,8 +651,8 @@ def check_text(body):
 
 
 PARTS = [('translate', 'batches', 'out'), ('edit', 'review', 'review_out'), ('proof', 'proof', 'proof_out'), ('gender', 'gender', 'gender_out')]
-STAGES = [('recon', 'Розвідка'), ('test_mod', 'Тестовий мод'), ('glossary', 'Глосарій'), ('translate', 'Переклад'),
-          ('edit', 'Редактура'), ('proof', 'Коректура'), ('gender', 'Чоловічі й жіночі форми'), ('release', 'Реліз')]
+STAGES = [('recon', 'Аналіз'), ('test_mod', 'Тестовий мод'), ('glossary', 'Глосарій'), ('translate', 'Переклад'),
+          ('edit', 'Редактура'), ('proof', 'Коректура'), ('gender', 'Рід персонажів'), ('release', 'Реліз')]
 STAGE_LABEL = dict(STAGES) | {'audit': 'Аудит глосарія', 'build': 'Збірка мода', 'fonts': 'Шрифти', 'idle': 'Очікування'}
 LIVE_SEC = 150
 
@@ -778,7 +778,7 @@ def activity(pid):
          'session': ca['session'] if ca else None, 'stage': None, 'label': '', 'done': None, 'total': None, 'note': '',
          'claude': hs, 'term': term_running(p['id'])}
     if isinstance(stj, dict) and st_age is not None and st_age < 1800 and stj.get('stage') not in (None, 'idle', 'done'):
-        a.update(stage=stj['stage'], label=stj.get('label') or STAGE_LABEL.get(stj['stage'], stj['stage']),
+        a.update(stage=stj['stage'], label=STAGE_LABEL.get(stj['stage']) or stj.get('label') or stj['stage'],  # Studio's own names win over Claude's label
                  done=stj.get('done'), total=stj.get('total'), note=stj.get('note') or '')
     else:
         open_parts = [(v['last'], k) for k, v in pr.items() if v['total'] and v['done'] < v['total']]
@@ -1003,7 +1003,7 @@ def details(pid):
     if not src_words and we:
         src_words = we if isinstance(we, int) else we.get('total') or sum(
             v for k, v in we.items() if isinstance(v, int) and 'unique' not in k.lower() and k.lower() != 'legal')
-        st['quick'] = {'words': src_words, 'lines': 0, 'file': 'project.json (розвідка)'}
+        st['quick'] = {'words': src_words, 'lines': 0, 'file': 'project.json (аналіз)'}
     if not src_words and p.get('game_path'):
         q = quick_source_words(p['game_path'])
         if q: src_words = q[0]; st['quick'] = {'words': q[0], 'lines': q[1], 'file': q[2]}
@@ -1070,7 +1070,7 @@ def run_script(args, timeout=600):
 
 def estimate(pid, cx):
     p = load_project(pid); d = details(pid); w = d['source_words']
-    if not w: return 'Обсяг тексту ще невідомий — Claude порахує його на етапі розвідки.'
+    if not w: return 'Обсяг тексту ще невідомий — Claude порахує його на етапі аналізу.'
     return run_script([os.path.join(SKILL, 'scripts', 'cost_estimate.py'), 'estimate', str(w), '--complexity', cx])
 
 
