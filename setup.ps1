@@ -4,7 +4,9 @@
 #   1) створює середовище Python venv_uk і ставить пакети з requirements.txt;
 #   2) підключає скіл до Claude Code: %USERPROFILE%\.claude\skills\ukrainizer -> посилання на теку skill\ цього репо
 #      (стара окрема копія скіла, якщо була, переноситься в %USERPROFILE%\.claude\ukrainizer-skill-backup-<дата>);
-#   3) перевіряє все разом (tools\check_env.py).
+#   3) pyright для плагіна pyright-lsp (якщо є Node.js);
+#   4) збирає вікно Studio з акрилом Windows 11 (studio\shell\build.ps1);
+#   5) перевіряє все разом (tools\check_env.py).
 # Повторний запуск безпечний: лише доставляє те, чого бракує.
 param([switch]$NoSkillLink)
 
@@ -127,7 +129,12 @@ if (Get-Command pyright-langserver -ErrorAction SilentlyContinue) {
     Warn 'немає Node.js — пропущено (pyright потрібен лише тим, хто змінює код Studio чи скіла)'
 }
 
-# ---------------------------------------------------------------- 4. перевірка
+# ---------------------------------------------------------------- 4. вікно Studio (C#, акрил Windows 11)
+Step 'Вікно ЇҐЄ Studio з акрилом Windows 11'
+try { Ok (& (Join-Path $Root 'studio\shell\build.ps1')) }
+catch { Warn "не зібрано ($($_.Exception.Message)) — Studio відкриватиметься у вікні Edge, як раніше" }
+
+# ---------------------------------------------------------------- 5. перевірка
 Step 'Перевірка'
 & $Py -I (Join-Path $Root 'tools\check_env.py')
 if ($LASTEXITCODE -ne 0) { Fail 'Перевірка не пройшла — див. рядки з XX.' }

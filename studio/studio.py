@@ -9,7 +9,7 @@ overrides.json next to it (dict {key: uk} or list [{id, uk, why}] — whatever t
 `pipeline.py apply` keeps it; every edit is also logged in <project>/studio_edits.jsonl. Dictionary checks run in
 a long-lived helper (spell_worker.py) inside venv_uk.
 """
-import ast, fnmatch, glob, html, json, os, re, secrets, subprocess, sys, threading, time, webbrowser, zipfile
+import ast, fnmatch, glob, html, json, os, re, secrets, shutil, subprocess, sys, threading, time, webbrowser, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -54,6 +54,7 @@ if sys.stdout is None: sys.stdout = open(os.devnull, 'w')
 if sys.stderr is None: sys.stderr = open(os.path.join(HERE, 'studio.log'), 'a', encoding='utf-8')
 sys.path.insert(0, os.path.join(SKILL, 'scripts'))
 import pipeline as PL  # noqa: E402  the skill's pipeline: one atomic JSON writer and one placeholder rule for both
+import conpty  # noqa: E402  built-in terminal (Windows pseudo console)
 _cache, _last_ping = {}, [time.time(), False]
 _clients, _clients_lock = {}, threading.Lock()  # open Studio windows: client id -> last ping time
 CLIENT_ALIVE = 75  # pages ping every 30 s
@@ -734,8 +735,8 @@ def first_prompt(f):
             if t: break
     except OSError:
         pass
-    if t: _prompt_cache[f] = t.lower()
-    return t.lower()
+    if t: _prompt_cache[f] = t
+    return t
 
 
 def project_sessions(p):
@@ -744,7 +745,7 @@ def project_sessions(p):
     if gp: keys += [gp.lower().rstrip('\\/'), os.path.basename(gp.rstrip('\\/')).lower()]
     out = []
     for f in glob.glob(os.path.expanduser('~/.claude/projects/*/*.jsonl')):
-        fp = first_prompt(f)
+        fp = first_prompt(f).lower()
         if fp and any(k and len(k) > 3 and k in fp for k in keys): out.append(f)
     return out
 
@@ -770,8 +771,12 @@ def activity(pid):
     ages = [a for a in (ca and ca['age'], st_age, now - file_last if file_last else None) if a is not None]
     age = min(ages) if ages else None
     live = bool(age is not None and age < LIVE_SEC)
+    hs = hook_state(p)
+    if hs and hs['state'] == 'working': live = True
+    elif hs and (age is None or hs['age'] <= age + 5): live = False  # Claude said it stopped after the last file change
     a = {'live': live, 'age': age, 'agents_active': ca['agents_active'] if ca else 0, 'agents_total': ca['agents_total'] if ca else 0,
-         'session': ca['session'] if ca else None, 'stage': None, 'label': '', 'done': None, 'total': None, 'note': ''}
+         'session': ca['session'] if ca else None, 'stage': None, 'label': '', 'done': None, 'total': None, 'note': '',
+         'claude': hs, 'term': term_running(p['id'])}
     if isinstance(stj, dict) and st_age is not None and st_age < 1800 and stj.get('stage') not in (None, 'idle', 'done'):
         a.update(stage=stj['stage'], label=stj.get('label') or STAGE_LABEL.get(stj['stage'], stj['stage']),
                  done=stj.get('done'), total=stj.get('total'), note=stj.get('note') or '')
@@ -802,7 +807,7 @@ def activity_all():
         for d in project_dirs():
             try:
                 a, _, _ = activity(os.path.basename(d))
-                res[os.path.basename(d)] = {k: a[k] for k in ('live', 'label', 'done', 'total', 'agents_active', 'age', 'stage')}
+                res[os.path.basename(d)] = {k: a[k] for k in ('live', 'label', 'done', 'total', 'agents_active', 'age', 'stage', 'claude', 'term')}
             except Exception:
                 pass
         return res
@@ -1010,8 +1015,12 @@ def details(pid):
     except Exception as e: ovw = {'error': f'{type(e).__name__}: {e}'}
     return {'project': {k: v for k, v in p.items()}, 'stats': st, 'scan': scan, 'pipeline': pipeline(p, st, pr, act), 'images': images(p),
             'release': rel, 'build': build, 'source_words': src_words, 'activity': act, 'hotfix': hf, 'versions': vers, 'overview': ovw,
-            'claude': f'Використай скіл ukrainizer для гри «{p["title"]}» ({p.get("game_path", "шлях не вказано")}). '
-                      f'Робоча тека проєкту: {p["dir"]}.'}
+            'claude': start_prompt(p)}
+
+
+def start_prompt(p):
+    return (f'Використай скіл ukrainizer для гри «{p["title"]}» ({p.get("game_path", "шлях не вказано")}). '
+            f'Робоча тека проєкту: {p["dir"]}.')
 
 
 def create(body):
@@ -1081,6 +1090,140 @@ def allowed_path(path):
     return any(r and path.startswith(os.path.normcase(os.path.abspath(r)) + os.sep) for r in roots)
 
 
+# ---------------------------------------------------------------- Claude Code: sessions, built-in terminal, Windows Terminal
+# Studio starts Claude with --settings <project>/studio_hooks.json: tools/claude_hook.py then writes claude_status.json
+# (what Claude is doing) and hands Claude studio_brief.md (the project state) at session start.
+HOOK = os.path.join(ROOT, 'tools', 'claude_hook.py')
+HOOK_EVENTS = ('SessionStart', 'UserPromptSubmit', 'Notification', 'Stop', 'SessionEnd')
+HOOK_STATE = {'UserPromptSubmit': 'working', 'Notification': 'waiting', 'Stop': 'idle', 'SessionStart': 'idle', 'SessionEnd': 'ended'}
+TERMS = {}  # project id -> conpty.Pty (one Claude terminal per project, alive while Studio runs)
+VENDOR = {'xterm.js': 'text/javascript; charset=utf-8', 'addon-fit.js': 'text/javascript; charset=utf-8', 'xterm.css': 'text/css; charset=utf-8'}
+SESSION_ID = re.compile(r'[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}')
+
+
+def claude_exe():
+    c = shutil.which('claude')
+    if not c: raise ValueError('Claude Code не знайдено (немає команди claude). Встановіть Claude Code і перезапустіть Studio.')
+    return ['cmd.exe', '/c', c] if c.lower().endswith(('.cmd', '.bat')) else [c]
+
+
+def hook_python():  # the hook prints its answer, so never pythonw (it has no stdout)
+    py = sys.executable; con = os.path.join(os.path.dirname(py), 'python.exe')
+    return con if os.path.basename(py).lower() == 'pythonw.exe' and os.path.exists(con) else py
+
+
+def session_cwd(f):
+    try:
+        with open(f, encoding='utf-8', errors='replace') as fh:
+            for i, line in enumerate(fh):
+                if i > 60: break
+                if '"cwd"' in line:
+                    try: return json.loads(line).get('cwd')
+                    except ValueError: pass
+    except OSError: pass
+    return None
+
+
+def sessions(p, n=8):
+    """Claude Code sessions of the project, newest first."""
+    fs = set(project_sessions(p))
+    st = jload(os.path.join(p['dir'], 'claude_status.json'), None)
+    if isinstance(st, dict) and st.get('transcript') and os.path.exists(st['transcript']): fs.add(st['transcript'])
+    return [{'id': os.path.splitext(os.path.basename(f))[0], 't': os.path.getmtime(f), 'cwd': session_cwd(f) or '',
+             'prompt': first_prompt(f)[:180]} for f in sorted(fs, key=os.path.getmtime, reverse=True)
+            if SESSION_ID.fullmatch(os.path.splitext(os.path.basename(f))[0])][:n]
+
+
+def hook_state(p):
+    st = jload(os.path.join(p['dir'], 'claude_status.json'), None)
+    if not isinstance(st, dict) or st.get('event') not in HOOK_STATE: return None
+    state, t = HOOK_STATE[st['event']], st.get('t') or 0
+    term = TERMS.get(p['id'])
+    if term is not None and term.alive and t < term.started: return None  # its session has not spoken yet
+    if term is not None and term.ended and term.ended >= t: state = 'ended'  # the built-in terminal was closed
+    tr = st.get('transcript') or ''
+    if state == 'working' and (not os.path.exists(tr) or time.time() - os.path.getmtime(tr) > 900):
+        return None  # no word from that session for 15 min: it was killed, the file-based guess is better
+    msg = st.get('message') or ''
+    text = {'working': 'Claude працює', 'idle': 'Claude відповів і чекає на нову команду', 'ended': 'Сесію Claude завершено',
+            'waiting': 'Claude просить дозволу на дію' if 'permission' in msg.lower() else 'Claude чекає на вашу відповідь'}[state]
+    return {'state': state, 'text': text, 'age': time.time() - t, 'session': st.get('session')}
+
+
+def brief(pid):
+    """The project as Studio sees it, for Claude at session start (studio_brief.md)."""
+    d = details(pid); p, st, a = d['project'], d['stats'], d['activity']
+    ov = d['overview'] if not d['overview'].get('error') else {}
+    mark = {'done': 'готово', 'active': 'зараз', 'partial': 'розпочато', 'todo': 'ще ні'}
+    out = [f'# Стан проєкту за даними ЇҐЄ Studio, {time.strftime("%Y-%m-%d %H:%M")}',
+           f'Гра «{p["title"]}», рушій {p.get("engine") or "?"}. Тека гри: {p.get("game_path") or "не вказано"}. Робоча тека: {p["dir"]}.',
+           'Етапи: ' + '; '.join(s['name'] + ' — ' + (f'частин {s["done"]} з {s["total"]}' if s.get('total') else mark[s['state']])
+                                  for s in d['pipeline']) + '.']
+    if st['lines']: out.append(f'Перекладено рядків: {st["tr_lines"]} з {st["lines"]} ({st["tr_words"]} з {st["words"]} слів оригіналу).')
+    if a.get('stage') and a.get('total') and a['done'] < a['total']:
+        out.append(f'Незавершений етап: {a["label"]}, частин готово: {a["done"]} з {a["total"]}.')
+    if ov.get('edits'):
+        out.append(f'Рядків, які користувач виправив у Studio: {ov["edited_lines"]} ({EDITS_LOG}; правки вже в translation_uk.json '
+                   f'і overrides.json), з них ще не в збірці мода: {ov["unbuilt"]}. Ці правки не переписувати без питання.')
+    pk = d['release']['packages']
+    if pk:
+        hf = d['hotfix'] if isinstance(d['hotfix'], dict) and not d['hotfix'].get('error') else {}
+        out.append(f'Останній реліз: {pk[0]["name"]}' + (f' v{pk[0]["version"]}' if pk[0]['version'] else '')
+                   + (f', збірка гри {pk[0]["build"]}' if pk[0]['build'] else '') + (f'; зараз установлено збірку {d["build"]}' if d['build'] else '')
+                   + (f'. Наступний хотфікс: v{hf["next"]}' if hf.get('next') else '') + '.')
+    return '\n'.join(out) + '\n'
+
+
+def claude_argv(p, sid=None, prompt=None):
+    """-> (argv, cwd): resume session sid, or a new session with prompt (default: Studio's start prompt). Writes the brief and the hooks file."""
+    if sid and not SESSION_ID.fullmatch(sid): raise ValueError('Невідома сесія')  # never let text from the page become a CLI flag
+    d = p['dir']
+    with open(os.path.join(d, 'studio_brief.md'), 'w', encoding='utf-8') as f: f.write(brief(p['id']))
+    cmd = '"{}" -I "{}" "{}"'.format(*(x.replace('\\', '/') for x in (hook_python(), HOOK, d)))
+    hooks = os.path.join(d, 'studio_hooks.json')
+    PL.save(hooks, {'hooks': {e: [{'hooks': [{'type': 'command', 'command': cmd, 'timeout': 10}]}] for e in HOOK_EVENTS}})
+    argv = claude_exe() + ['--settings', hooks]
+    if not sid:
+        q = str(prompt or start_prompt(p))
+        if q.lstrip().startswith('-'): raise ValueError('Запит для Claude не може починатися з «-»')  # it would be read as a flag
+        if argv[0] == 'cmd.exe': q = re.sub(r'["%]', "'", q)  # claude.cmd: cmd.exe would act on " and % inside the prompt
+        return argv + [q], d
+    cwd = next((s['cwd'] for s in sessions(p, 100) if s['id'] == sid), '')
+    return argv + ['--resume', sid], cwd if os.path.isdir(cwd) else d  # a session resumes only in the folder it began in
+
+
+def claude_info(pid):
+    p = load_project(pid)
+    return {'sessions': sessions(p), 'running': term_running(pid), 'wt': bool(shutil.which('wt')), 'claude': bool(shutil.which('claude'))}
+
+
+def open_wt(body):
+    """Point 1: the session in a Windows Terminal tab (or a console window when Windows Terminal is missing)."""
+    p = load_project(body['id']); argv, cwd = claude_argv(p, body.get('session'))
+    wt = shutil.which('wt')
+    if wt: subprocess.Popen([wt, '-w', '0', 'nt', '-d', cwd, '--title', p['title']] + [x.replace(';', r'\;') for x in argv])
+    else: subprocess.Popen(argv, cwd=cwd, creationflags=subprocess.CREATE_NEW_CONSOLE)
+    return {'ok': True}
+
+
+def term_running(pid):
+    t = TERMS.get(pid); return bool(t and t.alive)
+
+
+def term_start(body):
+    p = load_project(body['id'])
+    if term_running(p['id']): return {'ok': True, 'already': True}
+    argv, cwd = claude_argv(p, body.get('session'), body.get('prompt'))
+    TERMS[p['id']] = conpty.Pty(argv, cwd, int(body.get('cols') or 120), int(body.get('rows') or 30))
+    return {'ok': True}
+
+
+def term(pid):
+    t = TERMS.get(pid)
+    if not t: raise ValueError('Термінал не запущено')
+    return t
+
+
 # ---------------------------------------------------------------- HTTP
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -1090,6 +1233,19 @@ class H(BaseHTTPRequestHandler):
             body = json.dumps(body, ensure_ascii=False).encode('utf-8') if ctype.startswith('application/json') else str(body).encode()
         self.send_response(code); self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'max-age=3600' if cache else 'no-store'); self.end_headers(); self.wfile.write(body)
+
+    def stream(self, t, pos):
+        """Terminal output as it comes (raw bytes, ends when the program exits). A newer stream of the same
+        terminal ends this one, so a closed page never keeps a thread."""
+        t.gen = my = getattr(t, 'gen', 0) + 1
+        self.send_response(200); self.send_header('Content-Type', 'application/octet-stream'); self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        try:
+            while t.gen == my:
+                pos, b = t.read_from(pos)
+                if b: self.wfile.write(b); self.wfile.flush()
+                elif not t.alive: break
+        except OSError: pass  # the page went away
 
     def guard(self, q):
         host = (self.headers.get('Host') or '').split(':')[0]
@@ -1130,7 +1286,11 @@ class H(BaseHTTPRequestHandler):
                 if f not in dict(RELEASE_TEXTS + OPTIONAL_TEXTS): return self.send(404, {'error': 'file'})
                 fp = os.path.join(p['dir'], 'release', f)
                 return self.send(200, {'text': open(fp, encoding='utf-8-sig').read() if os.path.exists(fp) else ''})
+            if u.path.startswith('/vendor/') and u.path[8:] in VENDOR:  # xterm.js for the built-in terminal
+                return self.send(200, open(os.path.join(HERE, 'vendor', u.path[8:]), 'rb').read(), VENDOR[u.path[8:]], cache=True)
             if u.path == '/api/app': return self.send(200, app_info())
+            if u.path == '/api/claude': return self.send(200, claude_info(a('id')))
+            if u.path == '/api/term/stream': return self.stream(term(a('id')), int(a('from', '0') or 0))
             if u.path == '/api/ping': client_ping(a('cid')); return self.send(200, {'ok': True})
             self.send(404, {'error': 'not found'})
         except KeyError as e: self.send(404, {'error': f'проєкт {e} не знайдено'})
@@ -1146,6 +1306,11 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/save': return self.send(*save_row(body))
             if u.path == '/api/check': return self.send(200, check_text(body))
             if u.path == '/api/trash': return self.send(200, trash_project(body))
+            if u.path == '/api/claude/wt': return self.send(200, open_wt(body))
+            if u.path == '/api/term/start': return self.send(200, term_start(body))
+            if u.path == '/api/term/input': term(body['id']).write(body.get('data', '')); return self.send(200, {'ok': True})
+            if u.path == '/api/term/resize': term(body['id']).resize(body['cols'], body['rows']); return self.send(200, {'ok': True})
+            if u.path == '/api/term/stop': term(body['id']).stop(); return self.send(200, {'ok': True})
             if u.path == '/api/hotfix': return self.send(200, hotfix_prompt(body))
             if u.path == '/api/pick_folder': return self.send(200, {'path': pick_folder()})
             if u.path == '/api/open':
@@ -1167,7 +1332,11 @@ def watchdog():
         if _last_ping[1] and time.time() - _last_ping[0] > 120: os._exit(0)
 
 
+SHELL = os.path.join(HERE, 'shell', 'bin', 'StudioShell.exe')  # built by setup.ps1 (studio/shell/build.ps1)
+
+
 def open_window(url):
+    if os.path.exists(SHELL) and '--edge' not in sys.argv: subprocess.Popen([SHELL, url]); return  # Windows 11 acrylic window
     edge = next((e for e in EDGE if os.path.exists(e)), None)
     if edge: subprocess.Popen([edge, f'--app={url}', '--window-size=1440,920'], creationflags=0x08000000)
     else: webbrowser.open(url)

@@ -20,5 +20,6 @@
 !/.claude/settings.json
 
 __pycache__/
+/studio/shell/bin/
 *.py[cod]
 *.log

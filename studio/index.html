@@ -4,7 +4,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d5fd1'/%3E%3Crect x='13.3' y='12' width='5.4' height='14.5' rx='1.6' fill='%23fff'/%3E%3Ccircle cx='10.7' cy='7.4' r='2.8' fill='%23ffd500'/%3E%3Ccircle cx='21.3' cy='7.4' r='2.8' fill='%23ffd500'/%3E%3C/svg%3E">
 <style>
 :root{--bg:#0f1115;--panel:#161920;--panel2:#1c2028;--line:#252a34;--line2:#323946;--text:#e6e8ed;--muted:#8f98a8;--yellow:#ffd500;--blue:#4a8dff;--brand:#1d5fd1;--green:#3ecf8e;--red:#ff6b6b;--orange:#ffa94d}
-*{box-sizing:border-box}html,body{margin:0;height:100%}
+*{box-sizing:border-box}html{color-scheme:dark;scrollbar-color:#3a404c transparent}html,body{margin:0;height:100%}
 body{font:13px/1.45 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);display:grid;grid-template-rows:1fr;overflow:hidden}
 button{font:inherit;font-size:12.5px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:7px;height:28px;padding:0 10px;cursor:pointer;display:inline-flex;align-items:center;white-space:nowrap;transition:background .15s,border-color .15s}
 button:hover{border-color:var(--line2);background:#242934}
@@ -161,6 +161,19 @@ tr.grp{cursor:pointer}tr.grp:hover td{background:#1b1f27}
 aside{display:flex;flex-direction:column}#side{flex:1 0 auto}
 .appver{display:flex;flex-direction:column;gap:6px;padding:10px 2px 2px;border-top:1px solid var(--line);margin-top:8px}.appver button{justify-content:center}.appver .ghost{color:var(--muted)}
 .dold{background:#3b2020;color:#ffb3b3;border-radius:3px;padding:0 2px;text-decoration:line-through;text-decoration-color:rgba(255,179,179,.45)}.dnew{background:#1c3329;color:#9ce8c2;border-radius:3px;padding:0 2px}
+.cl-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.cl-bar .st{margin-right:auto;display:flex;gap:7px;align-items:center;color:var(--muted);font-size:12.5px}
+.dotst{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}.dotst.working{background:var(--green)}.dotst.waiting{background:var(--orange)}.dotst.idle{background:var(--blue)}
+.term{border:1px solid var(--line);border-radius:10px;background:#0b0d10;padding:6px 2px 4px 10px;overflow:hidden;min-height:220px}
+.sess{display:flex;flex-direction:column;gap:6px}.srow{display:flex;gap:6px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.srow .pr{flex:1;min-width:0}.srow .ptx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Windows 11 acrylic: only inside the Studio window (studio/shell), the Edge fallback keeps solid colours */
+html.acrylic{--panel:rgba(255,255,255,.035);--panel2:rgba(255,255,255,.065);--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.13)}
+html.acrylic,html.acrylic aside,html.acrylic .hero{background:transparent}
+html.acrylic body{background:rgba(8,9,12,.76)}  /* dark glass: the system acrylic alone is light grey */
+html.acrylic main{background:rgba(8,9,12,.42)}  /* the content side darker still, for reading */
+html.acrylic .hero:after{display:none}html.acrylic .hero .bg{-webkit-mask-image:linear-gradient(#000 35%,transparent);mask-image:linear-gradient(#000 35%,transparent)}
+html.acrylic .dlg,html.acrylic .toast{background:#181b22}html.acrylic .term{background:rgba(0,0,0,.35)}
+html.acrylic button:hover,html.acrylic button.ghost:hover{background:rgba(255,255,255,.07)}
 </style></head><body>
 <div class="wrap"><aside><div class="side-top"><button class="primary" onclick="openNew()"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Новий проєкт</button></div><div id="side"></div><div id="appver" class="appver"></div></aside><main id="main"><div class="empty"><div class="spin"></div></div></main></div>
 
@@ -179,9 +192,10 @@ const TOKEN="__TOKEN__";
 const SVG=d=>`<svg class="ic" viewBox="0 0 24 24">${d}</svg>`;
 const I={plus:SVG('<path d="M12 5v14M5 12h14"/>'),folder:SVG('<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.2h7.5A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>'),term:SVG('<path d="M5 8l4 4-4 4M11 17h8"/>'),refresh:SVG('<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>'),eye:SVG('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),calc:SVG('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01"/>'),search:SVG('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'),
  copy:SVG('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),up:SVG('<path d="M6 15l6-6 6 6"/>'),down:SVG('<path d="M6 9l6 6 6-6"/>'),
- trash:SVG('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>'),check:SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),warn:SVG('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>'),info:SVG('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
+ play:SVG('<path d="M7 5v14l11-7z"/>'),stop:SVG('<rect x="6" y="6" width="12" height="12" rx="2"/>'),ext:SVG('<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>'),trash:SVG('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>'),check:SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),warn:SVG('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>'),info:SVG('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
  book:SVG('<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/>'),edit:SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>')};
 const APP="ЇҐЄ Studio";
+const ACRYLIC=!!(window.chrome&&chrome.webview);if(ACRYLIC)document.documentElement.classList.add("acrylic");  // inside studio/shell
 let PROJECTS=[],CUR=null,DET=null,TAB="overview",GAMES=[],SEL=null,ACT={},LAST_SIG="";
 const $=id=>document.getElementById(id),fmt=n=>(n||0).toLocaleString("uk-UA"),pct=x=>Math.round((x||0)*100)+"%";
 const shortEng=e=>String(e||"").split(" (")[0];
@@ -198,6 +212,7 @@ const fadeImg=(p,cls)=>p?`<img class="${cls} fade" src="${img(p)}" onload="this.
 async function busy(btn,fn){if(!btn)return fn();const h=btn.innerHTML;btn.disabled=true;btn.innerHTML=`<span class="spin"></span>${btn.textContent.trim()}`;
  try{return await fn();}finally{btn.disabled=false;btn.innerHTML=h;}}
 function pillHTML(p){const a=ACT[p.id];
+ if(a&&a.claude&&a.claude.state==="waiting")return `<span class="pill new">Claude чекає на вас</span>`;
  if(a&&a.live)return `<span class="pill work"><span class="pulse"></span>${esc(a.label||"У роботі")}${a.total?` ${a.done}/${a.total}`:""}</span>`;
  if(a&&a.stage&&a.total&&a.done<a.total)return `<span class="pill new">⏸ ${esc(a.label)} ${a.done}/${a.total}</span>`;
  return `<span class="pill ${p.status.startsWith("Реліз")?"rel":p.status==="Новий"?"new":""}">${esc(p.status)}</span>`;}
@@ -205,7 +220,9 @@ function stepsHTML(pl){return `<div class="steps">${pl.map((s,i)=>{
   const sub=s.total?`${s.done}/${s.total}`:s.state==="active"?"зараз":s.state==="partial"?"призупинено":s.pct&&s.pct<.999?pct(s.pct):"";
   const ic=s.state==="done"?"✓":s.state==="active"?(s.total?Math.round(100*s.done/s.total)+"%":"…"):s.state==="partial"?"⏸":i+1;
   return `<div class="step ${s.state}" title="${esc(s.name)}"><div class="dot">${ic}</div>${esc(s.name)}<div class="sub">${esc(sub)}</div></div>`;}).join("")}</div>`;}
-function liveHTML(a){if(!a)return"";const pv=a.total?a.done/a.total:null;
+function liveHTML(a){if(!a)return"";const pv=a.total?a.done/a.total:null,h=a.claude;
+ if(h&&h.state==="waiting")return `<div class="live paused"><span class="icn">⏳</span><div style="flex:1"><div><b>${esc(h.text)}</b>${a.total?` · ${esc(a.label)}, готово ${a.done} з ${a.total} частин`:""}</div>
+  <div class="small muted">${ago(h.age)} тому${a.term?" · сесія у вкладці Claude":" · сесія у вікні терміналу"}</div></div>${a.term&&TAB!=="claude"?`<button onclick="setTab('claude')">${I.term}До Claude</button>`:""}</div>`;
  if(a.live)return `<div class="live"><span class="spin"></span><div style="flex:1"><div><b>Claude працює</b> · ${esc(a.label||"робота над проєктом")}${a.total?` — готово ${a.done} з ${a.total} частин`:""}${a.note?` · ${esc(a.note)}`:""}</div>
   <div class="lbar ${pv==null?"ind":""}"><i style="width:${pv==null?35:Math.max(3,pv*100)}%"></i></div>
   <div class="small muted">${a.agents_active?`активних помічників: <b style="color:var(--text)">${a.agents_active}</b>${a.agents_total?" із "+a.agents_total:""} · `:""}остання дія ${ago(a.age)} тому · оновлюється само</div></div></div>`;
@@ -217,14 +234,16 @@ function renderLive(){if(!DET)return;const l=$("livebox"),s=$("stepsbox");if(l)l
 function skeleton(){return `<div class="hero loading"></div><div class="stepsbox"><div class="sk" style="height:46px"></div></div>
  <div class="toolbar"><div class="tabs">${'<div class="sk" style="width:64px;height:20px;margin:8px 6px 9px"></div>'.repeat(4)}</div></div>
  <div class="page"><div class="grid">${'<div class="sk" style="height:110px"></div>'.repeat(6)}</div></div>`;}
-async function poll(){if(document.hidden)return;
- try{ACT=await api("/api/activity_all");PROJECTS.forEach(p=>{const e=$("pill-"+p.id);if(e)e.outerHTML=pillHTML(p).replace('<span class="pill','<span id="pill-'+p.id+'" class="pill');});
+async function poll(){if(document.hidden){if(ACRYLIC)try{ACT=await api("/api/activity_all");taskbar();}catch(e){}return;}  // the taskbar bar keeps going while minimized
+ try{ACT=await api("/api/activity_all");taskbar();PROJECTS.forEach(p=>{const e=$("pill-"+p.id);if(e)e.outerHTML=pillHTML(p).replace('<span class="pill','<span id="pill-'+p.id+'" class="pill');});
   if(CUR&&DET){const r=await api("/api/activity?id="+encodeURIComponent(CUR));DET.activity=r.activity;DET.pipeline=r.pipeline;renderLive();
    const sig=JSON.stringify([r.activity.live,r.activity.stage,r.activity.done,r.activity.total,r.pipeline.map(x=>x.state)]);
    const typing=document.activeElement&&["INPUT","SELECT","TEXTAREA"].includes(document.activeElement.tagName);
    if(TAB==="editor")edInfo();  // the editor is never re-rendered by polling — it would lose what is being typed
+   else if(TAB==="claude")clBar();  // nor the terminal
    else if(LAST_SIG&&sig!==LAST_SIG&&!typing)refreshDetails();LAST_SIG=sig;}}catch(e){}}
 async function refreshDetails(){try{const m=$("main"),y=m.scrollTop;DET=await api("/api/project?id="+encodeURIComponent(CUR));
+  if(TAB==="claude"){renderLive();clBar();return;}
   if(TAB==="editor"){renderLive();if(edDirty())toast("Незбережені зміни — список оновлю після збереження");else edLoad(true,ED.sel);return;}
   renderMain(true);m.scrollTop=y;}catch(e){}}
 
@@ -234,6 +253,7 @@ function renderSide(){$("side").innerHTML=PROJECTS.map(p=>`<div class="pcard ${p
  ${fadeImg(p.img,"thumb")}<div><div class="pname">${esc(p.title)}</div>
  <div class="pmeta">${esc(shortEng(p.engine))}</div>${pillHTML(p).replace('<span class="pill','<span id="pill-'+p.id+'" class="pill')}</div></div>`).join("");}
 async function select(id){if(CUR!==id&&edDirty()){toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни в рядку");return;}
+ if(CUR!==id)termDetach();
  const same=CUR===id;if(!same)ED=edNew();CUR=id;LAST_SIG="";document.querySelectorAll(".pcard").forEach(c=>c.classList.toggle("on",c.getAttribute("onclick")===`select('${id}')`));
  if(!same||!DET)$("main").innerHTML=skeleton();
  try{DET=await api("/api/project?id="+encodeURIComponent(id));renderMain();}catch(e){$("main").innerHTML=`<div class="empty bad">${esc(e.message)}</div>`;}}
@@ -241,19 +261,19 @@ async function select(id){if(CUR!==id&&edDirty()){toast("Спершу збере
 function renderMain(keepHero){const d=DET,p=d.project,st=d.stats,im=d.images;
  const w=d.source_words?fmt(d.source_words)+" слів":"обсяг — після розвідки";
  const oldBg=keepHero&&document.querySelector(".hero .bg.in");
- $("main").innerHTML=`<div class="hero ${TAB==="editor"||!im.hero?"compact ":""}${oldBg?"":"loading"}"><div class="bg ${oldBg?"in":""}" id="herobg" ${oldBg?`style="background-image:url('${img(im.hero)}')"`:""}></div><div class="in">
+ $("main").innerHTML=`<div class="hero ${TAB==="editor"||TAB==="claude"||!im.hero?"compact ":""}${oldBg?"":"loading"}"><div class="bg ${oldBg?"in":""}" id="herobg" ${oldBg?`style="background-image:url('${img(im.hero)}')"`:""}></div><div class="in">
   ${im.logo?fadeImg(im.logo,"logo"):`<h1>${esc(p.title)}</h1>`}
   <div class="chips"><span class="chip">Рушій: <b>${esc(shortEng(p.engine)||"?")}</b></span><span class="chip">${esc((p.store||"").toUpperCase()||"тека")}${d.build?` · збірка <b>${esc(d.build)}</b>`:""}</span><span class="chip"><b>${w}</b></span></div></div></div>
- <div id="livebox"></div><div class="stepsbox" id="stepsbox" ${TAB==="editor"?'style="display:none"':""}></div>
- <div class="toolbar"><div class="tabs" role="tablist">${[["overview","Огляд"],["strings","Прогрес"],["editor","Редактор"],["cost","Витрати"],["release","Реліз"]].map(([k,t])=>`<button class="tab ${TAB===k?"on":""}" role="tab" aria-selected="${TAB===k}" onclick="setTab('${k}')">${t}</button>`).join("")}</div>
+ <div id="livebox"></div><div class="stepsbox" id="stepsbox" ${TAB==="editor"||TAB==="claude"?'style="display:none"':""}></div>
+ <div class="toolbar"><div class="tabs" role="tablist">${[["overview","Огляд"],["strings","Прогрес"],["editor","Редактор"],["claude","Claude"],["cost","Витрати"],["release","Реліз"]].map(([k,t])=>`<button class="tab ${TAB===k?"on":""}" role="tab" aria-selected="${TAB===k}" onclick="setTab('${k}')">${t}</button>`).join("")}</div>
   <div class="tools"><button class="ghost" onclick="openDir('game',this)" title="Відкрити теку гри в Провіднику">${I.folder}<span class="tl">Гра</span></button><button class="ghost" onclick="openDir('project',this)" title="Відкрити робочу теку проєкту">${I.folder}<span class="tl">Проєкт</span></button>
   <button class="ghost" onclick="copy(DET.claude)" title="Скопіювати запит для Claude Code: ${esc(d.claude)}">${I.term}<span class="tl">Команда для Claude</span></button><button class="ghost" onclick="busy(this,refreshDetails)" title="Перечитати дані проєкту">${I.refresh}<span class="tl">Оновити</span></button></div></div>
  <div class="page" id="page"></div>`;
  if(!oldBg&&im.hero){const pre=new Image();pre.onload=()=>{const b=$("herobg");if(!b)return;b.style.backgroundImage=`url('${img(im.hero)}')`;b.classList.add("in");b.parentElement.classList.remove("loading");};pre.src=img(im.hero);}
  else if(!im.hero)document.querySelector(".hero").classList.remove("loading");
  renderLive();
- ({overview:renderOverview,strings:renderStrings,editor:renderEditor,cost:renderCost,release:renderRelease}[TAB]||renderOverview)();}
-function setTab(k){if(TAB===k)return;if(TAB==="editor"&&edDirty()){toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни в рядку");return;}TAB=k;renderMain(true);
+ ({overview:renderOverview,strings:renderStrings,editor:renderEditor,claude:renderClaude,cost:renderCost,release:renderRelease}[TAB]||renderOverview)();}
+function setTab(k){if(TAB===k)return;if(TAB==="editor"&&edDirty()){toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни в рядку");return;}if(TAB==="claude")termDetach();TAB=k;renderMain(true);
  if(k==="release"||k==="strings")refreshDetails();}  // edits made in the editor change progress and the hotfix list
 
 function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats,ov=d.overview&&!d.overview.error?d.overview:{},c=ov.counts||{},hf=d.hotfix,rel=d.release,pk=rel.packages[0];
@@ -263,10 +283,10 @@ function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats,ov=d.over
  const line=(label,val,js,cls="")=>`<div class="kv ${js?"click":""}" ${js?`onclick="${js}"`:""}><span>${label}</span><b class="${cls}">${val}</b></div>`;
  /* next step: one suggestion with one action */
  let nx;
- if(!started)nx=[`Почніть із розвідки: Claude знайде тексти гри, порахує обсяг і витрати.`,act("copy(DET.claude)",I.term+"Команда для Claude","primary")];
- else if(!ov.editable&&trp<.999)nx=[`Переклад ще не зібрано${ov.draft?" — є чернетки перекладачів":""}. Продовжіть роботу з Claude.`,act("copy(DET.claude)",I.term+"Команда для Claude","primary")];
+ if(!started)nx=[`Почніть із розвідки: Claude знайде тексти гри, порахує обсяг і витрати.`,act("claudeGo(false)",I.term+"Запустити Claude","primary")];
+ else if(!ov.editable&&trp<.999)nx=[`Переклад ще не зібрано${ov.draft?" — є чернетки перекладачів":""}. Продовжіть роботу з Claude.`,act("claudeGo(true)",I.term+"Продовжити з Claude","primary")];
  else if(c.todo)nx=[`Неперекладених рядків: ${fmt(c.todo)}.`,act("edGoFilter('todo')",I.edit+"Відкрити в редакторі","primary")];
- else if(ov.unbuilt)nx=[`${ov.unbuilt} ${plural(ov.unbuilt,"ваша правка ще не в грі","ваші правки ще не в грі","ваших правок ще не в грі")} — мод треба перезібрати.`,act("copy(buildPrompt())",I.term+"Команда для Claude: перезібрати","primary")];
+ else if(ov.unbuilt)nx=[`${ov.unbuilt} ${plural(ov.unbuilt,"ваша правка ще не в грі","ваші правки ще не в грі","ваших правок ще не в грі")} — мод треба перезібрати.`,act("claudeTask(buildPrompt())",I.term+"Перезібрати мод з Claude","primary")];
  else if(hf&&hf.count)nx=[`Від v${esc(hf.snapshot)} змінено ${fmt(hf.count)} ${plural(hf.count,"рядок","рядки","рядків")} — можна випускати хотфікс v${esc(hf.next)}.`,act("setTab('release')",I.term+"До хотфікса","primary")];
  else if(!pk)nx=[`Переклад готовий, релізу ще немає.`,act("setTab('release')",I.term+"Підготувати реліз","primary")];
  else if(pk.outdated)nx=[`Гра оновилася після релізу v${esc(pk.version)} — перевірте, чи мод ще працює.`,act("setTab('release')",I.term+"До релізу","primary")];
@@ -282,7 +302,7 @@ function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats,ov=d.over
    <div style="margin-top:7px">${hf&&hf.snapshot?(hf.count?line(`Хотфікс v${esc(hf.next)}`,`${fmt(hf.count)} ${plural(hf.count,"зміна","зміни","змін")}`,"setTab('release')","warn"):line(`Від v${esc(hf.snapshot)}`,"змін немає","","ok")):line("Знімок релізу","немає","setTab('release')","warn")}</div>`
    :`<div class="muted">Релізу ще немає.</div>`}</div>`;
  const tE=`<div class="card"><h3>Ваші правки</h3><div class="big">${fmt(ov.edits||0)}</div><div class="small muted">${ov.edits?`у ${fmt(ov.edited_lines)} ${plural(ov.edited_lines,"рядку","рядках","рядках")} · `:""}через «Редактор»</div>
-   <div style="margin-top:7px">${ov.unbuilt?line("Ще не в грі",fmt(ov.unbuilt),"copy(buildPrompt())","warn")+`<div class="small muted">клік — команда для Claude: перезібрати</div>`:ov.edits?line("Усі вже в грі","✓","","ok"):act("edGo('')",I.edit+"Відкрити редактор")}</div></div>`;
+   <div style="margin-top:7px">${ov.unbuilt?line("Ще не в грі",fmt(ov.unbuilt),"claudeTask(buildPrompt())","warn")+`<div class="small muted">клік — Claude перезбере мод</div>`:ov.edits?line("Усі вже в грі","✓","","ok"):act("edGo('')",I.edit+"Відкрити редактор")}</div></div>`;
  /* game */
  const refs=ov.refs||[],refTxt=refs.includes("pl")?'<span class="ok">польська — головна довідка</span>':refs.includes("cs")?'<span class="warn">чеська (польської немає)</span>':refs.includes("ru")?'<span class="warn">лише російська (запасна)</span>':'<span class="muted">ще не визначено</span>';
  const langs=sc&&sc.langs.length?sc.langs.map(l=>`<span class="lang ${l==="pl"?"ref":l==="uk"?"uk":""}">${l}${l==="uk"?" · вже є?":""}</span>`).join(""):`<span class="muted small">у архівах рушія — стануть відомі після розвідки</span>`;
@@ -364,7 +384,7 @@ function edRowHTML(r){const st=r.todo?"todo":r.warn?"warn":r.mine?"mine":"done";
 function edInfo(){const r=ED.info,a=DET&&DET.activity,box=$("edinfo");if(!r||!box)return;const out=[];
  if(!r.editable)out.push(`<div class="banner">${I.info}<span>${r.draft?"Переклад ще не зібрано — показую чернетки перекладачів (теки out), лише для перегляду.":"Перекладу ще немає — поки тут оригінал і довідкові мови."} Редагування з'явиться, коли Claude збере translation_uk.json.</span></div>`);
  if(r.editable&&a&&a.live)out.push(`<div class="banner warn">${I.warn}<span>Claude зараз працює з цим проєктом. Правки збережуться; якщо Claude саме змінить той самий рядок, ${APP} покаже обидві версії й спитає, яку лишити.</span></div>`);
- if(r.unbuilt)out.push(`<div class="banner blue">${I.info}<span>${r.unbuilt} ${plural(r.unbuilt,"ваша правка ще не в грі: її","ваші правки ще не в грі: їх","ваших правок ще не в грі: їх")} записано в ${esc(r.file)} і overrides.json, лишилося перезібрати мод.</span><button class="primary" onclick="copy(buildPrompt())">${I.term}Команда для Claude: перезібрати</button></div>`);
+ if(r.unbuilt)out.push(`<div class="banner blue">${I.info}<span>${r.unbuilt} ${plural(r.unbuilt,"ваша правка ще не в грі: її","ваші правки ще не в грі: їх","ваших правок ще не в грі: їх")} записано в ${esc(r.file)} і overrides.json, лишилося перезібрати мод.</span><button class="primary" onclick="claudeTask(buildPrompt())">${I.term}Перезібрати мод з Claude</button></div>`);
  const html=out.join("");if(box.innerHTML!==html){box.innerHTML=html;edFit();}}
 async function edOpen(k,auto){if(!auto&&ED.sel===k&&ED.row)return;
  if(edDirty()){if(!auto)toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни");return;}
@@ -452,7 +472,7 @@ function renderRelease(){const r=DET.release,p=DET.project,pk=r.packages[0];
  const ck=(ok,label,note)=>`<div class="check"><span class="${ok===true?"ok":ok===false?"bad":"warn"}">${ok===true?"✓":ok===false?"✗":"!"}</span><span class="lbl">${label}${note?`<span class="note">${esc(note)}</span>`:""}</span></div>`;
  const texts=r.texts||[];
  $("page").innerHTML=`<div class="rowflex" style="margin-bottom:14px"><button onclick="openDir('release',this)" ${r.dir?"":"disabled"}>${I.folder}Тека релізу</button>
-  ${pk?"":`<button class="primary" onclick="hfGo(this)">${I.term}Підготувати перший реліз v1.0 з Claude</button><span class="muted small">команда скопіюється — вставте її в Claude Code</span>`}</div>
+  ${pk?"":`<button class="primary" onclick="hfGo(this)">${I.term}Підготувати перший реліз v1.0 з Claude</button><span class="muted small">Claude почне у вкладці «Claude»</span>`}</div>
  ${pk?hotfixHTML(DET.hotfix,pk):""}
  ${versionsHTML(DET.versions||[])}
  <div class="card" style="margin-bottom:14px"><h3>Пакети</h3>${r.packages.length?`<table><tr><th>Архів</th><th>Версія</th><th>Гра</th><th class="num">Розмір</th><th>Дата</th><th>Стан</th></tr>${r.packages.map(k=>`<tr><td>${esc(k.name)}</td><td>${esc(k.version||"?")}</td><td>${esc(k.game_version||"?")}</td><td class="num">${(k.size/1048576).toFixed(1)} МБ</td><td>${new Date(k.mtime*1000).toLocaleDateString("uk-UA")}</td>
@@ -468,7 +488,7 @@ function renderRelease(){const r=DET.release,p=DET.project,pk=r.packages[0];
   ${r.covers.length?`<div class="card"><h3>Обкладинки</h3><div class="grid">${r.covers.map(c=>`<img class="cover fade" onload="this.classList.add('in')" src="${img(c)}" onclick="big('${esc(c).replace(/\\/g,"\\\\")}')">`).join("")}</div></div>`:""}`;}
 function hotfixHTML(hf,pk){if(!hf)return"";
  if(hf.error)return `<div class="banner warn">${I.warn}<span>Не вдалося порахувати зміни від релізу: ${esc(hf.error)}</span></div>`;
- const btn=label=>`<button class="primary" onclick="hfGo(this)">${I.term}${label}</button>`,hint=`<span class="muted small">команда скопіюється — вставте її в Claude Code</span>`;
+ const btn=label=>`<button class="primary" onclick="hfGo(this)">${I.term}${label}</button>`,hint=`<span class="muted small">Claude почне у вкладці «Claude»</span>`;
  if(!hf.snapshot)return `<div class="card" style="margin-bottom:14px"><h3>Наступний хотфікс</h3><div class="banner warn">${I.warn}<span>Немає знімка релізу v${esc(hf.released)} — ${APP} не знає, з якими рядками вийшла ця версія, тож не може порахувати зміни.</span></div>
   <div class="rowflex">${btn("Попросити Claude відновити знімок v"+esc(hf.released))}${hint}</div></div>`;
  const out=pk&&pk.outdated;
@@ -495,7 +515,7 @@ function diffHL(a,b){/* highlight the changed middle part (expanded to whole wor
  while(i>0&&!/\s/.test(a[i-1]))i--;while(j>0&&!/\s/.test(a[a.length-j]))j--;
  const w=(s,c)=>esc(s.slice(0,i))+(s.length-j>i?`<span class="${c}">${esc(s.slice(i,s.length-j))}</span>`:"")+esc(s.slice(s.length-j));
  return[w(a,"dold"),w(b,"dnew")];}
-async function hfGo(btn,major){try{const r=await busy(btn,()=>api("/api/hotfix",{id:CUR,major:!!major}));copy(r.prompt);}catch(e){toast(e.message);}}
+async function hfGo(btn,major){try{const r=await busy(btn,()=>api("/api/hotfix",{id:CUR,major:!!major}));claudeTask(r.prompt);}catch(e){toast(e.message);}}
 function edGoKey(k){ED.q=k;ED.f="all";ED.g="";ED.sel=k;TAB="editor";renderMain(true);}
 async function viewText(f,label,btn){const r=await busy(btn,()=>api(`/api/text?id=${encodeURIComponent(CUR)}&file=${f}`));$("t-title").textContent=label;$("t-body").textContent=r.text;$("m-text").classList.add("on");}
 function big(p){$("img-big").src=img(p);$("m-img").classList.add("on");}
@@ -527,7 +547,71 @@ document.addEventListener("keydown",e=>{const modal=document.querySelector(".mod
   if(e.key==="Escape"&&edDirty()){e.preventDefault();edCancel();return;}}
  if(e.key==="Escape")document.querySelectorAll(".modal.on").forEach(m=>m.classList.remove("on"));});
 document.addEventListener("contextmenu",e=>{if(!e.target.closest("input,textarea")&&!String(getSelection()))e.preventDefault();});
-window.addEventListener("beforeunload",e=>{if(edDirty()){e.preventDefault();e.returnValue="";}});
+window.addEventListener("beforeunload",e=>{if(edDirty()||Object.values(TERMS).some(t=>t.running)){e.preventDefault();e.returnValue="";}});  // closing Studio stops its Claude terminals
+// ---------------------------------------------------------------- Claude: built-in terminal, sessions, Windows Terminal
+let CL=null,CL_AUTO=null,XT=null,TB="";const TERMS={};  // TERMS: project id -> {term, fit, el, pos, ctrl, running}
+function loadXterm(){return XT||(XT=new Promise((ok,bad)=>{const l=document.createElement("link");l.rel="stylesheet";l.href=`/vendor/xterm.css?t=${TOKEN}`;document.head.appendChild(l);
+ const s=document.createElement("script");s.src=`/vendor/xterm.js?t=${TOKEN}`;s.onerror=bad;
+ s.onload=()=>{const f=document.createElement("script");f.src=`/vendor/addon-fit.js?t=${TOKEN}`;f.onload=ok;f.onerror=bad;document.head.appendChild(f);};document.head.appendChild(s);}));}
+function termEnsure(pid){if(TERMS[pid])return TERMS[pid];const el=document.createElement("div");el.className="term";
+ const term=new Terminal({fontFamily:'"Cascadia Mono",Consolas,monospace',fontSize:13,cursorBlink:true,scrollback:8000,allowTransparency:ACRYLIC,
+  theme:{background:ACRYLIC?"rgba(0,0,0,0)":"#0b0d10",foreground:"#e6e8ed",cursor:"#ffd500",selectionBackground:"#2b3b5c"}});
+ const fit=new FitAddon.FitAddon();term.loadAddon(fit);
+ let q="",sending=false;const flush=async()=>{if(sending||!q)return;sending=true;const d=q;q="";  // one request at a time: keys never overtake each other
+  try{await api("/api/term/input",{id:pid,data:d});}catch(e){}sending=false;flush();};
+ term.onData(d=>{q+=d;flush();});
+ term.attachCustomKeyEventHandler(e=>{if(e.type!=="keydown"||!e.ctrlKey)return true;
+  if(e.code==="KeyC"&&term.hasSelection()){navigator.clipboard.writeText(term.getSelection());term.clearSelection();return false;}  // copy, like Windows Terminal
+  return e.code!=="KeyV";});  // Ctrl+V: the browser pastes
+ term.onResize(({cols,rows})=>{if(TERMS[pid].running)api("/api/term/resize",{id:pid,cols,rows}).catch(()=>{});});
+ return TERMS[pid]={term,fit,el,pos:0,ctrl:null,running:false,opened:false};}
+function sizeTerm(){const t=TERMS[CUR];if(!t||!t.el.isConnected)return;t.el.style.height=Math.max(220,innerHeight-t.el.getBoundingClientRect().top-18)+"px";try{t.fit.fit();}catch(e){}}
+addEventListener("resize",()=>{if(TAB==="claude")sizeTerm();});
+function termAttach(pid){const t=termEnsure(pid),b=$("clbody");if(!b)return;b.innerHTML="";b.appendChild(t.el);
+ if(!t.opened){t.term.open(t.el);t.opened=true;}sizeTerm();if(t.running)termStream(pid);t.term.focus();}
+function termDetach(){Object.values(TERMS).forEach(t=>{if(t.ctrl){t.ctrl.abort();t.ctrl=null;}});}
+async function termStream(pid){const t=TERMS[pid];if(t.ctrl)return;const ctrl=t.ctrl=new AbortController();
+ try{const r=await fetch(`/api/term/stream?id=${encodeURIComponent(pid)}&from=${t.pos}&t=${TOKEN}`,{headers:{"X-Token":TOKEN},signal:ctrl.signal});
+  if(!r.ok)throw new Error("stream");const rd=r.body.getReader();
+  for(;;){const {value,done}=await rd.read();if(done)break;t.pos+=value.length;t.term.write(value);}
+  t.running=false;t.term.write("\r\n\x1b[90m[Сесію Claude завершено]\x1b[0m\r\n");
+  if(TAB==="claude"&&CUR===pid){CL=await api("/api/claude?id="+encodeURIComponent(pid));clBar();}}
+ catch(e){}  // tab or project switched (abort) or Studio closed
+ finally{if(t.ctrl===ctrl)t.ctrl=null;}}
+async function renderClaude(){const pid=CUR;$("page").innerHTML=`<div class="cl-bar" id="clbar"></div><div id="clbody"><div class="sk" style="height:120px"></div></div>`;
+ try{CL=await api("/api/claude?id="+encodeURIComponent(pid));if(CL.running)await loadXterm();}catch(e){$("clbody").innerHTML=`<div class="banner warn">${esc(e.message)}</div>`;return;}
+ if(TAB!=="claude"||CUR!==pid)return;
+ if(CL.running){const t=termEnsure(pid);t.running=true;}
+ clBar();if(TERMS[pid])termAttach(pid);else clSessions();
+ const a=CL_AUTO;CL_AUTO=null;if(!a)return;
+ if(CL.claude&&!CL.running){const s=a==="last"&&CL.sessions[0];clStart(s?s.id:"",a.prompt);}
+ else if(a.prompt)navigator.clipboard.writeText(a.prompt).then(()=>toast(CL.claude?"Claude уже працює в цьому проєкті. Запит скопійовано: вставте його, коли Claude звільниться":"Claude Code не встановлено. Запит скопійовано"));}
+function clBar(){const b=$("clbar");if(!b||!CL)return;const t=TERMS[CUR],run=!!(t&&t.running),h=DET&&DET.activity&&DET.activity.claude,last=CL.sessions[0];
+ const st=h?`<span class="dotst ${h.state}"></span>${esc(h.text)} · ${ago(h.age)} тому`:run?`<span class="dotst working"></span>Claude запущено тут`
+  :CL.sessions.length?`Сесій Claude для цього проєкту: ${CL.sessions.length}`:"Сесій Claude для цього проєкту ще немає";
+ b.innerHTML=`<div class="st">${st}</div>`+(!CL.claude?`<span class="bad small">Claude Code не встановлено (немає команди claude)</span>`:run
+  ?`<span class="small muted">Ctrl+C перериває Claude, із виділеним текстом копіює</span><button class="ghost" onclick="clStop(this)">${I.stop}Зупинити</button>`
+  :(last?`<button class="primary" onclick="clStart('${last.id}')">${I.play}Продовжити останню сесію</button>`:"")
+   +`<button class="${last?"ghost":"primary"}" onclick="clStart('')">${I.plus}Нова сесія</button>`
+   +(CL.wt?`<button class="ghost" onclick="clWT('${last?last.id:""}',this)" title="${last?"Остання сесія":"Нова сесія"} у вкладці Windows Terminal">${I.ext}У Windows Terminal</button>`:""));}
+function clSessions(){const b=$("clbody");if(!b)return;
+ if(!CL.sessions.length){b.innerHTML=`<div class="card"><div style="margin-bottom:6px">Нова сесія почнеться із запиту:</div><div class="muted">${esc(DET.claude)}</div>
+  <div class="small muted" style="margin-top:8px">Разом із запитом Claude отримає стан проєкту зі Studio: етапи, прогрес, ваші правки, останній реліз.</div></div>`;return;}
+ const dt=t=>new Date(t*1000).toLocaleString("uk-UA",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+ b.innerHTML=`<div class="sess">${CL.sessions.map(s=>`<div class="srow"><div class="pr"><div class="small muted">${dt(s.t)} · сесія ${esc(s.id.slice(0,8))}</div><div class="ptx" title="${esc(s.prompt)}">${esc(s.prompt||"Без запиту")}</div></div>
+  ${CL.claude?`<button class="ghost" onclick="clStart('${s.id}')">${I.play}Продовжити тут</button>${CL.wt?`<button class="ghost" onclick="clWT('${s.id}',this)">${I.ext}У Windows Terminal</button>`:""}`:""}</div>`).join("")}</div>`;}
+async function clStart(sid,prompt){const pid=CUR;try{await loadXterm();}catch(e){toast("Не вдалося завантажити термінал");return;}
+ const t=termEnsure(pid);if(t.ctrl){t.ctrl.abort();t.ctrl=null;}t.term.reset();t.pos=0;termAttach(pid);
+ try{await api("/api/term/start",{id:pid,session:sid||null,prompt:prompt||null,cols:t.term.cols,rows:t.term.rows});}catch(e){toast(e.message);return;}
+ t.running=true;clBar();termStream(pid);t.term.focus();}
+async function clStop(btn){try{await busy(btn,()=>api("/api/term/stop",{id:CUR}));}catch(e){toast(e.message);}}
+async function clWT(sid,btn){try{await busy(btn,()=>api("/api/claude/wt",{id:CUR,session:sid||null}));toast("Відкрито у Windows Terminal");}catch(e){toast(e.message);}}
+function claudeGo(resume){CL_AUTO=resume?"last":"new";if(TAB==="claude")renderClaude();else setTab("claude");}
+function claudeTask(prompt){CL_AUTO={prompt};if(TAB==="claude")renderClaude();else setTab("claude");}  // release, hotfix, rebuild: a new Claude session with that request
+function taskbar(){if(!ACRYLIC)return;const v=Object.values(ACT).filter(Boolean),wait=x=>x&&x.claude&&x.claude.state==="waiting",on=x=>x&&(x.live||wait(x));
+ const a=on(ACT[CUR])?ACT[CUR]:v.find(wait)||v.find(x=>x.live);let m="none 0";
+ if(a){const f=a.total?a.done/a.total:null;m=wait(a)?`paused ${f==null?1:f}`:f==null?"indeterminate 0":`normal ${f}`;}
+ if(m!==TB){TB=m;chrome.webview.postMessage(m);}}  // StudioShell: green bar on the taskbar icon, yellow while Claude waits for you
 let NOTES=[],APPI=null;
 async function loadApp(){try{APPI=await api("/api/app");}catch(e){return;}const u=APPI.update;
  $("appver").innerHTML=(u?`<button class="primary" onclick="showUpdate()">${I.refresh}Оновлення v${esc(u.version)}</button>`:"")

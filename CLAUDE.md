@@ -9,9 +9,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```
 setup.bat                                       # venv_uk + requirements.txt, посилання ~/.claude/skills/ukrainizer -> skill\, pyright (якщо є npm), check_env
 venv_uk\Scripts\python -I tools\check_env.py    # перевірка середовища: таблиця OK/XX, код виходу 1, якщо чогось бракує
-studio\start_studio.bat                         # Studio у вікні Edge --app на http://127.0.0.1:8765
+studio\start_studio.bat                         # Studio на http://127.0.0.1:8765 у вікні studio\shell\bin\StudioShell.exe (інакше Edge --app)
+powershell -File studio\shell\build.ps1         # перезібрати вікно після змін у StudioShell.cs
 venv_uk\Scripts\python -I studio\studio.py --no-window --port 8799   # Studio для розробки, без вікна
-venv_uk\Scripts\python -I tools\selftest.py   # тест запису правок: Studio save_row + pipeline merge/apply/split
+venv_uk\Scripts\python -I tools\selftest.py   # тест: save_row, pipeline merge/apply/split, хук Claude, ConPTY
 ```
 
 Єдиний тест — `tools/selftest.py` (лише стандартна бібліотека; запускати після змін у `save_row` чи `pipeline.py`). Лінтера немає, Python-помилки показує плагін pyright-lsp (`.claude/settings.json`). Правки Studio перевіряйте на живій сторінці у вікні шириною 1024 і 1440 px. Скрипти скіла мають CLI; як ними користуватися, написано в docstring на початку кожного.
@@ -20,11 +21,14 @@ venv_uk\Scripts\python -I tools\selftest.py   # тест запису право
 
 - **Репо = робоча тека.** README і скіл розраховують на `D:\UKRAINIZER`. Проєкти ігор — це сусідні теки `<Назва>_UA` у корені репо. Studio бере корінь як батьківську теку `studio/` (`ROOT`), тож працює з будь-якого шляху. `.gitignore` пропускає лише перелічене: нова тека чи файл у корені потрапить у git тільки після рядка `!/назва`.
 - **Скіл** (`skill/`) — це процес українізації для Claude: розвідка → тестовий мод → глосарій → переклад (паралельні помічники) → редактура → коректура → рід → збірка → реліз → хотфікси. Конвеєр `skill/scripts/pipeline.py` працює з текою проєкту: `units.json` → `batches/` → `out/` → `translation_uk.json`; правки рецензентів ідуть в `overrides.json` + `rules.py`.
-- **ЇҐЄ Studio** (`studio/studio.py` + один `index.html`) — лише стандартна бібліотека Python. Studio нічого не перекладає. Вона читає теки проєктів (`project.json`, `units.json`, `translation_uk.json`, `review_out/`, `proof_out/`, `gender_out/`, `release/`, `release_history/`, `status.json` від скіла) і журнали Claude Code `~/.claude/projects/*/*.jsonl` (жива активність, витрати). Для своїх дій вона копіює готову команду, яку треба вставити в Claude.
+- **ЇҐЄ Studio** (`studio/studio.py` + один `index.html`) — лише стандартна бібліотека Python. Studio нічого не перекладає. Вона читає теки проєктів (`project.json`, `units.json`, `translation_uk.json`, `review_out/`, `proof_out/`, `gender_out/`, `release/`, `release_history/`, `status.json` від скіла) і журнали Claude Code `~/.claude/projects/*/*.jsonl` (жива активність, витрати). Свої завдання (реліз, хотфікс, перезбирання) вона віддає Claude, запускаючи його у вкладці «Claude» з готовим запитом (`claudeTask` → `/api/term/start` з `prompt`).
 - **Спільний код Studio і скіла, без копій.** Studio імпортує `skill/scripts/pipeline.py` як `PL` (атомарний запис JSON `PL.save` і шаблон міток `PL.PH`) та `release_snapshot.py` (`rs()`), бере регекси русизмів з `rusisms.py`, а `spell_worker.py` (живе у `venv_uk`, бо потребує pymorphy3) читає STOP-список з `spellcheck_uk.py`. Змінюєте ці скрипти — перевірте й Studio.
 - **Правка рядка в редакторі** записується спершу в `overrides.json`, потім у `translation_uk.json` у його ж форматі (dict або list) і в журнал `studio_edits.jsonl`. Журнал показує, які правки ще не потрапили в збірку, а при хотфіксі відділяє «ваші правки» від правок Claude. `overrides.json` (dict або список `{id, uk, why}`) — останнє слово: `merge` і `apply` накладають його після всього, і після `rules.py` теж. Пошкоджений `overrides.json` Studio не перезаписує, а відмовляє зі збереженням.
 - **Версії модів:** `release_history/v<версія>.json` — знімок рядків, з якими вийшла версія. Хотфікс додає +1 до останнього числа (`next_version`), велика переробка — `next_major`. Історія й «Що нового» в Studio будуються з цих знімків.
 - **Сервер Studio** слухає лише 127.0.0.1. Кожен API-запит несе токен цього запуску (`__TOKEN__` у сторінці → `X-Token`). Дані кешуються через `cached(key, mtime(...), fn)` за часом зміни файлів. Процес завершується сам, коли вікно закрито (ping / `api/bye`). Друга копія на тому ж порту лише відкриває вікно першої.
+
+- **Вікно** `studio/shell/StudioShell.cs` — WinForms + WebView2 з акрилом DWM (`DWMWA_SYSTEMBACKDROP_TYPE`). Показує ту саму сторінку; сторінка вмикає прозорі стилі (`html.acrylic`), коли бачить `window.chrome.webview`, і шле вікну прогрес рядком `"normal 0.42"` / `"paused 1"` / `"none 0"` (`taskbar()`). Закриваючи вікно, оболонка спершу переходить на `about:blank`: сторінка встигає сказати серверу «bye» і спитати, чи справді закрити.
+- **Claude у Studio.** `claude_argv` збирає команду: `claude --settings <проєкт>/studio_hooks.json` і `--resume <id>` (у теці, де сесія почалася, — інакше Claude її не знайде) або стартовий запит. Перед стартом пише `studio_brief.md` (`brief()`). `tools/claude_hook.py` на події `SessionStart / UserPromptSubmit / Notification / Stop / SessionEnd` пише `claude_status.json`, а на `SessionStart` віддає бриф як `additionalContext`. `hook_state()` перекладає подію в стан (working / waiting / idle / ended) і уточнює ним `activity()`. Вбудований термінал — `conpty.Pty` (ConPTY через ctypes); вивід іде одним потоком `/api/term/stream` (сирі байти, `from=` — зсув для повторного підключення), введення — `/api/term/input` по черзі, щоб клавіші не обганяли одна одну. Сторінка тримає не більше одного потоку: їх обриває перехід на іншу вкладку чи проєкт.
 
 ## Пастки
 
@@ -32,6 +36,10 @@ venv_uk\Scripts\python -I tools\selftest.py   # тест запису право
 - `.bat` і `.ps1` зберігаються з CRLF (`.gitattributes`). `setup.ps1` — UTF-8 **з BOM**: без нього Windows PowerShell 5.1 читає українські рядки як ANSI.
 - Новий Python-пакет для скриптів — у `requirements.txt` з версією (його ставить `setup.bat` у `venv_uk`). Сама Studio лишається на стандартній бібліотеці.
 - Studio знаходить Steam через реєстр (`steam_root`), а ігри — через `libraryfolders.vdf`, бо Steam може стояти на будь-якому диску.
+- `StudioShell.cs` компілює `csc.exe` з .NET Framework 4 — це C# 5: без `$"..."`, `?.`, `nameof`, `=>`-членів. `build.ps1` передає `/codepage:65001`, інакше українські рядки в коді зіпсуються. WebView2 SDK — закріплена версія з SHA-256 у `build.ps1`.
+- Номер сесії зі сторінки стає аргументом `claude`, тому `claude_argv` пропускає лише UUID (`SESSION_ID`) — інакше сторінка могла б передати будь-який прапорець.
+- Хук запускається через `python.exe`, ніколи `pythonw.exe` (у нього немає stdout, і бриф не дійшов би до Claude) — `hook_python()`.
+- `studio_brief.md`, `studio_hooks.json`, `claude_status.json` лежать у корені теки проєкту: `activity()` дивиться лише на робочі теки й файли конвеєра, тож запис цих файлів не вдає роботу Claude.
 
 ## Реліз інструментів
 

@@ -51,6 +51,24 @@ with tempfile.TemporaryDirectory() as tmp:
     code, _ = S.save_row({'id': 'T_UA', 'k': 'b', 'uk': 'Зачинити'})
     assert code == 200 and get(tr)[1]['uk'] == 'Зачинити' and get(ov)[0]['uk'] == 'Зачинити', 'правка Studio (list)'
 
+    # Claude: the hook hands Claude the project state and tells Studio what the session does
+    hd = os.path.join(tmp, 'H_UA'); os.makedirs(hd)
+    open(os.path.join(hd, 'studio_brief.md'), 'w', encoding='utf-8').write('стан проєкту')
+    r = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'claude_hook.py'), hd], capture_output=True, encoding='utf-8',
+                       input=json.dumps({'hook_event_name': 'SessionStart', 'session_id': 's1'}))
+    assert json.loads(r.stdout)['hookSpecificOutput']['additionalContext'] == 'стан проєкту', 'хук: стан проєкту для Claude'
+    assert get(os.path.join(hd, 'claude_status.json'))['event'] == 'SessionStart', 'хук: статус для Studio'
+    try: S.claude_argv(S.load_project('T_UA'), '--dangerously-skip-permissions'); raise AssertionError('сесія з тексту сторінки')
+    except ValueError as e: assert 'сесія' in str(e), 'текст зі сторінки не стає параметром claude'
+    try: S.claude_argv(S.load_project('T_UA'), None, '--dangerously-skip-permissions'); raise AssertionError('запит-прапорець')
+    except ValueError: pass
+    import conpty
+    t, pos, out = conpty.Pty(['cmd.exe', '/c', 'echo', 'ukr-ok'], cwd=tmp, cols=80, rows=10), 0, b''
+    for _ in range(50):
+        pos, b = t.read_from(pos, 2); out += b
+        if not b and not t.alive: break
+    assert b'ukr-ok' in out and not t.alive, 'вбудований термінал'
+
 assert R.next_version('1.9') == '1.10' and R.next_major('1.3') == '2.0', 'номери версій'
 assert [v for v, _ in S.changelog_sections('## 0.2.0 — x\n- b\n\n## 0.1.0 — y\n')] == ['0.2.0', '0.1.0'], 'CHANGELOG.md'
 print('OK')
