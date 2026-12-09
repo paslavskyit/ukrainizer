@@ -32,6 +32,7 @@ class ShellForm : Form {
     readonly string url;
     ITaskbarList3 taskbar;
     bool leaving;
+    readonly Timer askTimer = new Timer { Interval = 2000 };  // the page did not answer "close?" (still loading, or broken): close anyway
 
     public ShellForm(string url) {
         this.url = url;
@@ -43,6 +44,7 @@ class ShellForm : Form {
         Size = new Size(Math.Min((int)(1440 * k), area.Width * 94 / 100), Math.Min((int)(920 * k), area.Height * 94 / 100));
         MinimumSize = new Size((int)(760 * k), (int)(480 * k));
         StartPosition = FormStartPosition.CenterScreen;
+        askTimer.Tick += (s, e) => Leave();
         web.Dock = DockStyle.Fill;
         web.DefaultBackgroundColor = Color.Transparent;
         web.CreationProperties = new CoreWebView2CreationProperties {
@@ -55,7 +57,12 @@ class ShellForm : Form {
             CoreWebView2 cw = web.CoreWebView2;
             cw.Settings.IsStatusBarEnabled = false;
             cw.DocumentTitleChanged += (s2, e2) => { Text = cw.DocumentTitle; };
-            cw.WebMessageReceived += (s2, e2) => { try { Progress(e2.TryGetWebMessageAsString()); } catch (Exception) { } };
+            cw.WebMessageReceived += (s2, e2) => {
+                try {
+                    string m = e2.TryGetWebMessageAsString();
+                    if (m == "close") Leave(); else if (m == "asking") askTimer.Stop(); else Progress(m);
+                } catch (Exception) { }
+            };
             cw.NewWindowRequested += (s2, e2) => { e2.Handled = true; OpenOutside(e2.Uri); };
             cw.NavigationCompleted += (s2, e2) => {
                 if (!leaving) return;
@@ -76,12 +83,21 @@ class ShellForm : Form {
         DwmExtendFrameIntoClientArea(Handle, ref m);
     }
 
-    // Closing leaves the page first: the page says goodbye to the server (which then stops) and may ask to stay.
+    // The window asks the page first ("close?"): the page closes at once, or shows Studio's own dialog when Claude runs
+    // or an edit is unsaved and answers "asking", then "close" if the user confirms.
     protected override void OnFormClosing(FormClosingEventArgs e) {
-        if (!leaving && web.CoreWebView2 != null && web.CoreWebView2.Source != "about:blank") {
-            e.Cancel = true; leaving = true; web.CoreWebView2.Navigate("about:blank"); return;
+        bool system = e.CloseReason == CloseReason.WindowsShutDown || e.CloseReason == CloseReason.TaskManagerClosing;
+        if (!leaving && !system && web.CoreWebView2 != null && web.CoreWebView2.Source != "about:blank") {
+            e.Cancel = true; web.CoreWebView2.PostWebMessageAsString("close?"); askTimer.Start(); return;
         }
         base.OnFormClosing(e);
+    }
+
+    // Leaving the page lets it say goodbye to the server (which then stops); about:blank loaded = close the window.
+    void Leave() {
+        askTimer.Stop();
+        if (leaving || web.CoreWebView2 == null) return;
+        leaving = true; web.CoreWebView2.Navigate("about:blank");
     }
 
     // "normal 0.42" | "paused 1" (Claude waits for you) | "indeterminate 0" | "none 0"

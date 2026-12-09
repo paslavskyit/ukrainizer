@@ -184,6 +184,7 @@ html.acrylic button:hover,html.acrylic button.ghost:hover{background:rgba(255,25
 
 <div class="modal" id="m-text"><div class="dlg"><div class="hd"><h2 id="t-title"></h2><button onclick="copy(document.getElementById('t-body').textContent)"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>Скопіювати</button><button class="ghost iconly" onclick="closeM('m-text')" title="Закрити"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="bd"><pre id="t-body" style="white-space:pre-wrap"></pre></div></div></div>
+<div class="modal" id="m-close"><div class="dlg" style="width:min(460px,94vw)"><div class="hd"><h2>Закрити ЇҐЄ Studio?</h2></div><div class="bd" id="c-body"></div><div class="ft"><button id="c-stay" onclick="closeM('m-close')">Залишитися</button><button class="danger" onclick="studioClose()">Закрити Studio</button></div></div></div>
 <div class="modal" id="m-img" onclick="closeM('m-img')"><img id="img-big" style="max-width:94vw;max-height:90vh;border-radius:12px"></div>
 <div class="toast" id="toast"></div>
 
@@ -547,7 +548,15 @@ document.addEventListener("keydown",e=>{const modal=document.querySelector(".mod
   if(e.key==="Escape"&&edDirty()){e.preventDefault();edCancel();return;}}
  if(e.key==="Escape")document.querySelectorAll(".modal.on").forEach(m=>m.classList.remove("on"));});
 document.addEventListener("contextmenu",e=>{if(!e.target.closest("input,textarea")&&!String(getSelection()))e.preventDefault();});
-window.addEventListener("beforeunload",e=>{if(edDirty()||Object.values(TERMS).some(t=>t.running)){e.preventDefault();e.returnValue="";}});  // closing Studio stops its Claude terminals
+let CLOSING=false;  // the user already confirmed in Studio's own dialog
+window.addEventListener("beforeunload",e=>{if(!CLOSING&&closeRisks().length){e.preventDefault();e.returnValue="";}});  // closing Studio stops its Claude terminals
+function closeRisks(){const r=[],on=new Set(Object.keys(TERMS).filter(id=>TERMS[id].running).concat(Object.keys(ACT).filter(id=>ACT[id]&&ACT[id].term))),run=[...on].map(id=>(PROJECTS.find(p=>p.id===id)||{}).title||id);  // ACT: terminals this page has not opened (after a reload)
+ if(run.length)r.push(`Claude працює ${run.length>1?"в проєктах":"в проєкті"} ${run.map(t=>"«"+t+"»").join(", ")} і зупиниться. Сесію потім можна продовжити у вкладці «Claude».`);
+ if(edDirty())r.push("У редакторі є незбережена правка, вона пропаде.");return r;}
+// StudioShell asks before its window closes: our own dialog instead of the browser's «Leave site?»
+if(ACRYLIC)chrome.webview.addEventListener("message",e=>{if(e.data!=="close?")return;const r=closeRisks();if(!r.length)return studioClose();
+ $("c-body").innerHTML=r.map(x=>`<p style="margin:0 0 8px">${esc(x)}</p>`).join("");$("m-close").classList.add("on");$("c-stay").focus();chrome.webview.postMessage("asking");});
+function studioClose(){CLOSING=true;closeM("m-close");chrome.webview.postMessage("close");}
 // ---------------------------------------------------------------- Claude: built-in terminal, sessions, Windows Terminal
 let CL=null,CL_AUTO=null,XT=null,TB="";const TERMS={};  // TERMS: project id -> {term, fit, el, pos, ctrl, running}
 function loadXterm(){return XT||(XT=new Promise((ok,bad)=>{const l=document.createElement("link");l.rel="stylesheet";l.href=`/vendor/xterm.css?t=${TOKEN}`;document.head.appendChild(l);
