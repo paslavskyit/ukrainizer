@@ -622,11 +622,12 @@ function taskbar(){if(!ACRYLIC)return;const v=Object.values(ACT).filter(Boolean)
  if(a){const f=a.total?a.done/a.total:null;m=wait(a)?`paused ${f==null?1:f}`:f==null?"indeterminate 0":`normal ${f}`;}
  if(m!==TB){TB=m;chrome.webview.postMessage(m);}}  // StudioShell: green bar on the taskbar icon, yellow while Claude waits for you
 let NOTES=[],APPI=null;
-async function loadApp(){try{APPI=await api("/api/app");}catch(e){return;}const u=APPI.update;
+async function loadApp(start){try{APPI=await api("/api/app"+(start?"?wait=1":""));}catch(e){return;}const u=APPI.update;
  $("appver").innerHTML=(u?`<button class="primary" onclick="showUpdate()">${I.refresh}Оновлення v${esc(u.version)}</button>`:"")
-  +(APPI.version?`<button class="ghost mini" onclick="showText('Що нового в ${APP}',APPI.changelog)" title="Що нового">${APP} v${esc(APPI.version)}</button>`:"");}
+  +(APPI.version?`<button class="ghost mini" onclick="showText('Що нового в ${APP}',APPI.changelog)" title="Що нового">${APP} v${esc(APPI.version)}</button>`:"");
+ if(start&&u&&localStorage.updSeen!==u.version){localStorage.updSeen=u.version;showUpdate();}}  // once per new version, only at start (not mid-edit)
 function showUpdate(){const u=APPI.update;showText(`Оновлення ${APP} до v${u.version}`,u.notes+`\n\nЯк оновити: закрийте ${APP}, у PowerShell виконайте\n  cd "${APPI.root}"; git pull; .\\setup.bat\nі запустіть ${APP} знову.`);}
-loadApp();setInterval(loadApp,3600e3);
+loadApp();loadApp(true);setInterval(loadApp,3600e3);  // version right away, then again after the start-up git check
 const CID=Math.random().toString(36).slice(2);  // this window; closing it (X) stops Studio unless another window is open
 setInterval(()=>api("/api/ping?cid="+CID).catch(()=>{}),30000);api("/api/ping?cid="+CID);
 addEventListener("pagehide",()=>navigator.sendBeacon(`/api/bye?t=${TOKEN}&cid=${CID}`,"{}"));

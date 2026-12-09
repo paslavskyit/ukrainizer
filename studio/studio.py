@@ -864,6 +864,7 @@ def _release_info(d):
 # ---------------------------------------------------------------- Studio's own version (CHANGELOG.md) and updates via git
 CHANGELOG = os.path.join(ROOT, 'CHANGELOG.md')
 _update = {}  # {'version', 'notes'} when origin has a newer CHANGELOG.md
+_update_checked = threading.Event()  # set once the first check after start is done
 
 
 def changelog_sections(text):
@@ -891,6 +892,7 @@ def check_updates():
                     _update.clear()
                     if new: _update.update(version=new[0][0], notes='\n\n'.join(s for _, s in new))
         except (OSError, subprocess.SubprocessError): pass
+        _update_checked.set()
         time.sleep(6 * 3600)
 
 
@@ -1288,7 +1290,9 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {'text': open(fp, encoding='utf-8-sig').read() if os.path.exists(fp) else ''})
             if u.path.startswith('/vendor/') and u.path[8:] in VENDOR:  # xterm.js for the built-in terminal
                 return self.send(200, open(os.path.join(HERE, 'vendor', u.path[8:]), 'rb').read(), VENDOR[u.path[8:]], cache=True)
-            if u.path == '/api/app': return self.send(200, app_info())
+            if u.path == '/api/app':
+                if a('wait'): _update_checked.wait(130)  # the page's first call waits for the start-up check (2 git calls, 60 s each)
+                return self.send(200, app_info())
             if u.path == '/api/claude': return self.send(200, claude_info(a('id')))
             if u.path == '/api/term/stream': return self.stream(term(a('id')), int(a('from', '0') or 0))
             if u.path == '/api/ping': client_ping(a('cid')); return self.send(200, {'ok': True})
@@ -1327,9 +1331,13 @@ class H(BaseHTTPRequestHandler):
 
 
 def watchdog():
+    t = time.time()
     while True:
         time.sleep(15)
-        if _last_ping[1] and time.time() - _last_ping[0] > 120: os._exit(0)
+        now = time.time()
+        if now - t > 60: _last_ping[0] = now  # the PC slept: give the window time to ping again instead of quitting
+        t = now
+        if _last_ping[1] and now - _last_ping[0] > 120: os._exit(0)
 
 
 SHELL = os.path.join(HERE, 'shell', 'bin', 'StudioShell.exe')  # built by setup.ps1 (studio/shell/build.ps1)
