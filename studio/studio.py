@@ -23,7 +23,19 @@ PORT = 8765
 TOKEN = secrets.token_urlsafe(18)
 VENV_PY = os.path.join(ROOT, 'venv_uk', 'Scripts', 'python.exe')
 EDITS_LOG = 'studio_edits.jsonl'
-STEAM = r'C:\Program Files (x86)\Steam'
+def steam_root():
+    """Steam's own folder from the registry (it may live on any drive), else the default path."""
+    import winreg
+    for hive, key, val in ((winreg.HKEY_CURRENT_USER, r'Software\Valve\Steam', 'SteamPath'),
+                           (winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\WOW6432Node\Valve\Steam', 'InstallPath')):
+        try:
+            with winreg.OpenKey(hive, key) as k: p = os.path.normpath(winreg.QueryValueEx(k, val)[0])
+            if os.path.isdir(p): return p
+        except OSError: pass
+    return r'C:\Program Files (x86)\Steam'
+
+
+STEAM = steam_root()
 LIBCACHE = os.path.join(STEAM, 'appcache', 'librarycache')
 EPIC_MANIFESTS = r'C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests'
 EDGE = [r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', r'C:\Program Files\Microsoft\Edge\Application\msedge.exe']
@@ -40,6 +52,8 @@ LANG_NORM = {'english': 'en', 'polish': 'pl', 'russian': 'ru', 'ukrainian': 'uk'
 
 if sys.stdout is None: sys.stdout = open(os.devnull, 'w')
 if sys.stderr is None: sys.stderr = open(os.path.join(HERE, 'studio.log'), 'a', encoding='utf-8')
+sys.path.insert(0, os.path.join(SKILL, 'scripts'))
+import pipeline as PL  # noqa: E402  the skill's pipeline: one atomic JSON writer and one placeholder rule for both
 _cache, _last_ping = {}, [time.time(), False]
 _clients, _clients_lock = {}, threading.Lock()  # open Studio windows: client id -> last ping time
 CLIENT_ALIVE = 75  # pages ping every 30 s
@@ -70,10 +84,6 @@ def jload(p, default=None):
         return default
 
 
-def jsave(p, d):
-    json.dump(d, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-
-
 def cached(key, mt, fn):
     hit = _cache.get(key)
     if hit and hit[0] == mt: return hit[1]
@@ -96,9 +106,9 @@ def vdf_pairs(text): return re.findall(r'"([^"]+)"\s+"([^"]*)"', text)
 # ---------------------------------------------------------------- installed games
 def steam_games():
     libs = [STEAM]
-    vdf = os.path.join(STEAM, 'steamapps', 'libraryfolders.vdf')
-    if os.path.exists(vdf):
-        libs += [v.replace('\\\\', '\\') for k, v in vdf_pairs(open(vdf, encoding='utf-8', errors='replace').read()) if k == 'path']
+    for vdf in (os.path.join(STEAM, 'steamapps', 'libraryfolders.vdf'), os.path.join(STEAM, 'config', 'libraryfolders.vdf')):
+        if os.path.exists(vdf):
+            libs += [os.path.normpath(v.replace('\\\\', '\\')) for k, v in vdf_pairs(open(vdf, encoding='utf-8', errors='replace').read()) if k == 'path']
     out, seen = [], set()
     for lib in dict.fromkeys(libs):
         for acf in glob.glob(os.path.join(lib, 'steamapps', 'appmanifest_*.acf')):
@@ -230,7 +240,7 @@ def first(d, *names):
 
 def load_project(pid):
     d = os.path.join(ROOT, pid)
-    if not os.path.isdir(d) or os.path.dirname(os.path.abspath(d)) != os.path.abspath(ROOT): raise KeyError(pid)
+    if not pid.endswith('_UA') or not os.path.isdir(d) or os.path.dirname(os.path.abspath(d)) != os.path.abspath(ROOT): raise KeyError(pid)
     p = jload(os.path.join(d, 'project.json'), {}) or {}
     p.setdefault('name', pid[:-3]); p.setdefault('title', p['name']); p['id'] = pid; p['dir'] = d
     if not p.get('game_path'):  # infer from installed games by name
@@ -351,7 +361,7 @@ NOT_CONTEXT = {'key', 'id', 'en', 'uk', 'pl', 'cs', 'ru', 'n'}
 CTX_LABEL = {'cat': 'Категорія', 'ctx': 'Контекст', 'file': 'Файл гри', 'keys': 'Ключі в грі'}
 STAGE_DIRS = (('review_out', 'Редактура'), ('proof_out', 'Коректура'), ('gender_out', 'Рід'))
 # same checks as skill/scripts/pipeline.py (problems): placeholders/tags, line breaks, edge spaces, Russian letters
-PH = re.compile(r'\{[^}]*\}|<[^>]*>|%(?:\d+\$)?[sdifuvx](?![A-Za-zА-Яа-яІіЇїЄєҐґ])|\[\[[^\]]*\]\]|\\n')
+PH = PL.PH
 FILTERS = ('all', 'todo', 'done', 'reviewed', 'overrides', 'mine', 'warn')
 SAVE_LOCK = threading.Lock()
 
@@ -556,46 +566,47 @@ def row_details(pid, key):
             'editable': bool(pd['tr_path']), 'draft': pd['draft'] and not pd['tr_path']}
 
 
-def write_json(p, data):
-    """Same layout as the pipeline (indent=1, UTF-8, no ASCII escapes); temp file + replace, retried if busy."""
-    tmp = p + '.studio.tmp'
-    with open(tmp, 'w', encoding='utf-8') as f: json.dump(data, f, ensure_ascii=False, indent=1)
-    for _ in range(30):
-        try: os.replace(tmp, p); return
-        except PermissionError: time.sleep(0.1)
-    os.remove(tmp); raise OSError(f'Файл {os.path.basename(p)} зайнятий іншою програмою — спробуйте ще раз')
-
-
 def save_row(body):
     """-> (http_code, payload). 409 = the line changed on disk meanwhile; 422 = checks failed (send force=true)."""
     p = load_project(body['id']); d = p['dir']; key = str(body['k']); new = body.get('uk', '')
     tp = tr_path(d)
     if not tp: return 400, {'error': 'Переклад ще не зібрано (немає translation_uk.json) — редагувати можна після першого перекладу.'}
+    op = overrides_path(d)
     with SAVE_LOCK:
-        tr = json.load(open(tp, encoding='utf-8-sig'))
-        item = None
-        if isinstance(tr, dict): cur = tr.get(key, '') or ''
+        for _ in range(5):  # Claude's pipeline may rewrite translation_uk.json while we work: then start over
+            mt = os.path.getmtime(tp)
+            with open(tp, encoding='utf-8-sig') as f: tr = json.load(f)
+            item = None
+            if isinstance(tr, dict): cur = tr.get(key, '') or ''
+            else:
+                item = next((x for x in tr if kid(x) == key), None)
+                cur = (item or {}).get('uk', '') or ''
+            if body.get('base') is not None and cur != body['base']: return 409, {'conflict': cur}
+            pd = project_data(d); i = pd['index'].get(key); en = pd['rows'][i]['en'] if i is not None else ''
+            pr = problems(en, new)
+            if pr and not body.get('force'): return 422, {'problems': pr}
+            if new == cur: return 200, {'ok': True, 'unchanged': True}
+            try:
+                with open(op, encoding='utf-8-sig') as f: ov = json.load(f)
+            except FileNotFoundError: ov = {}
+            except ValueError:  # never treat a broken file as empty: rewriting it would drop every manual fix in it
+                return 500, {'error': f'{os.path.basename(op)} пошкоджений — правку не збережено. Попросіть Claude виправити цей файл.'}
+            oid = item.get('id', item.get('key')) if item else key
+            if isinstance(tr, dict): tr[key] = new
+            elif item is not None: item['uk'] = new
+            else: tr.append({'id': key, 'en': en, 'uk': new})
+            why = f'правка користувача в {APP}, {time.strftime("%Y-%m-%d")}'
+            if isinstance(ov, list):
+                hit = next((x for x in ov if kid(x) == key), None)
+                if hit: hit['uk'] = new; hit['why'] = why
+                else: ov.append({'id': oid, 'uk': new, 'why': why})
+            else:
+                ov = ov if isinstance(ov, dict) else {}; ov[key] = new
+            if os.path.getmtime(tp) == mt: break
         else:
-            item = next((x for x in tr if kid(x) == key), None)
-            cur = (item or {}).get('uk', '') or ''
-        if body.get('base') is not None and cur != body['base']: return 409, {'conflict': cur}
-        pd = project_data(d); i = pd['index'].get(key); en = pd['rows'][i]['en'] if i is not None else ''
-        pr = problems(en, new)
-        if pr and not body.get('force'): return 422, {'problems': pr}
-        if new == cur: return 200, {'ok': True, 'unchanged': True}
-        oid = item.get('id', item.get('key')) if item else key
-        if isinstance(tr, dict): tr[key] = new
-        elif item is not None: item['uk'] = new
-        else: tr.append({'id': key, 'en': en, 'uk': new})
-        write_json(tp, tr)
-        op = overrides_path(d); ov = jload(op, None); why = f'правка користувача в {APP}, {time.strftime("%Y-%m-%d")}'
-        if isinstance(ov, list):
-            hit = next((x for x in ov if kid(x) == key), None)
-            if hit: hit['uk'] = new; hit['why'] = why
-            else: ov.append({'id': oid, 'uk': new, 'why': why})
-        else:
-            ov = ov if isinstance(ov, dict) else {}; ov[key] = new
-        write_json(op, ov)
+            return 500, {'error': 'translation_uk.json постійно змінюється (мабуть, Claude саме збирає переклад) — спробуйте за хвилину.'}
+        PL.save(op, ov)  # overrides first: a retry after a failed write must not see the line as "unchanged" and skip them
+        PL.save(tp, tr)
         with open(os.path.join(d, EDITS_LOG), 'a', encoding='utf-8') as f:
             f.write(json.dumps({'t': time.strftime('%Y-%m-%d %H:%M:%S'), 'ts': time.time(), 'id': key, 'old': cur, 'new': new},
                                ensure_ascii=False) + '\n')
@@ -845,6 +856,39 @@ def _release_info(d):
     return out
 
 
+# ---------------------------------------------------------------- Studio's own version (CHANGELOG.md) and updates via git
+CHANGELOG = os.path.join(ROOT, 'CHANGELOG.md')
+_update = {}  # {'version', 'notes'} when origin has a newer CHANGELOG.md
+
+
+def changelog_sections(text):
+    """[(version, section)] newest first, from headings like '## 0.2.0 — 2026-12-09'."""
+    return [(m.group(1), m.group(0).strip()) for m in re.finditer(r'^## (\d+(?:\.\d+)+).*?(?=^## |\Z)', text, re.M | re.S)]
+
+
+def app_info():
+    text = open(CHANGELOG, encoding='utf-8').read() if os.path.exists(CHANGELOG) else ''
+    secs = changelog_sections(text)
+    return {'version': secs[0][0] if secs else '', 'changelog': text, 'root': ROOT, 'update': dict(_update) or None}
+
+
+def check_updates():
+    """Every 6 h: git fetch, then compare origin's CHANGELOG.md with ours. Silent without git, network or a clone."""
+    def git(*a): return subprocess.run(['git', '-C', ROOT, *a], capture_output=True, encoding='utf-8', errors='replace',
+                                       timeout=60, creationflags=0x08000000)
+    while True:
+        try:
+            if git('fetch', '--quiet', 'origin').returncode == 0:
+                r = git('show', 'origin/HEAD:CHANGELOG.md')
+                if r.returncode == 0:
+                    mine = rs().vkey(app_info()['version'] or '0')
+                    new = [(v, s) for v, s in changelog_sections(r.stdout) if rs().vkey(v) > mine]
+                    _update.clear()
+                    if new: _update.update(version=new[0][0], notes='\n\n'.join(s for _, s in new))
+        except (OSError, subprocess.SubprocessError): pass
+        time.sleep(6 * 3600)
+
+
 # ---------------------------------------------------------------- hotfixes (skill/scripts/release_snapshot.py)
 def rs():
     if os.path.join(SKILL, 'scripts') not in sys.path: sys.path.insert(0, os.path.join(SKILL, 'scripts'))
@@ -863,9 +907,28 @@ def hotfix_info(p, rel):
         meta, rows = R.changes(d)
         base_v = max(meta['version'], last_v, key=R.vkey)
         return {'snapshot': meta['version'], 'date': meta.get('date', ''), 'source': meta.get('source', ''), 'released': last_v,
-                'next': R.next_version(base_v), 'count': len(rows), 'mine': sum(r['by'] == 'user' for r in rows),
+                'next': R.next_version(base_v), 'major': R.next_major(base_v), 'count': len(rows), 'mine': sum(r['by'] == 'user' for r in rows),
                 'rows': rows[:300], 'draft': R.changelog_md(meta['version'], R.next_version(base_v), rows)}
     return cached('hotfix:' + d, (mtime(tp, logp, *[s[1] for s in snaps]), last_v), run)
+
+
+def version_history(p):
+    """Released versions (release_history/v*.json), newest first: date, game build, lines changed vs the previous one,
+    and its «Що нового» draft (changes_v<prev>_to_v<this>.md) when it was written."""
+    d = p['dir']; R = rs(); snaps = R.snapshots(d)
+    if not snaps: return []
+    notes = glob.glob(os.path.join(d, R.HIST, 'changes_*.md'))
+    def run():
+        out, prev = [], None
+        for v, path in snaps:
+            s = jload(path, {}) or {}; cur = s.get('strings') or {}
+            md = os.path.join(d, R.HIST, f'changes_v{prev[0]}_to_v{v}.md') if prev else ''
+            out.append({'version': v, 'date': s.get('date', ''), 'build': s.get('game_build', ''),
+                        'changed': len(R.diff(prev[1], cur)) if prev else None,
+                        'notes': open(md, encoding='utf-8').read() if md and os.path.exists(md) else ''})
+            prev = (v, cur)
+        return out[::-1]
+    return cached('vers:' + d, mtime(*[x[1] for x in snaps], *notes), run)
 
 
 def hotfix_prompt(body):
@@ -878,10 +941,11 @@ def hotfix_prompt(body):
         return {'prompt': f'Використай скіл ukrainizer для проєкту «{p["title"]}» ({where}): немає знімка релізу v{hf["released"]} '
                           f'(release_history). Віднови його через release_snapshot.py snapshot — якщо файли перекладу змінювалися '
                           f'після архіву v{hf["released"]}, спершу скажи мені.'}
-    nv = hf['next']
+    major = bool(body.get('major')); nv = rs().next_major(hf['next']) if major else hf['next']
+    what = f'нову велику версію v{nv} (велика переробка, не хотфікс)' if major else f'хотфікс v{nv}'
     if hf['count']:
         _, _, pj, pm = rs().write_changes(d, hf['snapshot'], nv)
-        return {'prompt': f'Використай скіл ukrainizer: підготуй хотфікс v{nv} для проєкту «{p["title"]}» ({where}). '
+        return {'prompt': f'Використай скіл ukrainizer: підготуй {what} для проєкту «{p["title"]}» ({where}). '
                           f'Від v{hf["snapshot"]} змінено рядків перекладу: {hf["count"]} (з них моїх правок у {APP}: {hf["mine"]}); '
                           f'список змін: {pj}, чернетка «Що нового»: {pm}. Перевір змінені рядки (qa_check, словник, русизми), '
                           f'перезбери й встанови мод, запакуй реліз v{nv}, допиши «Що нового» в README_UA_EN.txt і release/nexus_changelog.txt, '
@@ -940,21 +1004,14 @@ def details(pid):
         if q: src_words = q[0]; st['quick'] = {'words': q[0], 'lines': q[1], 'file': q[2]}
     try: hf = hotfix_info(p, rel)
     except Exception as e: hf = {'error': f'{type(e).__name__}: {e}'}
+    try: vers = version_history(p)
+    except Exception: vers = []
     try: ovw = overview(p)
     except Exception as e: ovw = {'error': f'{type(e).__name__}: {e}'}
     return {'project': {k: v for k, v in p.items()}, 'stats': st, 'scan': scan, 'pipeline': pipeline(p, st, pr, act), 'images': images(p),
-            'release': rel, 'build': build, 'source_words': src_words, 'activity': act, 'hotfix': hf, 'overview': ovw,
+            'release': rel, 'build': build, 'source_words': src_words, 'activity': act, 'hotfix': hf, 'versions': vers, 'overview': ovw,
             'claude': f'Використай скіл ukrainizer для гри «{p["title"]}» ({p.get("game_path", "шлях не вказано")}). '
                       f'Робоча тека проєкту: {p["dir"]}.'}
-
-
-def search(pid, q, limit=150):
-    p = load_project(pid); rows = load_strings(p['dir']); q = q.strip().lower(); out = []
-    for r in rows:
-        if not q or q in r['en'].lower() or q in r['uk'].lower() or q in r['id'].lower():
-            out.append(r)
-            if len(out) >= limit: break
-    return out
 
 
 def create(body):
@@ -966,10 +1023,24 @@ def create(body):
     while os.path.exists(os.path.join(ROOT, pid)): pid = f'{name}{n}_UA'; n += 1
     d = os.path.join(ROOT, pid); os.makedirs(d)
     eng, _ = detect_engine(gp)
-    jsave(os.path.join(d, 'project.json'), {'name': name, 'title': body.get('title') or name, 'game_path': gp,
+    PL.save(os.path.join(d, 'project.json'), {'name': name, 'title': body.get('title') or name, 'game_path': gp,
           'store': body.get('store', ''), 'appid': body.get('appid', ''), 'engine': eng,
           'created': time.strftime('%Y-%m-%d')})
     return pid
+
+
+def trash_project(body):
+    """Move a project's work folder (ROOT/<Name>_UA) to the Windows Recycle Bin. The game itself is never touched."""
+    p = load_project(body.get('id', ''))
+    ca = claude_activity(p)
+    if ca and ca['age'] < LIVE_SEC: raise ValueError('Claude зараз працює з цим проєктом — спершу завершіть сесію')
+    ps = ("Add-Type -AssemblyName Microsoft.VisualBasic;"
+          "[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($env:UK_TRASH,'OnlyErrorDialogs','SendToRecycleBin')")
+    subprocess.run(['powershell', '-NoProfile', '-Command', ps], capture_output=True, timeout=300, creationflags=0x08000000,
+                   env={**os.environ, 'UK_TRASH': p['dir']})
+    if os.path.exists(p['dir']): raise ValueError('Не вдалося перемістити теку в кошик — можливо, файл з неї відкрито в іншій програмі')
+    _cache.clear()
+    return {'ok': True}
 
 
 def pick_folder():
@@ -1040,7 +1111,6 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, open(p, 'rb').read(), 'image/png' if p.lower().endswith('.png') else 'image/jpeg', cache=True)
             if u.path == '/api/projects': return self.send(200, [summary(os.path.basename(d)) for d in project_dirs()])
             if u.path == '/api/project': return self.send(200, details(a('id')))
-            if u.path == '/api/strings': return self.send(200, search(a('id'), a('q')))
             if u.path == '/api/rows':
                 return self.send(200, rows_query(a('id'), a('q'), a('f', 'all'), a('g'), int(a('o', '0') or 0), min(int(a('n', '100') or 100), 500)))
             if u.path == '/api/row': return self.send(200, row_details(a('id'), a('k')))
@@ -1060,6 +1130,7 @@ class H(BaseHTTPRequestHandler):
                 if f not in dict(RELEASE_TEXTS + OPTIONAL_TEXTS): return self.send(404, {'error': 'file'})
                 fp = os.path.join(p['dir'], 'release', f)
                 return self.send(200, {'text': open(fp, encoding='utf-8-sig').read() if os.path.exists(fp) else ''})
+            if u.path == '/api/app': return self.send(200, app_info())
             if u.path == '/api/ping': client_ping(a('cid')); return self.send(200, {'ok': True})
             self.send(404, {'error': 'not found'})
         except KeyError as e: self.send(404, {'error': f'проєкт {e} не знайдено'})
@@ -1074,6 +1145,7 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/create': return self.send(200, {'id': create(body)})
             if u.path == '/api/save': return self.send(*save_row(body))
             if u.path == '/api/check': return self.send(200, check_text(body))
+            if u.path == '/api/trash': return self.send(200, trash_project(body))
             if u.path == '/api/hotfix': return self.send(200, hotfix_prompt(body))
             if u.path == '/api/pick_folder': return self.send(200, {'path': pick_folder()})
             if u.path == '/api/open':
@@ -1116,6 +1188,7 @@ def main():
         if window: open_window(f'http://127.0.0.1:{port}/')
         return
     threading.Thread(target=watchdog, daemon=True).start()
+    threading.Thread(target=check_updates, daemon=True).start()
     if window: open_window(f'http://127.0.0.1:{port}/')
     srv.serve_forever()
 

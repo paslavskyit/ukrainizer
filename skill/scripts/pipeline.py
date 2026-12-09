@@ -19,7 +19,7 @@ translation_uk.json is the MASTER after merge (keep backups). overrides.json = m
 always applied last; rules.py (optional) = RULES = [(compiled_regex, replacement), ...] applied to every value.
 Review outputs are lists of {"id","uk","why"}; edits that break placeholders / newline count / edge spaces are rejected.
 """
-import glob, json, os, re, shutil, sys
+import glob, json, os, re, shutil, sys, time
 
 sys.stdout.reconfigure(encoding='utf-8')
 PH = re.compile(r'\{[^}]*\}|<[^>]*>|%(?:\d+\$)?[sdifuvx](?![A-Za-zА-Яа-яІіЇїЄєҐґ])|\[\[[^\]]*\]\]|\\n')
@@ -56,8 +56,20 @@ def load(p, default=None):
 
 
 def save(p, data):
+    """Atomic write (temp file + replace): a reader such as ЇҐЄ Studio never sees half a file. Retried while busy."""
     os.makedirs(os.path.dirname(os.path.abspath(p)), exist_ok=True)
-    json.dump(data, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    tmp = f'{p}.{os.getpid()}.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f: json.dump(data, f, ensure_ascii=False, indent=1)
+    for _ in range(30):
+        try: os.replace(tmp, p); return
+        except PermissionError: time.sleep(0.1)
+    os.remove(tmp); raise OSError(f'Файл {os.path.basename(p)} зайнятий іншою програмою — спробуйте ще раз')
+
+
+def overrides(work):
+    """overrides.json as {key: uk}: a dict, or a list of {id|key, uk[, why]} (ЇҐЄ Studio keeps the project's format)."""
+    ov = load(os.path.join(work, 'overrides.json'), {})
+    return {str(x.get('id', x.get('key'))): x['uk'] for x in ov} if isinstance(ov, list) else ov
 
 
 def weight(x): return len(x['en'].split()) + 3
@@ -120,6 +132,7 @@ def main():
         tr = dict(load(os.path.join(work, 'auto.json'), {}))
         for p in sorted(glob.glob(os.path.join(work, 'out', 'b*.json'))):
             for x in load(p): tr[x['id']] = x['uk']
+        tr.update(overrides(work))  # manual / Studio fixes survive a re-merge
         tr = {u['key']: tr[u['key']] for u in units if u['key'] in tr}
         if os.path.exists(TR): shutil.copyfile(TR, TR.replace('.json', '.before_merge.json'))
         save(TR, tr); write_qa(work, units, tr)
@@ -135,16 +148,16 @@ def main():
                 if k not in en: print('UNKNOWN', os.path.basename(p), k); rejected += 1; continue
                 pr = problems(en[k], v)
                 if pr: print('REJECT', os.path.basename(p), k, pr, repr(v[:70])); rejected += 1; continue
-                if tr[k] != v: tr[k] = v; applied += 1
-        ov = load(os.path.join(work, 'overrides.json'), {})
-        for k, v in ov.items():
-            if k in tr: tr[k] = v
-            else: print('UNKNOWN override', k)
+                if tr.get(k) != v: tr[k] = v; applied += 1
         ruled = 0
         for k in tr:
             nv = tr[k]
             for rx, rep in rules(work): nv = rx.sub(rep, nv)
             if nv != tr[k]: tr[k] = nv; ruled += 1
+        ov = overrides(work)  # last, so a rule never rewrites a manual fix
+        for k, v in ov.items():
+            if k in en: tr[k] = v
+            else: print('UNKNOWN override', k)
         save(TR, tr); write_qa(work, units, tr)
         print('reviews applied', applied, '| rejected', rejected, '| overrides', len(ov), '| rule changes', ruled)
     elif cmd == 'qa':
@@ -157,7 +170,7 @@ def main():
         items = []
         for u in units:
             if u['key'] in auto or len(u['en'].split()) < minw: continue
-            row = {'id': u['key'], 'en': u['en'], **{l: u.get(l, '') for l in rf}, 'uk': tr[u['key']]}
+            row = {'id': u['key'], 'en': u['en'], **{l: u.get(l, '') for l in rf}, 'uk': tr.get(u['key'], '')}
             if gend and not any(gendered(row[f]) for f in ('uk',) + rf): continue
             items.append({f: row[f] for f in fields if f in row})
         for i, b in enumerate(chunks(items, n), 1):

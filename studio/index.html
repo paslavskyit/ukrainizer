@@ -8,8 +8,9 @@
 body{font:13px/1.45 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);display:grid;grid-template-rows:1fr;overflow:hidden}
 button{font:inherit;font-size:12.5px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:7px;height:28px;padding:0 10px;cursor:pointer;display:inline-flex;align-items:center;white-space:nowrap;transition:background .15s,border-color .15s}
 button:hover{border-color:var(--line2);background:#242934}
-button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}button.primary:hover{filter:brightness(1.08);background:var(--blue)}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}button.primary:hover{filter:brightness(1.12);background:var(--brand)}
 button.ghost{background:transparent;border-color:transparent;color:#c5cbd6}button.ghost:hover{background:#1f232c;border-color:var(--line)}
+button.danger{color:var(--red);border-color:#5a2a2a}
 button:disabled{opacity:.45;cursor:default}
 .ic{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-right:6px;flex:none}
 input,select{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:7px;height:30px;padding:0 10px;outline:none}
@@ -38,7 +39,11 @@ main{overflow:auto;min-width:0}
 .toolbar{display:flex;align-items:flex-end;gap:8px;padding:0 24px;border-bottom:1px solid var(--line);margin-top:8px}
 .tabs{display:flex;gap:2px;margin-right:auto}
 .tab{padding:8px 12px 9px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;font-weight:500}
+button.tab{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;height:auto;font-size:13px}button.tab:hover{background:none}
 .tab:hover{color:var(--text)}.tab.on{color:var(--text);border-bottom-color:var(--blue)}
+@media (max-width:1180px){.tools .tl{display:none}.tools .ic{margin-right:0}}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 .tools{display:flex;gap:2px;padding-bottom:5px}
 .page{padding:16px 24px 32px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
@@ -124,8 +129,8 @@ button.iconly{padding:0 7px}button.iconly .ic{margin-right:0}
 .srch{position:relative;flex:1;min-width:260px}.srch .ic{position:absolute;left:9px;top:8px;color:var(--muted)}.srch input{width:100%;padding-left:30px}
 .edbody{display:grid;grid-template-columns:minmax(300px,40%) 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel);min-height:380px}
 .edlist{overflow:auto;border-right:1px solid var(--line)}
-.er{padding:7px 10px 7px 11px;border-bottom:1px solid var(--line);cursor:pointer;border-left:3px solid transparent}
-.er:hover{background:#1b1f27}.er.todo{border-left-color:#4a505c}.er.done{border-left-color:#2c6e52}.er.mine{border-left-color:var(--blue)}.er.warn{border-left-color:var(--orange)}
+.er{padding:7px 10px;border-bottom:1px solid var(--line);cursor:pointer}
+.er:hover{background:#1b1f27}
 .er.on{background:#1f2533;box-shadow:inset 0 0 0 1px #2e3a55}
 .er-en{color:#aeb5c2;font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .er-uk{font-size:12.5px;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -153,9 +158,11 @@ textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(74,141,255,.15
 .chip2{font-size:11.5px;background:#171b23;border:1px solid var(--line);border-radius:6px;padding:1px 7px;overflow-wrap:anywhere}.ep-ctx{display:flex;flex-wrap:wrap;gap:5px}
 button.mini{height:20px;font-size:11px;padding:0 6px}
 tr.grp{cursor:pointer}tr.grp:hover td{background:#1b1f27}
+aside{display:flex;flex-direction:column}#side{flex:1 0 auto}
+.appver{display:flex;flex-direction:column;gap:6px;padding:10px 2px 2px;border-top:1px solid var(--line);margin-top:8px}.appver button{justify-content:center}.appver .ghost{color:var(--muted)}
 .dold{background:#3b2020;color:#ffb3b3;border-radius:3px;padding:0 2px;text-decoration:line-through;text-decoration-color:rgba(255,179,179,.45)}.dnew{background:#1c3329;color:#9ce8c2;border-radius:3px;padding:0 2px}
 </style></head><body>
-<div class="wrap"><aside><div class="side-top"><button class="primary" onclick="openNew()"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Новий проєкт</button></div><div id="side"></div></aside><main id="main"><div class="empty"><div class="spin"></div></div></main></div>
+<div class="wrap"><aside><div class="side-top"><button class="primary" onclick="openNew()"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Новий проєкт</button></div><div id="side"></div><div id="appver" class="appver"></div></aside><main id="main"><div class="empty"><div class="spin"></div></div></main></div>
 
 <div class="modal" id="m-new"><div class="dlg"><div class="hd"><h2>Новий проєкт</h2><input id="g-q" placeholder="Пошук гри…" oninput="renderGames()" style="width:240px"><button class="ghost iconly" onclick="closeM('m-new')" title="Закрити"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="bd"><div id="games" class="games"></div></div>
@@ -172,7 +179,7 @@ const TOKEN="__TOKEN__";
 const SVG=d=>`<svg class="ic" viewBox="0 0 24 24">${d}</svg>`;
 const I={plus:SVG('<path d="M12 5v14M5 12h14"/>'),folder:SVG('<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.2h7.5A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>'),term:SVG('<path d="M5 8l4 4-4 4M11 17h8"/>'),refresh:SVG('<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>'),eye:SVG('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),calc:SVG('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01"/>'),search:SVG('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'),
  copy:SVG('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),up:SVG('<path d="M6 15l6-6 6 6"/>'),down:SVG('<path d="M6 9l6 6 6-6"/>'),
- check:SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),warn:SVG('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>'),info:SVG('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
+ trash:SVG('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>'),check:SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),warn:SVG('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>'),info:SVG('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
  book:SVG('<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/>'),edit:SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>')};
 const APP="ЇҐЄ Studio";
 let PROJECTS=[],CUR=null,DET=null,TAB="overview",GAMES=[],SEL=null,ACT={},LAST_SIG="";
@@ -223,7 +230,7 @@ async function refreshDetails(){try{const m=$("main"),y=m.scrollTop;DET=await ap
 
 async function loadProjects(keep){PROJECTS=await api("/api/projects");renderSide();
  if(keep&&CUR)return select(CUR);if(!CUR&&PROJECTS.length)select(PROJECTS[0].id);else if(!PROJECTS.length)$("main").innerHTML=`<div class="empty"><div>Проєктів ще немає</div><button class="primary" onclick="openNew()">${I.plus}Створити перший</button></div>`;}
-function renderSide(){$("side").innerHTML=PROJECTS.map(p=>`<div class="pcard ${p.id===CUR?"on":""}" onclick="select('${p.id}')">
+function renderSide(){$("side").innerHTML=PROJECTS.map(p=>`<div class="pcard ${p.id===CUR?"on":""}" role="button" tabindex="0" onclick="select('${p.id}')">
  ${fadeImg(p.img,"thumb")}<div><div class="pname">${esc(p.title)}</div>
  <div class="pmeta">${esc(shortEng(p.engine))}</div>${pillHTML(p).replace('<span class="pill','<span id="pill-'+p.id+'" class="pill')}</div></div>`).join("");}
 async function select(id){if(CUR!==id&&edDirty()){toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни в рядку");return;}
@@ -234,13 +241,13 @@ async function select(id){if(CUR!==id&&edDirty()){toast("Спершу збере
 function renderMain(keepHero){const d=DET,p=d.project,st=d.stats,im=d.images;
  const w=d.source_words?fmt(d.source_words)+" слів":"обсяг — після розвідки";
  const oldBg=keepHero&&document.querySelector(".hero .bg.in");
- $("main").innerHTML=`<div class="hero ${TAB==="editor"?"compact ":""}${oldBg?"":"loading"}"><div class="bg ${oldBg?"in":""}" id="herobg" ${oldBg?`style="background-image:url('${img(im.hero)}')"`:""}></div><div class="in">
+ $("main").innerHTML=`<div class="hero ${TAB==="editor"||!im.hero?"compact ":""}${oldBg?"":"loading"}"><div class="bg ${oldBg?"in":""}" id="herobg" ${oldBg?`style="background-image:url('${img(im.hero)}')"`:""}></div><div class="in">
   ${im.logo?fadeImg(im.logo,"logo"):`<h1>${esc(p.title)}</h1>`}
   <div class="chips"><span class="chip">Рушій: <b>${esc(shortEng(p.engine)||"?")}</b></span><span class="chip">${esc((p.store||"").toUpperCase()||"тека")}${d.build?` · збірка <b>${esc(d.build)}</b>`:""}</span><span class="chip"><b>${w}</b></span></div></div></div>
  <div id="livebox"></div><div class="stepsbox" id="stepsbox" ${TAB==="editor"?'style="display:none"':""}></div>
- <div class="toolbar"><div class="tabs">${[["overview","Огляд"],["strings","Прогрес"],["editor","Редактор"],["cost","Витрати"],["release","Реліз"]].map(([k,t])=>`<div class="tab ${TAB===k?"on":""}" onclick="setTab('${k}')">${t}</div>`).join("")}</div>
-  <div class="tools"><button class="ghost" onclick="openDir('game',this)" title="Відкрити теку гри в Провіднику">${I.folder}Гра</button><button class="ghost" onclick="openDir('project',this)" title="Відкрити робочу теку проєкту">${I.folder}Проєкт</button>
-  <button class="ghost" onclick="copy(DET.claude)" title="Скопіювати запит для Claude Code: ${esc(d.claude)}">${I.term}Команда для Claude</button><button class="ghost" onclick="busy(this,refreshDetails)" title="Перечитати дані проєкту">${I.refresh}Оновити</button></div></div>
+ <div class="toolbar"><div class="tabs" role="tablist">${[["overview","Огляд"],["strings","Прогрес"],["editor","Редактор"],["cost","Витрати"],["release","Реліз"]].map(([k,t])=>`<button class="tab ${TAB===k?"on":""}" role="tab" aria-selected="${TAB===k}" onclick="setTab('${k}')">${t}</button>`).join("")}</div>
+  <div class="tools"><button class="ghost" onclick="openDir('game',this)" title="Відкрити теку гри в Провіднику">${I.folder}<span class="tl">Гра</span></button><button class="ghost" onclick="openDir('project',this)" title="Відкрити робочу теку проєкту">${I.folder}<span class="tl">Проєкт</span></button>
+  <button class="ghost" onclick="copy(DET.claude)" title="Скопіювати запит для Claude Code: ${esc(d.claude)}">${I.term}<span class="tl">Команда для Claude</span></button><button class="ghost" onclick="busy(this,refreshDetails)" title="Перечитати дані проєкту">${I.refresh}<span class="tl">Оновити</span></button></div></div>
  <div class="page" id="page"></div>`;
  if(!oldBg&&im.hero){const pre=new Image();pre.onload=()=>{const b=$("herobg");if(!b)return;b.style.backgroundImage=`url('${img(im.hero)}')`;b.classList.add("in");b.parentElement.classList.remove("loading");};pre.src=img(im.hero);}
  else if(!im.hero)document.querySelector(".hero").classList.remove("loading");
@@ -288,7 +295,8 @@ function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats,ov=d.over
  const glos=`<div class="card"><h3>Глосарій і персонажі</h3>${line("Термінів",fmt(ov.terms||0))}${line("Персонажів",fmt(ov.chars||0))}
    <div class="rowflex" style="margin-top:8px">${ov.glossary?act("openDir('glossary',this)",I.book+"glossary.md"):""}${ov.characters?act("openDir('characters',this)",I.book+"characters.md"):""}${!ov.glossary&&!ov.characters?'<span class="muted small">Глосарій Claude складе перед перекладом.</span>':""}</div></div>`;
  const files=`<div class="card"><h3>Файли проєкту</h3>${(ov.files||[]).map(f=>`<div class="check"><span class="lbl"><span style="font-family:Consolas,monospace;font-size:12px">${esc(f.name)}</span><span class="note">${esc(f.note)}${f.note?" · ":""}змінено ${date(f.mtime)}</span></span></div>`).join("")||'<span class="muted small">Файлів перекладу ще немає.</span>'}
-   <div class="rowflex" style="margin-top:8px">${act("openDir('project',this)",I.folder+"Робоча тека")}<span class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="${esc(p.dir)}">${esc(p.dir)}</span></div></div>`;
+   <div class="rowflex" style="margin-top:8px">${act("openDir('project',this)",I.folder+"Робоча тека")}<span class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="${esc(p.dir)}">${esc(p.dir)}</span>
+    <button class="ghost" style="margin-left:auto" onclick="trashProject(this)" title="Робоча тека проєкту піде в кошик Windows (звідти її можна відновити). Гра не зачіпається.">${I.trash}Видалити проєкт</button></div></div>`;
  const cover=d.images.ua_cover?`<div class="card"><h3>Українська обкладинка</h3><img class="cover fade" style="max-height:190px;object-fit:cover" onload="this.classList.add('in')" src="${img(d.images.ua_small||d.images.ua_cover)}" onclick="big('${esc(d.images.ua_cover).replace(/\\/g,"\\\\")}')" title="Клік — у повному розмірі"></div>`:"";
  $("page").innerHTML=`<div class="nextstep">${I.info}<div style="flex:1"><div class="small muted" style="text-transform:uppercase;letter-spacing:.06em;font-weight:600;font-size:10.5px">Наступний крок</div><div>${nx[0]}</div></div>${nx[1]||""}</div>
   ${ov.error?`<div class="banner warn">${I.warn}<span>Частину даних не вдалося прочитати: ${esc(ov.error)}</span></div>`:""}
@@ -446,6 +454,7 @@ function renderRelease(){const r=DET.release,p=DET.project,pk=r.packages[0];
  $("page").innerHTML=`<div class="rowflex" style="margin-bottom:14px"><button onclick="openDir('release',this)" ${r.dir?"":"disabled"}>${I.folder}Тека релізу</button>
   ${pk?"":`<button class="primary" onclick="hfGo(this)">${I.term}Підготувати перший реліз v1.0 з Claude</button><span class="muted small">команда скопіюється — вставте її в Claude Code</span>`}</div>
  ${pk?hotfixHTML(DET.hotfix,pk):""}
+ ${versionsHTML(DET.versions||[])}
  <div class="card" style="margin-bottom:14px"><h3>Пакети</h3>${r.packages.length?`<table><tr><th>Архів</th><th>Версія</th><th>Гра</th><th class="num">Розмір</th><th>Дата</th><th>Стан</th></tr>${r.packages.map(k=>`<tr><td>${esc(k.name)}</td><td>${esc(k.version||"?")}</td><td>${esc(k.game_version||"?")}</td><td class="num">${(k.size/1048576).toFixed(1)} МБ</td><td>${new Date(k.mtime*1000).toLocaleDateString("uk-UA")}</td>
   <td>${k.ok?'<span class="ok">цілий</span>':'<span class="bad">пошкоджений</span>'}${k.outdated?' · <span class="warn">гра оновилася</span>':""}</td></tr>`).join("")}</table>`:`<span class="muted">Релізів ще немає.</span>`}</div>
  <div style="display:grid;grid-template-columns:3fr 2fr;gap:14px;margin-bottom:14px"><div class="card"><h3>Перевірка перед публікацією</h3>${pk?[
@@ -469,12 +478,16 @@ function hotfixHTML(hf,pk){if(!hf)return"";
  const rows=hf.rows.map(x=>{const[o,n]=diffHL(x.old,x.new);return `<tr class="grp" onclick="edGoKey(${esc(JSON.stringify(x.id))})" title="Відкрити в редакторі"><td class="small"><div class="muted" style="font-family:Consolas,monospace;font-size:10.5px;word-break:break-all">${esc(x.id)}</div>${esc(x.en||"")}</td>
   <td class="small">${o==null?'<span class="muted">— (не було)</span>':o}</td><td class="small">${n==null?'<span class="bad">рядок прибрано</span>':n}</td>
   <td>${x.by==="user"?'<span class="tag mine">ваша правка</span>':'<span class="tag">Claude / інше</span>'}</td></tr>`;}).join("");
- return `<div class="card" style="margin-bottom:14px"><div class="rowflex" style="margin-bottom:6px"><h3 style="margin:0;margin-right:auto">Наступний хотфікс v${esc(hf.next)}</h3>${hint}${btn("Підготувати хотфікс v"+esc(hf.next)+" з Claude")}</div>
+ return `<div class="card" style="margin-bottom:14px"><div class="rowflex" style="margin-bottom:6px"><h3 style="margin:0;margin-right:auto">Наступний хотфікс v${esc(hf.next)}</h3>${hint}<button class="ghost" onclick="hfGo(this,1)" title="Велика переробка перекладу — нова велика версія замість хотфікса">Велика версія v${esc(hf.major)}</button>${btn("Підготувати хотфікс v"+esc(hf.next)+" з Claude")}</div>
   <div class="big" style="font-size:17px">Від v${esc(hf.snapshot)} змінено ${fmt(hf.count)} ${plural(hf.count,"рядок","рядки","рядків")}</div>
   <div class="muted small" style="margin-bottom:10px">з них ваших правок у редакторі: ${fmt(hf.mine)} · знімок v${esc(hf.snapshot)} від ${esc(hf.date)}${out?' · <span class="warn">гра також оновилася</span>':""}</div>
   <details ${hf.count<=12?"open":""}><summary class="small" style="cursor:pointer;margin-bottom:6px">Список змін${hf.count>hf.rows.length?` (перші ${hf.rows.length})`:""} — клік по рядку відкриває його в редакторі</summary>
    <div style="max-height:420px;overflow:auto"><table><tr><th style="width:30%">Оригінал</th><th>Було у v${esc(hf.snapshot)}</th><th>Стало</th><th></th></tr>${rows}</table></div></details>
   <details style="margin-top:8px"><summary class="small" style="cursor:pointer">Чернетка «Що нового» — Claude перепише її людською мовою</summary><pre style="white-space:pre-wrap;margin-top:6px">${esc(hf.draft)}</pre></details></div>`;}
+function versionsHTML(vs){if(!vs.length)return"";NOTES=vs;
+ return `<div class="card" style="margin-bottom:14px"><h3>Історія версій</h3><table><tr><th>Версія</th><th>Дата</th><th>Збірка гри</th><th class="num">Змінено рядків</th><th></th></tr>${vs.map((v,i)=>`<tr><td><b>v${esc(v.version)}</b></td><td>${esc(v.date)}</td><td>${esc(v.build||"—")}</td>
+  <td class="num">${v.changed==null?'<span class="muted">перша</span>':fmt(v.changed)}</td><td>${v.notes?`<button class="ghost mini" onclick="showText('Що нового у v${esc(v.version)}',NOTES[${i}].notes)">${I.eye}Що нового</button>`:""}</td></tr>`).join("")}</table></div>`;}
+function showText(title,text){$("t-title").textContent=title;$("t-body").textContent=text;$("m-text").classList.add("on");}
 function diffHL(a,b){/* highlight the changed middle part (expanded to whole words) of two versions of a line */
  if(a==null||b==null)return[a==null?null:esc(a),b==null?null:esc(b)];
  let i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;
@@ -482,18 +495,22 @@ function diffHL(a,b){/* highlight the changed middle part (expanded to whole wor
  while(i>0&&!/\s/.test(a[i-1]))i--;while(j>0&&!/\s/.test(a[a.length-j]))j--;
  const w=(s,c)=>esc(s.slice(0,i))+(s.length-j>i?`<span class="${c}">${esc(s.slice(i,s.length-j))}</span>`:"")+esc(s.slice(s.length-j));
  return[w(a,"dold"),w(b,"dnew")];}
-async function hfGo(btn){try{const r=await busy(btn,()=>api("/api/hotfix",{id:CUR}));copy(r.prompt);}catch(e){toast(e.message);}}
+async function hfGo(btn,major){try{const r=await busy(btn,()=>api("/api/hotfix",{id:CUR,major:!!major}));copy(r.prompt);}catch(e){toast(e.message);}}
 function edGoKey(k){ED.q=k;ED.f="all";ED.g="";ED.sel=k;TAB="editor";renderMain(true);}
 async function viewText(f,label,btn){const r=await busy(btn,()=>api(`/api/text?id=${encodeURIComponent(CUR)}&file=${f}`));$("t-title").textContent=label;$("t-body").textContent=r.text;$("m-text").classList.add("on");}
 function big(p){$("img-big").src=img(p);$("m-img").classList.add("on");}
+async function trashProject(btn){const t=DET.project.title;
+ if(!btn.dataset.armed){btn.dataset.armed=1;btn.classList.add("danger");btn.innerHTML=`${I.warn}Натисніть ще раз — «${esc(t)}» піде в кошик`;
+  setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.classList.remove("danger");btn.innerHTML=`${I.trash}Видалити проєкт`;}},5000);return;}
+ try{await busy(btn,()=>api("/api/trash",{id:CUR}));CUR=null;DET=null;await loadProjects();toast(`«${t}» — у кошику Windows, відновити можна звідти`);}catch(e){toast(e.message);}}
 async function openDir(what,btn){try{await busy(btn,()=>api("/api/open",{id:CUR,what}));}catch(e){toast(e.message);}}
 
 async function openNew(){SEL=null;$("g-name").value="";$("g-create").disabled=true;$("g-sel").textContent="Оберіть встановлену гру або теку вручну";$("m-new").classList.add("on");
  $("games").innerHTML=`<span class="spin"></span>`;GAMES=await api("/api/games");renderGames();$("g-q").focus();}
 function renderGames(){const q=$("g-q").value.toLowerCase();
- $("games").innerHTML=GAMES.filter(g=>g.title.toLowerCase().includes(q)).map((g,i)=>`<div class="game ${SEL===g?"on":""}" onclick="pickGame(${GAMES.indexOf(g)})">
+ $("games").innerHTML=GAMES.filter(g=>g.title.toLowerCase().includes(q)).map((g,i)=>`<div class="game ${SEL===g?"on":""}" role="button" tabindex="0" onclick="pickGame(${GAMES.indexOf(g)})">
   ${g.img?`<img src="${img(g.img)}" loading="lazy">`:`<div class="ph">${esc(g.title.slice(0,2).toUpperCase())}</div>`}${g.has_project?'<span class="has">є проєкт</span>':""}
-  <div class="t">${esc(g.title)}</div><div class="small muted">${g.store.toUpperCase()}</div></div>`).join("")||`<span class="muted">Нічого не знайдено</span>`;}
+  <div class="t">${esc(g.title)}</div><div class="small muted">${g.store.toUpperCase()}</div></div>`).join("")||`<span class="muted" style="grid-column:1/-1">Нічого не знайдено</span>`;}
 function latin(t){return t.replace(/[^A-Za-z0-9 ]/g," ").split(/\s+/).filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join("").slice(0,24);}
 function pickGame(i){SEL=GAMES[i];$("g-name").value=latin(SEL.title);$("g-create").disabled=false;$("g-sel").textContent=SEL.path;renderGames();}
 async function pickFolder(btn){toast("Відкриваю вікно вибору теки…");const r=await busy(btn,()=>api("/api/pick_folder",{}));if(!r.path)return;
@@ -502,13 +519,21 @@ async function createProject(){if(!SEL)return;const b=$("g-create");b.disabled=t
  try{const r=await api("/api/create",{game_path:SEL.path,name:$("g-name").value,title:SEL.title,store:SEL.store,appid:SEL.appid});
   closeM("m-new");CUR=r.id;TAB="overview";await loadProjects(true);toast("Проєкт створено");}catch(e){toast(e.message);b.disabled=false;}finally{b.textContent="Створити";}}
 document.addEventListener("keydown",e=>{const modal=document.querySelector(".modal.on");
+ if((e.key==="Enter"||e.key===" ")&&e.target.matches('[role="button"]')){e.preventDefault();e.target.click();return;}
  if(TAB==="editor"&&!modal&&$("eduk")){
   if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();edSave(false,true);return;}
   if((e.ctrlKey||e.metaKey)&&e.code==="KeyS"){e.preventDefault();edSave(false,false);return;}
   if(e.altKey&&(e.key==="ArrowDown"||e.key==="ArrowUp")){e.preventDefault();edStep(e.key==="ArrowDown"?1:-1);return;}
   if(e.key==="Escape"&&edDirty()){e.preventDefault();edCancel();return;}}
  if(e.key==="Escape")document.querySelectorAll(".modal.on").forEach(m=>m.classList.remove("on"));});
+document.addEventListener("contextmenu",e=>{if(!e.target.closest("input,textarea")&&!String(getSelection()))e.preventDefault();});
 window.addEventListener("beforeunload",e=>{if(edDirty()){e.preventDefault();e.returnValue="";}});
+let NOTES=[],APPI=null;
+async function loadApp(){try{APPI=await api("/api/app");}catch(e){return;}const u=APPI.update;
+ $("appver").innerHTML=(u?`<button class="primary" onclick="showUpdate()">${I.refresh}Оновлення v${esc(u.version)}</button>`:"")
+  +(APPI.version?`<button class="ghost mini" onclick="showText('Що нового в ${APP}',APPI.changelog)" title="Що нового">${APP} v${esc(APPI.version)}</button>`:"");}
+function showUpdate(){const u=APPI.update;showText(`Оновлення ${APP} до v${u.version}`,u.notes+`\n\nЯк оновити: закрийте ${APP}, у PowerShell виконайте\n  cd "${APPI.root}"; git pull; .\\setup.bat\nі запустіть ${APP} знову.`);}
+loadApp();setInterval(loadApp,3600e3);
 const CID=Math.random().toString(36).slice(2);  // this window; closing it (X) stops Studio unless another window is open
 setInterval(()=>api("/api/ping?cid="+CID).catch(()=>{}),30000);api("/api/ping?cid="+CID);
 addEventListener("pagehide",()=>navigator.sendBeacon(`/api/bye?t=${TOKEN}&cid=${CID}`,"{}"));

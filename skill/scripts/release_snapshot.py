@@ -14,7 +14,8 @@ Layout (in the project folder, e.g. D:\\UKRAINIZER\\<Game>_UA):
         # lines changed since the latest (or given) snapshot; --write saves changes_*.json + a "Що нового" draft (.md)
   python -I release_snapshot.py list <project_dir>
 
-Versions: a hotfix bumps the last number (1.0 -> 1.1 -> 1.2 ... 1.9 -> 1.10); a big rework is 2.0 (ask the user).
+Versions: a hotfix bumps the last number (1.0 -> 1.1 -> 1.2 ... 1.9 -> 1.10); a big rework is the next major, 2.0
+(next_major; ask the user, or ЇҐЄ Studio asks it with the «велика версія» button).
 """
 import json, os, re, sys, time
 
@@ -71,6 +72,9 @@ def next_version(v):
     if parts[-1].isdigit(): parts[-1] = str(int(parts[-1]) + 1)
     else: parts.append('1')
     return '.'.join(parts)
+
+
+def next_major(v): return f'{vkey(v)[0] + 1}.0'
 
 
 def snapshots(d):

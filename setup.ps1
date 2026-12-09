@@ -116,7 +116,18 @@ if ($NoSkillLink) {
     }
 }
 
-# ---------------------------------------------------------------- 3. перевірка
+# ---------------------------------------------------------------- 3. pyright для плагіна pyright-lsp (потрібен Node.js)
+Step 'Pyright — перевірка Python-коду для Claude Code'
+if (Get-Command pyright-langserver -ErrorAction SilentlyContinue) {
+    Ok 'вже є'
+} elseif (Get-Command npm -ErrorAction SilentlyContinue) {
+    npm install -g pyright --silent
+    if ($LASTEXITCODE -eq 0) { Ok 'встановлено через npm' } else { Warn 'npm не зміг встановити pyright — плагін pyright-lsp просто не працюватиме' }
+} else {
+    Warn 'немає Node.js — пропущено (pyright потрібен лише тим, хто змінює код Studio чи скіла)'
+}
+
+# ---------------------------------------------------------------- 4. перевірка
 Step 'Перевірка'
 & $Py -I (Join-Path $Root 'tools\check_env.py')
 if ($LASTEXITCODE -ne 0) { Fail 'Перевірка не пройшла — див. рядки з XX.' }

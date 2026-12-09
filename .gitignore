@@ -13,6 +13,11 @@
 !/studio/
 !/dicts/
 !/tools/
+!/CHANGELOG.md
+!/CLAUDE.md
+!/.claude/
+/.claude/*
+!/.claude/settings.json
 
 __pycache__/
 *.py[cod]
