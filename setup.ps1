@@ -1,4 +1,4 @@
-﻿# Українізатор — встановлення на цьому комп'ютері.
+﻿# ЇҐЄ Studio і скіл ukrainizer — встановлення на цьому комп'ютері.
 # Запуск: подвійний клік по setup.bat (або: powershell -ExecutionPolicy Bypass -File setup.ps1)
 # Що робить:
 #   1) створює середовище Python venv_uk і ставить пакети з requirements.txt;
@@ -22,7 +22,7 @@ function Ok($t)   { Write-Host "   OK  $t" -ForegroundColor Green }
 function Warn($t) { Write-Host "   !!  $t" -ForegroundColor Yellow }
 function Fail($t) { Write-Host "   XX  $t" -ForegroundColor Red; exit 1 }
 
-Write-Host "Українізатор: встановлення в $Root"
+Write-Host "ЇҐЄ Studio: встановлення в $Root"
 if ($Root -ne 'D:\UKRAINIZER') {
     Warn "Інструкції скіла посилаються на D:\UKRAINIZER (venv_uk, словники, проєкти). Найкраще, щоб репо лежало саме там."
 }
@@ -124,7 +124,7 @@ if ($LASTEXITCODE -ne 0) { Fail 'Перевірка не пройшла — ди
 Write-Host @"
 
 Готово. Що далі:
-  * Studio (огляд проєктів, прогрес, витрати):  studio\start_studio.bat
+  * ЇҐЄ Studio (проєкти, редактор рядків, прогрес, витрати):  studio\start_studio.bat
   * Новий українізатор: відкрийте Claude Code і напишіть, наприклад, «зроби українізатор для <назва гри>».
   * Якщо Claude Code уже був відкритий — перезапустіть його, щоб він побачив скіл.
 "@

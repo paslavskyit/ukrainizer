@@ -1,10 +1,15 @@
-"""Українізатор Studio — local project manager for game localizations (ukrainizer skill).
+"""ЇҐЄ Studio — local project manager and string editor for game localizations (ukrainizer skill).
 
 Run:  pythonw studio.py      (or start_studio.bat) -> opens an app window (Edge --app) on http://127.0.0.1:8765
 Only stdlib. Listens on 127.0.0.1 only; every API call needs the per-run token embedded in the page.
 Projects = folders ROOT/*_UA (ROOT = parent of this folder) with an optional project.json.
+
+String editor: a user edit is written to translation_uk.json (same format as the file: dict or list) AND to
+overrides.json next to it (dict {key: uk} or list [{id, uk, why}] — whatever the project uses), so the skill's
+`pipeline.py apply` keeps it; every edit is also logged in <project>/studio_edits.jsonl. Dictionary checks run in
+a long-lived helper (spell_worker.py) inside venv_uk.
 """
-import glob, html, json, os, re, secrets, subprocess, sys, threading, time, webbrowser, zipfile
+import ast, fnmatch, glob, html, json, os, re, secrets, subprocess, sys, threading, time, webbrowser, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -13,8 +18,11 @@ ROOT = os.path.dirname(HERE)
 SKILL = os.path.join(ROOT, 'skill')  # skill folder of the repo (setup links ~/.claude/skills/ukrainizer here)
 if not os.path.isfile(os.path.join(SKILL, 'SKILL.md')):
     SKILL = os.path.expanduser('~/.claude/skills/ukrainizer')
+APP = 'ЇҐЄ Studio'
 PORT = 8765
 TOKEN = secrets.token_urlsafe(18)
+VENV_PY = os.path.join(ROOT, 'venv_uk', 'Scripts', 'python.exe')
+EDITS_LOG = 'studio_edits.jsonl'
 STEAM = r'C:\Program Files (x86)\Steam'
 LIBCACHE = os.path.join(STEAM, 'appcache', 'librarycache')
 EPIC_MANIFESTS = r'C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests'
@@ -213,21 +221,59 @@ def load_project(pid):
     return p
 
 
-def load_strings(d):
-    tr_p = first(d, 'translation_uk.json', 'work/translation_uk.json')
-    un_p = first(d, 'work/units.json', 'units.json', 'units_en.json')
+def kid(x):
+    """Row key of a units / translation / review item ('key' in pipeline units, 'id' elsewhere)."""
+    v = x.get('key', x.get('id')) if isinstance(x, dict) else None
+    return None if v is None else str(v)
+
+
+def tr_path(d): return first(d, 'translation_uk.json', 'work/translation_uk.json')
+
+
+def units_path(d): return first(d, 'work/units.json', 'units.json', 'units_en.json')
+
+
+def draft_files(d):
+    """Translators' outputs (out/b*.json) — shown read-only while translation_uk.json is not merged yet."""
+    o = first(d, 'out', 'work/out')
+    return sorted(glob.glob(os.path.join(o, '*.json'))) if o else []
+
+
+def project_data(d):
+    """All strings of a project in game order: [{id, en, uk, unit}] + where/how the translation is stored."""
+    tp, up = tr_path(d), units_path(d)
+    outs = [] if tp else draft_files(d)
     def run():
-        tr = jload(tr_p) if tr_p else None; un = jload(un_p) if un_p else None
-        rows = []
-        if isinstance(tr, list) and tr and isinstance(tr[0], dict) and 'en' in tr[0]:
-            rows = [{'id': str(x.get('id', x.get('key'))), 'en': x.get('en', ''), 'uk': x.get('uk', '') or ''} for x in tr]
-        elif isinstance(un, list):
-            m = tr if isinstance(tr, dict) else {}
-            rows = [{'id': str(x.get('key', x.get('id'))), 'en': x.get('en', ''), 'uk': m.get(str(x.get('key', x.get('id'))), '') or ''} for x in un]
-        elif isinstance(tr, dict):
-            rows = [{'id': str(k), 'en': '', 'uk': v or ''} for k, v in tr.items()]
-        return rows
-    return cached('strings:' + d, mtime(tr_p, un_p), run)
+        tr = jload(tp) if tp else None; un = jload(up) if up else None
+        uk, en_tr, order, kind = {}, {}, [], None
+        if isinstance(tr, dict):
+            kind = 'dict'; uk = {str(k): v or '' for k, v in tr.items()}; order = list(uk)
+        elif isinstance(tr, list):
+            kind = 'list'
+            for x in tr:
+                k = kid(x)
+                if k is None: continue
+                uk[k] = x.get('uk') or ''; order.append(k)
+                if x.get('en'): en_tr[k] = x['en']
+        draft = False
+        for f in outs:
+            for x in jload(f, []) or []:
+                if kid(x) is not None and x.get('uk'): uk[kid(x)] = x['uk']; draft = True
+        rows, seen = [], set()
+        for x in un if isinstance(un, list) else []:
+            k = kid(x)
+            if k is None or k in seen: continue
+            seen.add(k); rows.append({'id': k, 'en': x.get('en') or en_tr.get(k, ''), 'uk': uk.get(k, ''), 'unit': x})
+        for k in order:
+            if k not in seen: seen.add(k); rows.append({'id': k, 'en': en_tr.get(k, ''), 'uk': uk.get(k, ''), 'unit': None})
+        refs = [l for l in REF_ORDER if any(r['unit'] and r['unit'].get(l) for r in rows)]
+        return {'rows': rows, 'index': {r['id']: i for i, r in enumerate(rows)}, 'kind': kind, 'tr_path': tp,
+                'draft': draft, 'refs': refs}
+    return cached('pdata:' + d, mtime(tp, up, *outs), run)
+
+
+def load_strings(d):
+    return project_data(d)['rows']
 
 
 def stage_ids(d, folder):
@@ -249,6 +295,11 @@ def group_of(k):
     return (re.sub(r'[\d_\-]+[A-Za-z]?$', '', head) or head)[:28]
 
 
+def row_group(r):
+    u = r.get('unit') or {}
+    return str(u.get('cat') or group_of(r['id']))[:28] or 'Без розділу'
+
+
 def stats(p):
     d = p['dir']; rows = load_strings(d)
     src = [r for r in rows if has_letters(r['en'])] if any(r['en'] for r in rows) else rows
@@ -260,7 +311,7 @@ def stats(p):
         stages[key] = None if ids is None else len(ids)
     groups = {}
     for r in src:
-        g = groups.setdefault(group_of(r['id']), {'name': group_of(r['id']), 'lines': 0, 'words': 0, 'tr_words': 0})
+        g = groups.setdefault(row_group(r), {'name': row_group(r), 'lines': 0, 'words': 0, 'tr_words': 0})
         w = words(r['en']); g['lines'] += 1; g['words'] += w; g['tr_words'] += w if r['uk'].strip() else 0
     gl = sorted(groups.values(), key=lambda g: -g['words'])
     if len(gl) > 40:
@@ -270,6 +321,300 @@ def stats(p):
         gl = gl[:39] + [rest]
     return {'lines': len(src), 'words': tot_w, 'tr_lines': sum(1 for r in src if r['uk'].strip()), 'tr_words': tr_w,
             'uk_words': sum(words(r['uk']) for r in rows), 'stages': stages, 'groups': gl, 'has_source': bool(tot_w)}
+
+
+# ---------------------------------------------------------------- string editor
+REF_ORDER = ('pl', 'cs', 'ru')
+REF_LABEL = {'pl': 'Польська · головна довідка', 'cs': 'Чеська · довідка', 'ru': 'Російська · запасна довідка'}
+NOT_CONTEXT = {'key', 'id', 'en', 'uk', 'pl', 'cs', 'ru', 'n'}
+CTX_LABEL = {'cat': 'Категорія', 'ctx': 'Контекст', 'file': 'Файл гри', 'keys': 'Ключі в грі'}
+STAGE_DIRS = (('review_out', 'Редактура'), ('proof_out', 'Коректура'), ('gender_out', 'Рід'))
+# same checks as skill/scripts/pipeline.py (problems): placeholders/tags, line breaks, edge spaces, Russian letters
+PH = re.compile(r'\{[^}]*\}|<[^>]*>|%(?:\d+\$)?[sdifuvx](?![A-Za-zА-Яа-яІіЇїЄєҐґ])|\[\[[^\]]*\]\]|\\n')
+FILTERS = ('all', 'todo', 'done', 'reviewed', 'overrides', 'mine', 'warn')
+SAVE_LOCK = threading.Lock()
+
+
+def edge_spaces(s): return (len(s) - len(s.lstrip(' ')), len(s) - len(s.rstrip(' ')))
+
+
+def problems(en, uk):
+    if not uk or not en: return []
+    p = []
+    if sorted(PH.findall(en)) != sorted(PH.findall(uk)): p.append('Не збігаються змінні чи теги ({…}, <…>, %s, \\n) з оригіналом')
+    if en.count('\n') != uk.count('\n'): p.append(f'Інша кількість переносів рядка: в оригіналі {en.count(chr(10))}, у перекладі {uk.count(chr(10))}')
+    if edge_spaces(en) != edge_spaces(uk): p.append('Інші пробіли на початку чи в кінці, ніж в оригіналі')
+    if re.search('[ыэъёЫЭЪЁ]', uk): p.append('Російські літери (ы, э, ъ, ё)')
+    return p
+
+
+def overrides_path(d):
+    tp = tr_path(d)
+    return os.path.join(os.path.dirname(tp) if tp else d, 'overrides.json')
+
+
+def overrides_map(d):
+    p = overrides_path(d)
+    def run():
+        data = jload(p, None)
+        if isinstance(data, dict): return {str(k): {'uk': v, 'why': ''} for k, v in data.items()}
+        if isinstance(data, list): return {kid(x): {'uk': x.get('uk', ''), 'why': x.get('why', '')} for x in data if kid(x) is not None}
+        return {}
+    return cached('ov:' + p, mtime(p), run)
+
+
+def stage_notes(d):
+    """key -> [{stage, uk, why}] from review_out / proof_out / gender_out."""
+    files = []
+    for folder, label in STAGE_DIRS:
+        p = first(d, folder, 'work/' + folder)
+        if p: files += [(f, label) for f in sorted(glob.glob(os.path.join(p, '*.json')))]
+    def run():
+        out = {}
+        for f, label in files:
+            for x in jload(f, []) or []:
+                if kid(x) is not None:
+                    out.setdefault(kid(x), []).append({'stage': label, 'uk': x.get('uk', ''), 'why': x.get('why', '')})
+        return out
+    return cached('notes:' + d, mtime(*[f for f, _ in files]) if files else (0,), run)
+
+
+def edits_log(d):
+    p = os.path.join(d, EDITS_LOG)
+    def run():
+        out = {}
+        if os.path.exists(p):
+            for line in open(p, encoding='utf-8'):
+                try: x = json.loads(line)
+                except ValueError: continue
+                out.setdefault(str(x.get('id')), []).append(x)
+        return out
+    return cached('edits:' + p, mtime(p), run)
+
+
+def built_at(d): return dir_mtime(d, 'build', 'mod_final')
+
+
+def unbuilt_edits(d):
+    b = built_at(d)
+    return sum(1 for es in edits_log(d).values() if any(e.get('ts', 0) > b for e in es))
+
+
+_rus = []
+
+
+def rusisms(text):
+    """Regexes from skill/scripts/rusisms.py (list P) — read from the script, so there is one list to maintain."""
+    if not _rus:
+        try:
+            for node in ast.parse(open(os.path.join(SKILL, 'scripts', 'rusisms.py'), encoding='utf-8').read()).body:
+                if isinstance(node, ast.Assign) and any(getattr(t, 'id', None) == 'P' for t in node.targets):
+                    _rus.extend((n, re.compile(rx, re.I)) for n, rx in ast.literal_eval(node.value))
+        except Exception:
+            _rus.append(('', re.compile(r'(?!x)x')))
+    out = []
+    for name, rx in _rus:
+        for m in rx.finditer(text or ''):
+            if name: out.append({'name': name, 'match': m.group(0)})
+    return out[:12]
+
+
+# ---- glossary.md / characters.md hints
+IDENT = re.compile(r'\b[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+\*?')
+
+
+def md_tables(path):
+    """Rows of every markdown table: [(header_cells, cells)]."""
+    out, lines = [], open(path, encoding='utf-8-sig').read().splitlines()
+    cells = lambda s: [c.strip() for c in s.strip().strip('|').split('|')]
+    i = 0
+    while i < len(lines):
+        if lines[i].lstrip().startswith('|') and i + 1 < len(lines) and re.match(r'^\s*\|\s*:?-{2,}', lines[i + 1]):
+            head = cells(lines[i]); i += 2
+            while i < len(lines) and lines[i].lstrip().startswith('|'):
+                c = cells(lines[i])
+                if len(c) >= 2 and any(c): out.append((head, c))
+                i += 1
+            continue
+        i += 1
+    return out
+
+
+def row_matchers(cell, chars):
+    """From the first cell of a glossary/characters row: key patterns, English terms, Ukrainian name stems."""
+    keys = re.findall(r'`([^`]+)`', cell)
+    text = re.sub(r'`[^`]*`', ' ', cell)
+    keys += IDENT.findall(text); text = IDENT.sub(' ', text)
+    text = re.sub(r'\([^)]*\)', ' ', text).split(' — ')[0]
+    keys = [k.strip().lower() for k in keys if len(k.strip()) >= 4]
+    en, uk = [], []
+    for part in re.split(r'\s*/\s*|[,;:→]', text):
+        part = part.strip(' .*"«»\'')
+        if len(part) < 3: continue
+        if re.search(r'[A-Za-z]', part):
+            en.append(part)
+            if chars: en += [w for w in re.findall(r"\b[A-ZÀ-Þ][\w'’-]{3,}", part) if w != part]
+        elif chars:  # Ukrainian names (Norse lists characters in Ukrainian): match the stem in the translation
+            uk += [w[:max(4, len(w) - 2)].lower() for w in re.findall(r"[А-ЯІЇЄҐ][а-яіїєґ'’ʼ-]{3,}", part)]
+    en_rx = [re.compile(r'(?<![A-Za-z])' + re.escape(t) + r'(?:s|es)?(?![A-Za-z])', re.I) for t in dict.fromkeys(en)]
+    uk_rx = [re.compile(r'(?<![А-Яа-яІіЇїЄєҐґ])' + re.escape(s), re.I) for s in dict.fromkeys(uk)]
+    return keys, en_rx, uk_rx
+
+
+def hint_index(d):
+    files = [(p, os.path.basename(p) == 'characters.md') for p in
+             (first(d, 'glossary.md', 'work/glossary.md'), first(d, 'characters.md', 'work/characters.md')) if p]
+    def run():
+        out = []
+        for path, chars in files:
+            for head, c in md_tables(path):
+                keys, en_rx, uk_rx = row_matchers(c[0], chars)
+                if not (keys or en_rx or uk_rx): continue
+                text = ' · '.join(x for x in c if x)
+                if not chars and len(c) >= 2: text = c[0] + ' → ' + ' · '.join(x for x in c[1:] if x)
+                out.append({'kind': 'char' if chars else 'term', 'text': text[:400], 'keys': keys, 'en': en_rx, 'uk': uk_rx})
+        return out
+    return cached('hints:' + d, mtime(*[f for f, _ in files]) if files else (0,), run)
+
+
+def hints(d, key, en, uk):
+    lk, out = key.lower(), []
+    for h in hint_index(d):
+        hit = any(fnmatch.fnmatchcase(lk, k) if '*' in k else lk == k or lk.startswith(k) for k in h['keys'])
+        hit = hit or any(rx.search(en or '') for rx in h['en']) or any(rx.search(uk or '') for rx in h['uk'])
+        if hit: out.append({'kind': h['kind'], 'text': h['text']})
+    out.sort(key=lambda h: h['kind'] != 'char')
+    return out[:14]
+
+
+def row_flags(r, ov, notes, mine):
+    k = r['id']
+    return {'todo': not r['uk'].strip(), 'mine': k in mine, 'ov': k in ov, 'rev': k in notes,
+            'warn': bool(problems(r['en'], r['uk']))}
+
+
+def rows_query(pid, q='', flt='all', grp='', off=0, n=100):
+    p = load_project(pid); d = p['dir']; pd = project_data(d)
+    ov, notes, mine = overrides_map(d), stage_notes(d), edits_log(d)
+    ql = q.strip().lower(); flt = flt if flt in FILTERS else 'all'
+    groups, counts, out, total = {}, dict.fromkeys(FILTERS, 0), [], 0
+    for r in pd['rows']:
+        if r['en'] and not has_letters(r['en']): continue  # numbers / symbols: auto-filled, nothing to translate
+        g = row_group(r); groups[g] = groups.get(g, 0) + 1
+        if grp and g != grp: continue
+        if ql and ql not in r['en'].lower() and ql not in r['uk'].lower() and ql not in r['id'].lower(): continue
+        f = row_flags(r, ov, notes, mine)
+        match = {'todo': f['todo'], 'done': not f['todo'], 'reviewed': f['rev'], 'overrides': f['ov'],
+                 'mine': f['mine'], 'warn': f['warn']}
+        counts['all'] += 1
+        for name, on in match.items(): counts[name] += on
+        if flt != 'all' and not match[flt]: continue
+        if off <= total < off + n: out.append({'id': r['id'], 'en': r['en'], 'uk': r['uk'], **f})
+        total += 1
+    return {'rows': out, 'total': total, 'counts': counts, 'groups': sorted(groups.items(), key=lambda x: -x[1])[:80],
+            'editable': bool(pd['tr_path']), 'draft': pd['draft'], 'unbuilt': unbuilt_edits(d),
+            'file': os.path.relpath(pd['tr_path'], d) if pd['tr_path'] else None}
+
+
+def row_details(pid, key):
+    p = load_project(pid); d = p['dir']; pd = project_data(d)
+    i = pd['index'].get(key)
+    if i is None: raise KeyError(key)
+    r = pd['rows'][i]; u = r['unit'] or {}
+    ctx = [[CTX_LABEL.get(k, k), ', '.join(map(str, v)) if isinstance(v, list) else str(v)] for k, v in u.items()
+           if k not in NOT_CONTEXT and v not in (None, '', [])]
+    hist = [{'stage': n['stage'], 'uk': n['uk'], 'why': n['why']} for n in stage_notes(d).get(key, [])]
+    ov, mine = overrides_map(d).get(key), edits_log(d).get(key, [])
+    if ov and not any(e.get('new') == ov['uk'] for e in mine):  # own edits are listed below, once
+        hist.append({'stage': 'Ручне виправлення (overrides.json)', 'uk': ov['uk'], 'why': ov['why']})
+    hist += [{'stage': 'Ваша правка в ' + APP, 'uk': e.get('new', ''), 'why': 'було: ' + (e.get('old') or '—'), 't': e.get('t', '')}
+             for e in mine]
+    return {'id': key, 'en': r['en'], 'uk': r['uk'], 'group': row_group(r),
+            'refs': [{'lang': l, 'label': REF_LABEL[l], 'text': u[l]} for l in REF_ORDER if u.get(l)],
+            'ctx': ctx[:8], 'hints': hints(d, key, r['en'], r['uk']), 'history': hist,
+            'editable': bool(pd['tr_path']), 'draft': pd['draft'] and not pd['tr_path']}
+
+
+def write_json(p, data):
+    """Same layout as the pipeline (indent=1, UTF-8, no ASCII escapes); temp file + replace, retried if busy."""
+    tmp = p + '.studio.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f: json.dump(data, f, ensure_ascii=False, indent=1)
+    for _ in range(30):
+        try: os.replace(tmp, p); return
+        except PermissionError: time.sleep(0.1)
+    os.remove(tmp); raise OSError(f'Файл {os.path.basename(p)} зайнятий іншою програмою — спробуйте ще раз')
+
+
+def save_row(body):
+    """-> (http_code, payload). 409 = the line changed on disk meanwhile; 422 = checks failed (send force=true)."""
+    p = load_project(body['id']); d = p['dir']; key = str(body['k']); new = body.get('uk', '')
+    tp = tr_path(d)
+    if not tp: return 400, {'error': 'Переклад ще не зібрано (немає translation_uk.json) — редагувати можна після першого перекладу.'}
+    with SAVE_LOCK:
+        tr = json.load(open(tp, encoding='utf-8-sig'))
+        item = None
+        if isinstance(tr, dict): cur = tr.get(key, '') or ''
+        else:
+            item = next((x for x in tr if kid(x) == key), None)
+            cur = (item or {}).get('uk', '') or ''
+        if body.get('base') is not None and cur != body['base']: return 409, {'conflict': cur}
+        pd = project_data(d); i = pd['index'].get(key); en = pd['rows'][i]['en'] if i is not None else ''
+        pr = problems(en, new)
+        if pr and not body.get('force'): return 422, {'problems': pr}
+        if new == cur: return 200, {'ok': True, 'unchanged': True}
+        oid = item.get('id', item.get('key')) if item else key
+        if isinstance(tr, dict): tr[key] = new
+        elif item is not None: item['uk'] = new
+        else: tr.append({'id': key, 'en': en, 'uk': new})
+        write_json(tp, tr)
+        op = overrides_path(d); ov = jload(op, None); why = f'правка користувача в {APP}, {time.strftime("%Y-%m-%d")}'
+        if isinstance(ov, list):
+            hit = next((x for x in ov if kid(x) == key), None)
+            if hit: hit['uk'] = new; hit['why'] = why
+            else: ov.append({'id': oid, 'uk': new, 'why': why})
+        else:
+            ov = ov if isinstance(ov, dict) else {}; ov[key] = new
+        write_json(op, ov)
+        with open(os.path.join(d, EDITS_LOG), 'a', encoding='utf-8') as f:
+            f.write(json.dumps({'t': time.strftime('%Y-%m-%d %H:%M:%S'), 'ts': time.time(), 'id': key, 'old': cur, 'new': new},
+                               ensure_ascii=False) + '\n')
+    return 200, {'ok': True, 'unbuilt': unbuilt_edits(d)}
+
+
+class Speller:
+    """spell_worker.py in venv_uk, started on first use and kept alive (VESUM loads once)."""
+    def __init__(self): self.p = None; self.lock = threading.Lock()
+
+    def check(self, text):
+        if not os.path.exists(VENV_PY): return None
+        with self.lock:
+            for _ in range(2):
+                try:
+                    if not self.p or self.p.poll() is not None:
+                        self.p = subprocess.Popen([VENV_PY, '-I', os.path.join(HERE, 'spell_worker.py'),
+                                                   os.path.join(SKILL, 'scripts', 'spellcheck_uk.py')],
+                                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                                  creationflags=0x08000000)
+                        if 'ready' not in json.loads(self.p.stdout.readline() or b'{}'): raise OSError('worker')
+                    self.p.stdin.write((json.dumps({'text': text}) + '\n').encode()); self.p.stdin.flush()
+                    res = json.loads(self.p.stdout.readline() or b'{}')
+                    if 'unknown' in res: return res
+                except (OSError, ValueError):
+                    pass
+                try: self.p and self.p.kill()
+                except OSError: pass
+                self.p = None
+            return None
+
+
+SPELL = Speller()
+
+
+def check_text(body):
+    p = load_project(body['id']); pd = project_data(p['dir']); key = str(body.get('k', '')); text = body.get('text', '')
+    i = pd['index'].get(key); en = pd['rows'][i]['en'] if i is not None else ''
+    return {'problems': problems(en, text), 'rusisms': rusisms(text), 'spell': SPELL.check(text) if text.strip() else None,
+            'dict': os.path.exists(VENV_PY)}
 
 
 PARTS = [('translate', 'batches', 'out'), ('edit', 'review', 'review_out'), ('proof', 'proof', 'proof_out'), ('gender', 'gender', 'gender_out')]
@@ -599,6 +944,9 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/projects': return self.send(200, [summary(os.path.basename(d)) for d in project_dirs()])
             if u.path == '/api/project': return self.send(200, details(a('id')))
             if u.path == '/api/strings': return self.send(200, search(a('id'), a('q')))
+            if u.path == '/api/rows':
+                return self.send(200, rows_query(a('id'), a('q'), a('f', 'all'), a('g'), int(a('o', '0') or 0), min(int(a('n', '100') or 100), 500)))
+            if u.path == '/api/row': return self.send(200, row_details(a('id'), a('k')))
             if u.path == '/api/games':
                 have = {os.path.normcase(load_project(os.path.basename(d)).get('game_path', '')) for d in project_dirs()}
                 gs = []
@@ -628,6 +976,8 @@ class H(BaseHTTPRequestHandler):
         n = int(self.headers.get('Content-Length') or 0); body = json.loads(self.rfile.read(n) or b'{}')
         try:
             if u.path == '/api/create': return self.send(200, {'id': create(body)})
+            if u.path == '/api/save': return self.send(*save_row(body))
+            if u.path == '/api/check': return self.send(200, check_text(body))
             if u.path == '/api/pick_folder': return self.send(200, {'path': pick_folder()})
             if u.path == '/api/open':
                 p = load_project(body['id']); target = {'game': p.get('game_path'), 'project': p['dir'],
@@ -652,11 +1002,17 @@ def open_window(url):
     else: webbrowser.open(url)
 
 
+class Server(ThreadingHTTPServer):
+    # On Windows SO_REUSEADDR lets a second Studio bind the same busy port; without it the bind fails and the
+    # second start just opens a window on the running one.
+    allow_reuse_address = False
+
+
 def main():
     port = int(sys.argv[sys.argv.index('--port') + 1]) if '--port' in sys.argv else PORT
     window = '--no-window' not in sys.argv
     try:
-        srv = ThreadingHTTPServer(('127.0.0.1', port), H)
+        srv = Server(('127.0.0.1', port), H)
     except OSError:  # already running -> just show it (never for service starts)
         if window: open_window(f'http://127.0.0.1:{port}/')
         return

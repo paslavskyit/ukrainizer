@@ -1,6 +1,6 @@
-# Українізатор — Python-залежності для середовища venv_uk.
+# ЇҐЄ Studio і скіл ukrainizer — Python-залежності для середовища venv_uk.
 # Встановлення: setup.bat (або вручну: python -m venv venv_uk && venv_uk\Scripts\pip install -r requirements.txt)
-# Перевірено на Python 3.14 (Windows 11). Studio (studio/studio.py) — лише стандартна бібліотека.
+# Перевірено на Python 3.14 (Windows 11). Сама Studio (studio/studio.py) — лише стандартна бібліотека; словник у редакторі працює через venv_uk.
 
 # Українські словники: ВЕСУМ (spellcheck_uk.py, самоперевірка перекладачів, коректура).
 # pymorphy3 тягне за собою pymorphy3-dicts-ru — setup.bat його одразу видаляє (свідомо: завжди MorphAnalyzer(lang='uk')).

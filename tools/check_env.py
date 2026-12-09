@@ -1,4 +1,4 @@
-"""Перевірка середовища Українізатора: пакети з requirements.txt, словники, скіл, Claude Code.
+"""Перевірка середовища ЇҐЄ Studio і скіла ukrainizer: пакети з requirements.txt, словники, скіл, Claude Code.
 
 Запуск:  venv_uk\\Scripts\\python -I tools\\check_env.py
 Код виходу 0 — усе гаразд, 1 — чогось бракує (що саме — видно в таблиці).
