@@ -52,7 +52,7 @@ def client_ping(cid):
 
 
 def client_bye(cid):
-    """A window was closed (X) — quit like the «Вийти» button once no other Studio window is open.
+    """A window was closed (X) — stop the server once no other Studio window is open.
     Short grace period: a page reload says bye and registers again within it."""
     with _clients_lock: _clients.pop(cid, None)
     def later():
@@ -288,6 +288,7 @@ def project_data(d):
             if k not in seen: seen.add(k); rows.append({'id': k, 'en': en_tr.get(k, ''), 'uk': uk.get(k, ''), 'unit': None})
         refs = [l for l in REF_ORDER if any(r['unit'] and r['unit'].get(l) for r in rows)]
         return {'rows': rows, 'index': {r['id']: i for i, r in enumerate(rows)}, 'kind': kind, 'tr_path': tp,
+                'has_en': any(r['en'] for r in rows),
                 'draft': draft, 'refs': refs}
     return cached('pdata:' + d, mtime(tp, up, *outs), run)
 
@@ -519,7 +520,7 @@ def rows_query(pid, q='', flt='all', grp='', off=0, n=100):
     ql = q.strip().lower(); flt = flt if flt in FILTERS else 'all'
     groups, counts, out, total = {}, dict.fromkeys(FILTERS, 0), [], 0
     for r in pd['rows']:
-        if r['en'] and not has_letters(r['en']): continue  # numbers / symbols: auto-filled, nothing to translate
+        if pd['has_en'] and not has_letters(r['en']): continue  # empty / numbers / symbols: nothing to translate (as in stats)
         g = row_group(r); groups[g] = groups.get(g, 0) + 1
         if grp and g != grp: continue
         if ql and ql not in r['en'].lower() and ql not in r['uk'].lower() and ql not in r['id'].lower(): continue
@@ -891,6 +892,28 @@ def hotfix_prompt(body):
                       f'(сумісність з новою версією гри) і збережи знімок v{nv}.'}
 
 
+def overview(p):
+    """Numbers for the «Огляд» dashboard: quality counters, glossary size, user edits, project files."""
+    d = p['dir']; pd = project_data(d)
+    counts = rows_query(p['id'], n=0)['counts']
+    hi, edits, ov = hint_index(d), edits_log(d), overrides_map(d)
+    def f(name, path, note=''):
+        return {'name': name, 'mtime': os.path.getmtime(path), 'note': note} if path and os.path.exists(path) else None
+    gl, ch = first(d, 'glossary.md', 'work/glossary.md'), first(d, 'characters.md', 'work/characters.md')
+    hist = os.path.join(d, 'release_history')
+    vers = sorted((x[1:-5] for x in os.listdir(hist) if re.fullmatch(r'v[\w.]+\.json', x)), key=lambda v: rs().vkey(v)) if os.path.isdir(hist) else []
+    files = [f('translation_uk.json', pd['tr_path'], 'переклад'),
+             f('overrides.json', overrides_path(d), f'ручних виправлень: {len(ov)}'),
+             f(EDITS_LOG, os.path.join(d, EDITS_LOG), f'ваших правок: {sum(len(v) for v in edits.values())}'),
+             f('glossary.md', gl, 'глосарій'), f('characters.md', ch, 'персонажі'),
+             f('release_history', hist, 'знімки релізів: ' + ', '.join('v' + v for v in vers) if vers else '')]
+    return {'counts': counts, 'refs': pd['refs'], 'draft': pd['draft'], 'editable': bool(pd['tr_path']),
+            'terms': sum(h['kind'] == 'term' for h in hi), 'chars': sum(h['kind'] == 'char' for h in hi),
+            'glossary': bool(gl), 'characters': bool(ch),
+            'edits': sum(len(v) for v in edits.values()), 'edited_lines': len(edits), 'unbuilt': unbuilt_edits(d),
+            'built': built_at(d) or None, 'files': [x for x in files if x]}
+
+
 def summary(pid):
     p = load_project(pid); st = stats(p); rel = release_info(p)
     pct = st['tr_words'] / st['words'] if st['words'] else (1.0 if st['tr_lines'] else 0)
@@ -917,8 +940,10 @@ def details(pid):
         if q: src_words = q[0]; st['quick'] = {'words': q[0], 'lines': q[1], 'file': q[2]}
     try: hf = hotfix_info(p, rel)
     except Exception as e: hf = {'error': f'{type(e).__name__}: {e}'}
+    try: ovw = overview(p)
+    except Exception as e: ovw = {'error': f'{type(e).__name__}: {e}'}
     return {'project': {k: v for k, v in p.items()}, 'stats': st, 'scan': scan, 'pipeline': pipeline(p, st, pr, act), 'images': images(p),
-            'release': rel, 'build': build, 'source_words': src_words, 'activity': act, 'hotfix': hf,
+            'release': rel, 'build': build, 'source_words': src_words, 'activity': act, 'hotfix': hf, 'overview': ovw,
             'claude': f'Використай скіл ukrainizer для гри «{p["title"]}» ({p.get("game_path", "шлях не вказано")}). '
                       f'Робоча тека проєкту: {p["dir"]}.'}
 
@@ -1030,8 +1055,6 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/activity_all': return self.send(200, activity_all())
             if u.path == '/api/estimate': return self.send(200, {'text': estimate(a('id'), a('cx', 'medium'))})
             if u.path == '/api/actual': return self.send(200, actual_sessions(a('id')))
-            if u.path == '/api/quota':
-                return self.send(200, {'text': run_script([os.path.join(SKILL, 'scripts', 'cost_estimate.py'), 'quota'])})
             if u.path == '/api/text':
                 p = load_project(a('id')); f = a('file')
                 if f not in dict(RELEASE_TEXTS + OPTIONAL_TEXTS): return self.send(404, {'error': 'file'})
@@ -1054,11 +1077,13 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/hotfix': return self.send(200, hotfix_prompt(body))
             if u.path == '/api/pick_folder': return self.send(200, {'path': pick_folder()})
             if u.path == '/api/open':
-                p = load_project(body['id']); target = {'game': p.get('game_path'), 'project': p['dir'],
-                                                        'release': os.path.join(p['dir'], 'release')}.get(body.get('what'))
-                if target and os.path.isdir(target): os.startfile(target); return self.send(200, {'ok': True})
-                return self.send(404, {'error': 'Теки немає'})
-            if u.path == '/api/quit':
+                p = load_project(body['id']); d = p['dir']
+                target = {'game': p.get('game_path'), 'project': d, 'release': os.path.join(d, 'release'),
+                          'glossary': first(d, 'glossary.md', 'work/glossary.md'),
+                          'characters': first(d, 'characters.md', 'work/characters.md')}.get(body.get('what'))
+                if target and os.path.exists(target): os.startfile(target); return self.send(200, {'ok': True})
+                return self.send(404, {'error': 'Такого файлу чи теки немає'})
+            if u.path == '/api/quit':  # no button any more (the window's X does it); kept for scripts and updates
                 self.send(200, {'ok': True}); threading.Thread(target=lambda: (time.sleep(0.3), os._exit(0))).start(); return
             self.send(404, {'error': 'not found'})
         except Exception as e: self.send(400, {'error': str(e)})

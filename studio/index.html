@@ -5,7 +5,7 @@
 <style>
 :root{--bg:#0f1115;--panel:#161920;--panel2:#1c2028;--line:#252a34;--line2:#323946;--text:#e6e8ed;--muted:#8f98a8;--yellow:#ffd500;--blue:#4a8dff;--brand:#1d5fd1;--green:#3ecf8e;--red:#ff6b6b;--orange:#ffa94d}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
-body{font:13px/1.45 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);display:grid;grid-template-rows:44px 1fr;overflow:hidden}
+body{font:13px/1.45 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);display:grid;grid-template-rows:1fr;overflow:hidden}
 button{font:inherit;font-size:12.5px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:7px;height:28px;padding:0 10px;cursor:pointer;display:inline-flex;align-items:center;white-space:nowrap;transition:background .15s,border-color .15s}
 button:hover{border-color:var(--line2);background:#242934}
 button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}button.primary:hover{filter:brightness(1.08);background:var(--blue)}
@@ -14,10 +14,7 @@ button:disabled{opacity:.45;cursor:default}
 .ic{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-right:6px;flex:none}
 input,select{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:7px;height:30px;padding:0 10px;outline:none}
 input:focus,select:focus{border-color:var(--blue)}
-header{display:flex;align-items:center;gap:6px;padding:0 12px 0 14px;background:#0b0d10;border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-right:auto}
-.brand .mark{width:22px;height:22px;flex:none;display:block}
-.brand .wm{font-weight:700;letter-spacing:.06em;font-size:16px}.brand .wm2{font-weight:400;color:#aeb6c4;margin-left:-3px}
+.side-top{padding:2px 2px 8px}.side-top button{width:100%;justify-content:center;height:32px}
 .wrap{display:grid;grid-template-columns:262px 1fr;min-height:0}
 aside{border-right:1px solid var(--line);overflow:auto;padding:8px;background:#12141a}
 .pcard{display:flex;gap:9px;padding:6px;border-radius:8px;cursor:pointer;border:1px solid transparent;margin-bottom:2px;align-items:center}
@@ -106,7 +103,6 @@ pre{background:#0b0d10;border:1px solid var(--line);border-radius:8px;padding:10
 .pill.work{background:#352d14;color:#ffe08a}
 .pulse{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--yellow);margin-right:5px;vertical-align:1px;animation:pu 1.2s ease-in-out infinite}
 @keyframes pu{50%{opacity:.25;transform:scale(.6)}}
-.hdrlive{font-size:11px;font-weight:500;color:#ffe08a;background:#2a2412;border:1px solid #4a3f1c;border-radius:20px;padding:1px 9px;display:none}
 .sk{background:linear-gradient(90deg,#1a1e26 25%,#232937 37%,#1a1e26 63%);background-size:400% 100%;animation:sh 1.3s ease infinite;border-radius:8px}
 @keyframes sh{0%{background-position:100% 50%}100%{background-position:0 50%}}
 .hero .bg{position:absolute;inset:0;background:center/cover no-repeat;opacity:0;transition:opacity .5s}.hero .bg.in{opacity:1}
@@ -114,6 +110,13 @@ pre{background:#0b0d10;border:1px solid var(--line);border-radius:8px;padding:10
 img.fade{opacity:0;transition:opacity .4s}img.fade.in{opacity:1}
 button .spin{width:11px;height:11px;margin-right:6px}
 button.iconly{padding:0 7px}button.iconly .ic{margin-right:0}
+.nextstep{display:flex;gap:12px;align-items:center;padding:11px 14px;margin-bottom:14px;border-radius:10px;background:linear-gradient(90deg,#16203a,#151b29);border:1px solid #2b3b5c}
+.nextstep>.ic{width:18px;height:18px;color:#9ec1ff}
+.ovgrid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:12px}
+.ovgrid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-bottom:12px}
+.ovgrid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line);font-size:12.5px}.kv:last-child{border-bottom:none}
+.kv>span{color:var(--muted)}.kv>b{font-weight:600;text-align:right}.kv.click{cursor:pointer}.kv.click:hover>span{color:var(--text)}.kv.click>b{text-decoration:underline dotted;text-underline-offset:3px}
 /* --- string editor --- */
 .hero.compact{height:92px}.hero.compact .logo{max-height:52px}.hero.compact h1{font-size:20px}
 .ed{display:flex;flex-direction:column;gap:8px}
@@ -145,16 +148,14 @@ textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(74,141,255,.15
 .hint{font-size:12px;padding:5px 0;border-bottom:1px solid var(--line);display:flex;gap:7px;align-items:baseline}.hint:last-child{border:none}.hint.char .tag{background:#1c3329;color:#9ce8c2}
 .hist{padding:6px 0;border-bottom:1px solid var(--line);font-size:12.5px}.hist:last-child{border:none}
 .conf{margin-top:8px;padding:10px;border:1px solid #4a3f1c;background:#1f1c13;border-radius:8px;font-size:12.5px}.conf ul{margin:6px 0;padding-left:18px}.conf .ep-src{margin-top:6px}
-.note{display:flex;gap:8px;align-items:center;padding:7px 10px;border-radius:8px;background:#171b23;border:1px solid var(--line);font-size:12.5px;margin-bottom:6px}
-.note.warn{background:#1f1c13;border-color:#4a3f1c}.note.blue{background:#16203a;border-color:#2b3b5c}.note button{margin-left:auto}
+.banner{display:flex;gap:8px;align-items:center;padding:7px 10px;border-radius:8px;background:#171b23;border:1px solid var(--line);font-size:12.5px;margin-bottom:6px}
+.banner.warn{background:#1f1c13;border-color:#4a3f1c}.banner.blue{background:#16203a;border-color:#2b3b5c}.banner button{margin-left:auto}
 .chip2{font-size:11.5px;background:#171b23;border:1px solid var(--line);border-radius:6px;padding:1px 7px;overflow-wrap:anywhere}.ep-ctx{display:flex;flex-wrap:wrap;gap:5px}
 button.mini{height:20px;font-size:11px;padding:0 6px}
 tr.grp{cursor:pointer}tr.grp:hover td{background:#1b1f27}
 .dold{background:#3b2020;color:#ffb3b3;border-radius:3px;padding:0 2px;text-decoration:line-through;text-decoration-color:rgba(255,179,179,.45)}.dnew{background:#1c3329;color:#9ce8c2;border-radius:3px;padding:0 2px}
 </style></head><body>
-<header><div class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1d5fd1"/><rect x="13.3" y="12" width="5.4" height="14.5" rx="1.6" fill="#fff"/><circle cx="10.7" cy="7.4" r="2.8" fill="#ffd500"/><circle cx="21.3" cy="7.4" r="2.8" fill="#ffd500"/></svg><span class="wm">ЇҐЄ</span><span class="wm2">Studio</span> <span class="hdrlive" id="hdrlive"></span></div>
-<button class="ghost" onclick="showQuota(this)" title="Виміряні ліміти Pro / Max / Ultra"><svg class="ic" viewBox="0 0 24 24"><path d="M4.5 17.5a9 9 0 1 1 15 0"/><path d="M12 13l3.5-3.5"/></svg>Квота</button><button class="ghost" onclick="quitApp()" title="Закрити Studio"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>Вийти</button><button class="primary" onclick="openNew()" style="margin-left:4px"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Новий проєкт</button></header>
-<div class="wrap"><aside id="side"></aside><main id="main"><div class="empty"><div class="spin"></div></div></main></div>
+<div class="wrap"><aside><div class="side-top"><button class="primary" onclick="openNew()"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Новий проєкт</button></div><div id="side"></div></aside><main id="main"><div class="empty"><div class="spin"></div></div></main></div>
 
 <div class="modal" id="m-new"><div class="dlg"><div class="hd"><h2>Новий проєкт</h2><input id="g-q" placeholder="Пошук гри…" oninput="renderGames()" style="width:240px"><button class="ghost iconly" onclick="closeM('m-new')" title="Закрити"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="bd"><div id="games" class="games"></div></div>
@@ -206,13 +207,11 @@ function liveHTML(a){if(!a)return"";const pv=a.total?a.done/a.total:null;
  return"";}
 function renderLive(){if(!DET)return;const l=$("livebox"),s=$("stepsbox");if(l)l.innerHTML=liveHTML(DET.activity);if(s)s.innerHTML=stepsHTML(DET.pipeline);
  const a=DET.activity;document.title=(a&&a.live?"● "+(a.label||"У роботі")+(a.total?` ${a.done}/${a.total}`:"")+" — ":"")+APP;}
-function renderHeaderLive(){const n=Object.values(ACT).filter(a=>a.live).length,e=$("hdrlive");
- e.style.display=n?"inline-block":"none";e.innerHTML=n?`<span class="pulse"></span>у роботі: ${n}`:"";}
 function skeleton(){return `<div class="hero loading"></div><div class="stepsbox"><div class="sk" style="height:46px"></div></div>
  <div class="toolbar"><div class="tabs">${'<div class="sk" style="width:64px;height:20px;margin:8px 6px 9px"></div>'.repeat(4)}</div></div>
  <div class="page"><div class="grid">${'<div class="sk" style="height:110px"></div>'.repeat(6)}</div></div>`;}
 async function poll(){if(document.hidden)return;
- try{ACT=await api("/api/activity_all");renderHeaderLive();PROJECTS.forEach(p=>{const e=$("pill-"+p.id);if(e)e.outerHTML=pillHTML(p).replace('<span class="pill','<span id="pill-'+p.id+'" class="pill');});
+ try{ACT=await api("/api/activity_all");PROJECTS.forEach(p=>{const e=$("pill-"+p.id);if(e)e.outerHTML=pillHTML(p).replace('<span class="pill','<span id="pill-'+p.id+'" class="pill');});
   if(CUR&&DET){const r=await api("/api/activity?id="+encodeURIComponent(CUR));DET.activity=r.activity;DET.pipeline=r.pipeline;renderLive();
    const sig=JSON.stringify([r.activity.live,r.activity.stage,r.activity.done,r.activity.total,r.pipeline.map(x=>x.state)]);
    const typing=document.activeElement&&["INPUT","SELECT","TEXTAREA"].includes(document.activeElement.tagName);
@@ -250,22 +249,54 @@ function renderMain(keepHero){const d=DET,p=d.project,st=d.stats,im=d.images;
 function setTab(k){if(TAB===k)return;if(TAB==="editor"&&edDirty()){toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни в рядку");return;}TAB=k;renderMain(true);
  if(k==="release"||k==="strings")refreshDetails();}  // edits made in the editor change progress and the hotfix list
 
-function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats;
- const langs=sc&&sc.langs.length?sc.langs.map(l=>`<span class="lang ${l==="pl"?"ref":l==="uk"?"uk":""}">${l}${l==="pl"?" · довідка":l==="uk"?" · вже є?":""}</span>`).join("")
-  :`<span class="muted">Тексти, ймовірно, в архівах рушія — мови стануть відомі після розвідки.</span>`;
- const ref=sc?(sc.langs.includes("pl")?`<div class="small ok">Польська є — головна довідка для роду й звертань.</div>`:sc.langs.includes("cs")?`<div class="small warn">Польської не видно, є чеська.</div>`:sc.langs.length?`<div class="small warn">Польської не видно — довідка за правилом скілу (чеська → російська).</div>`:""):"";
- const vol=st.has_source?`<div class="big">${fmt(st.words)}</div><div class="muted">англ. слів · ${fmt(st.lines)} рядків</div>`
-  :st.quick?`<div class="big">${fmt(st.quick.words)}</div><div class="muted">англ. слів (попередньо, з ${esc(st.quick.file)})</div>`
-  :st.uk_words?`<div class="big">${fmt(st.uk_words)}</div><div class="muted">укр. слів у перекладі (джерела немає в проєкті)</div>`:`<div class="muted">Порахується на етапі розвідки.</div>`;
- $("page").innerHTML=`<div class="grid">
-  <div class="card"><h3>Гра</h3><div style="font-weight:600">${esc(p.title)}</div><div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(p.game_path||"")}">${esc(p.game_path||"шлях не вказано")}</div>
-   <div class="small" style="margin-top:6px">${esc((p.store||"").toUpperCase())} ${p.store==="steam"&&p.appid?"· app "+esc(p.appid):""} ${d.build?"· збірка "+esc(d.build):""}</div></div>
-  <div class="card"><h3>Рушій</h3><div class="big" style="font-size:20px">${esc(shortEng(p.engine)||"?")}</div><div class="small muted">${esc([p.engine&&p.engine.includes(" (")?p.engine.slice(p.engine.indexOf(" (")+2).replace(/\)$/,""):"",sc?sc.evidence.join(" · "):""].filter(Boolean).join(" · "))}</div></div>
-  <div class="card"><h3>Обсяг тексту</h3>${vol}</div>
-  <div class="card"><h3>Мови в грі</h3>${langs}${ref}</div>
-  <div class="card"><h3>Шрифти</h3><div class="big">${sc?sc.fonts:"—"}</div><div class="muted small">окремих файлів шрифтів (без тих, що в архівах)</div></div>
-  <div class="card"><h3>Робоча тека</h3><div class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(p.dir)}">${esc(p.dir)}</div>${p.created?`<div class="small muted">створено ${esc(p.created)}</div>`:""}</div>
- </div>${d.images.ua_cover?`<div class="card" style="margin-top:14px"><h3>Українська обкладинка</h3><img class="cover fade" onload="this.classList.add('in')" src="${img(d.images.ua_cover)}" onclick="big('${esc(d.images.ua_cover).replace(/\\/g,"\\\\")}')"></div>`:""}`;}
+function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats,ov=d.overview&&!d.overview.error?d.overview:{},c=ov.counts||{},hf=d.hotfix,rel=d.release,pk=rel.packages[0];
+ const trp=st.words?st.tr_words/st.words:(st.tr_lines?1:0),started=st.lines>0||!!st.quick;
+ const act=(js,label,cls="ghost")=>`<button class="${cls}" onclick="${js}">${label}</button>`;
+ const date=t=>t?new Date(t*1000).toLocaleString("uk-UA",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+ const line=(label,val,js,cls="")=>`<div class="kv ${js?"click":""}" ${js?`onclick="${js}"`:""}><span>${label}</span><b class="${cls}">${val}</b></div>`;
+ /* next step: one suggestion with one action */
+ let nx;
+ if(!started)nx=[`Почніть із розвідки: Claude знайде тексти гри, порахує обсяг і витрати.`,act("copy(DET.claude)",I.term+"Команда для Claude","primary")];
+ else if(!ov.editable&&trp<.999)nx=[`Переклад ще не зібрано${ov.draft?" — є чернетки перекладачів":""}. Продовжіть роботу з Claude.`,act("copy(DET.claude)",I.term+"Команда для Claude","primary")];
+ else if(c.todo)nx=[`Неперекладених рядків: ${fmt(c.todo)}.`,act("edGoFilter('todo')",I.edit+"Відкрити в редакторі","primary")];
+ else if(ov.unbuilt)nx=[`${ov.unbuilt} ${plural(ov.unbuilt,"ваша правка ще не в грі","ваші правки ще не в грі","ваших правок ще не в грі")} — мод треба перезібрати.`,act("copy(buildPrompt())",I.term+"Команда для Claude: перезібрати","primary")];
+ else if(hf&&hf.count)nx=[`Від v${esc(hf.snapshot)} змінено ${fmt(hf.count)} ${plural(hf.count,"рядок","рядки","рядків")} — можна випускати хотфікс v${esc(hf.next)}.`,act("setTab('release')",I.term+"До хотфікса","primary")];
+ else if(!pk)nx=[`Переклад готовий, релізу ще немає.`,act("setTab('release')",I.term+"Підготувати реліз","primary")];
+ else if(pk.outdated)nx=[`Гра оновилася після релізу v${esc(pk.version)} — перевірте, чи мод ще працює.`,act("setTab('release')",I.term+"До релізу","primary")];
+ else nx=[`Усе зроблено: реліз v${esc(pk.version)} відповідає перекладу${c.warn?` (рядків з попередженнями: ${fmt(c.warn)} — можна переглянути)`:""}.`,c.warn?act("edGoFilter('warn')",I.edit+"Переглянути"):""];
+ /* tiles */
+ const tTr=`<div class="card"><h3>Переклад</h3>${started?`<div class="big">${pct(trp)}</div>${bar(trp)}
+   <div class="small muted" style="margin-top:5px">${fmt(st.tr_lines)} з ${fmt(st.lines||0)} рядків · ${fmt(st.words||(st.quick&&st.quick.words)||0)} англ. слів${ov.draft&&!ov.editable?" · чернетки":""}</div>`:`<div class="muted">Обсяг порахує Claude на етапі розвідки.</div>`}</div>`;
+ const tQ=`<div class="card"><h3>Якість</h3>${st.lines?line("Неперекладені",fmt(c.todo||0),c.todo?"edGoFilter('todo')":"",c.todo?"warn":"ok")
+   +line("З попередженнями",fmt(c.warn||0),c.warn?"edGoFilter('warn')":"",c.warn?"warn":"ok")
+   +line("Змінено на перевірках",fmt(c.reviewed||0),c.reviewed?"edGoFilter('reviewed')":"")
+   +line("Ручні виправлення",fmt(c.overrides||0),c.overrides?"edGoFilter('overrides')":""):`<div class="muted small">З'явиться, коли будуть рядки.</div>`}</div>`;
+ const tR=`<div class="card"><h3>Реліз</h3>${pk?`<div class="big">v${esc(pk.version||"?")}</div><div class="small muted">${new Date(pk.mtime*1000).toLocaleDateString("uk-UA")} · ${pk.outdated?'<span class="warn">гра оновилася після релізу</span>':'<span class="ok">збірка гри та сама</span>'}</div>
+   <div style="margin-top:7px">${hf&&hf.snapshot?(hf.count?line(`Хотфікс v${esc(hf.next)}`,`${fmt(hf.count)} ${plural(hf.count,"зміна","зміни","змін")}`,"setTab('release')","warn"):line(`Від v${esc(hf.snapshot)}`,"змін немає","","ok")):line("Знімок релізу","немає","setTab('release')","warn")}</div>`
+   :`<div class="muted">Релізу ще немає.</div>`}</div>`;
+ const tE=`<div class="card"><h3>Ваші правки</h3><div class="big">${fmt(ov.edits||0)}</div><div class="small muted">${ov.edits?`у ${fmt(ov.edited_lines)} ${plural(ov.edited_lines,"рядку","рядках","рядках")} · `:""}через «Редактор»</div>
+   <div style="margin-top:7px">${ov.unbuilt?line("Ще не в грі",fmt(ov.unbuilt),"copy(buildPrompt())","warn")+`<div class="small muted">клік — команда для Claude: перезібрати</div>`:ov.edits?line("Усі вже в грі","✓","","ok"):act("edGo('')",I.edit+"Відкрити редактор")}</div></div>`;
+ /* game */
+ const refs=ov.refs||[],refTxt=refs.includes("pl")?'<span class="ok">польська — головна довідка</span>':refs.includes("cs")?'<span class="warn">чеська (польської немає)</span>':refs.includes("ru")?'<span class="warn">лише російська (запасна)</span>':'<span class="muted">ще не визначено</span>';
+ const langs=sc&&sc.langs.length?sc.langs.map(l=>`<span class="lang ${l==="pl"?"ref":l==="uk"?"uk":""}">${l}${l==="uk"?" · вже є?":""}</span>`).join(""):`<span class="muted small">у архівах рушія — стануть відомі після розвідки</span>`;
+ const game=`<div class="card"><h3>Гра</h3><div style="font-weight:600;margin-bottom:2px">${esc(p.title)}</div>
+   <div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px" title="${esc(p.game_path||"")}">${esc(p.game_path||"шлях не вказано")}</div>
+   ${line("Магазин",esc([(p.store||"тека").toUpperCase(),p.store==="steam"&&p.appid?"app "+p.appid:"",d.build?"збірка "+d.build:""].filter(Boolean).join(" · ")))}
+   ${line("Рушій",esc([shortEng(p.engine)||"?",sc?sc.evidence.join(" · "):""].filter(Boolean).join(" · ")))}
+   ${line("Довідка для роду й ти/ви",refTxt)}${line("Шрифтів у теці гри",sc?sc.fonts:"—")}
+   <div style="margin-top:6px">${langs}</div></div>`;
+ const glos=`<div class="card"><h3>Глосарій і персонажі</h3>${line("Термінів",fmt(ov.terms||0))}${line("Персонажів",fmt(ov.chars||0))}
+   <div class="rowflex" style="margin-top:8px">${ov.glossary?act("openDir('glossary',this)",I.book+"glossary.md"):""}${ov.characters?act("openDir('characters',this)",I.book+"characters.md"):""}${!ov.glossary&&!ov.characters?'<span class="muted small">Глосарій Claude складе перед перекладом.</span>':""}</div></div>`;
+ const files=`<div class="card"><h3>Файли проєкту</h3>${(ov.files||[]).map(f=>`<div class="check"><span class="lbl"><span style="font-family:Consolas,monospace;font-size:12px">${esc(f.name)}</span><span class="note">${esc(f.note)}${f.note?" · ":""}змінено ${date(f.mtime)}</span></span></div>`).join("")||'<span class="muted small">Файлів перекладу ще немає.</span>'}
+   <div class="rowflex" style="margin-top:8px">${act("openDir('project',this)",I.folder+"Робоча тека")}<span class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="${esc(p.dir)}">${esc(p.dir)}</span></div></div>`;
+ const cover=d.images.ua_cover?`<div class="card"><h3>Українська обкладинка</h3><img class="cover fade" style="max-height:190px;object-fit:cover" onload="this.classList.add('in')" src="${img(d.images.ua_small||d.images.ua_cover)}" onclick="big('${esc(d.images.ua_cover).replace(/\\/g,"\\\\")}')" title="Клік — у повному розмірі"></div>`:"";
+ $("page").innerHTML=`<div class="nextstep">${I.info}<div style="flex:1"><div class="small muted" style="text-transform:uppercase;letter-spacing:.06em;font-weight:600;font-size:10.5px">Наступний крок</div><div>${nx[0]}</div></div>${nx[1]||""}</div>
+  ${ov.error?`<div class="banner warn">${I.warn}<span>Частину даних не вдалося прочитати: ${esc(ov.error)}</span></div>`:""}
+  <div class="ovgrid4">${tTr}${tQ}${tR}${tE}</div>
+  <div class="ovgrid2">${game}${glos}</div>
+  <div class="ovgrid2">${files}${cover}</div>`;}
+function edGoFilter(f){ED.g="";ED.q="";ED.f=f;ED.sel=null;TAB="editor";renderMain(true);}
+function buildPrompt(){const p=DET.project;return `Використай скіл ukrainizer для гри «${p.title}»: я виправив рядки в ${APP} (журнал ${p.dir}\\studio_edits.jsonl; правки вже в translation_uk.json і overrides.json). Перевір їх (QA, словник, русизми), перезбери й встанови мод.`;}
 
 let sTimer;function renderStrings(){const st=DET.stats,stg=st.stages,trp=st.words?st.tr_words/st.words:(st.tr_lines?1:0);
  const stp=k=>(DET.pipeline||[]).find(x=>x.key===k)||{};
@@ -323,11 +354,10 @@ function edRowHTML(r){const st=r.todo?"todo":r.warn?"warn":r.mine?"mine":"done";
   <div class="er-uk">${r.uk?hlq(r.uk):'<span class="muted">не перекладено</span>'}</div>
   <div class="er-tags">${r.mine?'<span class="tag mine">моя правка</span>':""}${r.ov&&!r.mine?'<span class="tag">виправлено вручну</span>':""}${r.rev?'<span class="tag">змінено на перевірці</span>':""}${r.warn?'<span class="tag warn">увага</span>':""}</div></div>`;}
 function edInfo(){const r=ED.info,a=DET&&DET.activity,box=$("edinfo");if(!r||!box)return;const out=[];
- if(!r.editable)out.push(`<div class="note">${I.info}<span>${r.draft?"Переклад ще не зібрано — показую чернетки перекладачів (теки out), лише для перегляду.":"Перекладу ще немає — поки тут оригінал і довідкові мови."} Редагування з'явиться, коли Claude збере translation_uk.json.</span></div>`);
- if(r.editable&&a&&a.live)out.push(`<div class="note warn">${I.warn}<span>Claude зараз працює з цим проєктом. Правки збережуться; якщо Claude саме змінить той самий рядок, ${APP} покаже обидві версії й спитає, яку лишити.</span></div>`);
- if(r.unbuilt)out.push(`<div class="note blue">${I.info}<span>${r.unbuilt} ${plural(r.unbuilt,"ваша правка ще не в грі: її","ваші правки ще не в грі: їх","ваших правок ще не в грі: їх")} записано в ${esc(r.file)} і overrides.json, лишилося перезібрати мод.</span><button class="primary" onclick="copy(edBuildPrompt())">${I.term}Команда для Claude: перезібрати</button></div>`);
+ if(!r.editable)out.push(`<div class="banner">${I.info}<span>${r.draft?"Переклад ще не зібрано — показую чернетки перекладачів (теки out), лише для перегляду.":"Перекладу ще немає — поки тут оригінал і довідкові мови."} Редагування з'явиться, коли Claude збере translation_uk.json.</span></div>`);
+ if(r.editable&&a&&a.live)out.push(`<div class="banner warn">${I.warn}<span>Claude зараз працює з цим проєктом. Правки збережуться; якщо Claude саме змінить той самий рядок, ${APP} покаже обидві версії й спитає, яку лишити.</span></div>`);
+ if(r.unbuilt)out.push(`<div class="banner blue">${I.info}<span>${r.unbuilt} ${plural(r.unbuilt,"ваша правка ще не в грі: її","ваші правки ще не в грі: їх","ваших правок ще не в грі: їх")} записано в ${esc(r.file)} і overrides.json, лишилося перезібрати мод.</span><button class="primary" onclick="copy(buildPrompt())">${I.term}Команда для Claude: перезібрати</button></div>`);
  const html=out.join("");if(box.innerHTML!==html){box.innerHTML=html;edFit();}}
-function edBuildPrompt(){const p=DET.project;return `Використай скіл ukrainizer для гри «${p.title}»: я виправив рядки в ${APP} (журнал ${p.dir}\\studio_edits.jsonl; правки вже в ${ED.info.file} і overrides.json). Перевір їх (QA, словник, русизми), перезбери й встанови мод.`;}
 async function edOpen(k,auto){if(!auto&&ED.sel===k&&ED.row)return;
  if(edDirty()){if(!auto)toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни");return;}
  ED.sel=k;document.querySelectorAll(".er.on").forEach(e=>e.classList.remove("on"));const el=document.querySelector(`.er[data-k="${CSS.escape(k)}"]`);if(el)el.classList.add("on");
@@ -409,7 +439,6 @@ async function runActual(btn){$("act").innerHTML=`<div class="lbar ind"><i></i><
  const r=await busy(btn,()=>api(`/api/actual?id=${encodeURIComponent(CUR)}`));
  $("act").innerHTML=r.length?r.map((s,i)=>`<details style="margin-bottom:6px"><summary>${esc(s.date)} · сесія ${esc(s.session)} · <b>${s.usd!=null?"$"+s.usd.toFixed(2):"?"}</b> API-еквівалента</summary><pre>${esc(s.report)}</pre></details>`).join("")
   :`<span class="muted">Сесій, де згадується ця гра, не знайдено.</span>`;}
-async function showQuota(btn){const r=await busy(btn,()=>api("/api/quota"));$("t-title").textContent="Ліміти підписки (виміряні)";$("t-body").textContent=r.text+"\n\nОновити виміри: введіть /usage у Claude Code і попросіть Claude відкалібрувати квоту.";$("m-text").classList.add("on");}
 
 function renderRelease(){const r=DET.release,p=DET.project,pk=r.packages[0];
  const ck=(ok,label,note)=>`<div class="check"><span class="${ok===true?"ok":ok===false?"bad":"warn"}">${ok===true?"✓":ok===false?"✗":"!"}</span><span class="lbl">${label}${note?`<span class="note">${esc(note)}</span>`:""}</span></div>`;
@@ -429,14 +458,14 @@ function renderRelease(){const r=DET.release,p=DET.project,pk=r.packages[0];
   <div class="card"><h3>Тексти для публікації</h3>${texts.map(t=>`<div class="check"><span class="lbl">${esc(t.label)}<span class="note">${esc(t.file)}</span></span>${t.exists?`<button class="ghost" onclick="viewText('${t.file}','${esc(t.label)}',this)">${I.eye}Переглянути</button>`:'<span class="muted small">немає</span>'}</div>`).join("")}</div></div>
   ${r.covers.length?`<div class="card"><h3>Обкладинки</h3><div class="grid">${r.covers.map(c=>`<img class="cover fade" onload="this.classList.add('in')" src="${img(c)}" onclick="big('${esc(c).replace(/\\/g,"\\\\")}')">`).join("")}</div></div>`:""}`;}
 function hotfixHTML(hf,pk){if(!hf)return"";
- if(hf.error)return `<div class="note warn">${I.warn}<span>Не вдалося порахувати зміни від релізу: ${esc(hf.error)}</span></div>`;
+ if(hf.error)return `<div class="banner warn">${I.warn}<span>Не вдалося порахувати зміни від релізу: ${esc(hf.error)}</span></div>`;
  const btn=label=>`<button class="primary" onclick="hfGo(this)">${I.term}${label}</button>`,hint=`<span class="muted small">команда скопіюється — вставте її в Claude Code</span>`;
- if(!hf.snapshot)return `<div class="card" style="margin-bottom:14px"><h3>Наступний хотфікс</h3><div class="note warn">${I.warn}<span>Немає знімка релізу v${esc(hf.released)} — ${APP} не знає, з якими рядками вийшла ця версія, тож не може порахувати зміни.</span></div>
+ if(!hf.snapshot)return `<div class="card" style="margin-bottom:14px"><h3>Наступний хотфікс</h3><div class="banner warn">${I.warn}<span>Немає знімка релізу v${esc(hf.released)} — ${APP} не знає, з якими рядками вийшла ця версія, тож не може порахувати зміни.</span></div>
   <div class="rowflex">${btn("Попросити Claude відновити знімок v"+esc(hf.released))}${hint}</div></div>`;
  const out=pk&&pk.outdated;
  if(!hf.count)return `<div class="card" style="margin-bottom:14px"><h3>Наступний хотфікс</h3><div class="big" style="font-size:17px">Від v${esc(hf.snapshot)} змін у перекладі немає</div>
   <div class="muted small" style="margin:2px 0 ${out?10:0}px">Знімок релізу v${esc(hf.snapshot)} від ${esc(hf.date)}. Правте рядки в «Редакторі» — тут з'явиться список змін для v${esc(hf.next)}.</div>
-  ${out?`<div class="note warn">${I.warn}<span>Гра оновилася після релізу — можливо, мод треба перезібрати.</span></div><div class="rowflex">${btn("Перевірити й перезібрати під нову версію гри (v"+esc(hf.next)+") з Claude")}${hint}</div>`:""}</div>`;
+  ${out?`<div class="banner warn">${I.warn}<span>Гра оновилася після релізу — можливо, мод треба перезібрати.</span></div><div class="rowflex">${btn("Перевірити й перезібрати під нову версію гри (v"+esc(hf.next)+") з Claude")}${hint}</div>`:""}</div>`;
  const rows=hf.rows.map(x=>{const[o,n]=diffHL(x.old,x.new);return `<tr class="grp" onclick="edGoKey(${esc(JSON.stringify(x.id))})" title="Відкрити в редакторі"><td class="small"><div class="muted" style="font-family:Consolas,monospace;font-size:10.5px;word-break:break-all">${esc(x.id)}</div>${esc(x.en||"")}</td>
   <td class="small">${o==null?'<span class="muted">— (не було)</span>':o}</td><td class="small">${n==null?'<span class="bad">рядок прибрано</span>':n}</td>
   <td>${x.by==="user"?'<span class="tag mine">ваша правка</span>':'<span class="tag">Claude / інше</span>'}</td></tr>`;}).join("");
@@ -472,8 +501,6 @@ async function pickFolder(btn){toast("Відкриваю вікно вибору
 async function createProject(){if(!SEL)return;const b=$("g-create");b.disabled=true;b.innerHTML=`<span class="spin"></span>Створюю й сканую гру…`;
  try{const r=await api("/api/create",{game_path:SEL.path,name:$("g-name").value,title:SEL.title,store:SEL.store,appid:SEL.appid});
   closeM("m-new");CUR=r.id;TAB="overview";await loadProjects(true);toast("Проєкт створено");}catch(e){toast(e.message);b.disabled=false;}finally{b.textContent="Створити";}}
-async function quitApp(){if(edDirty()&&!confirm("У редакторі є незбережені зміни. Закрити без збереження?"))return;
- await api("/api/quit",{}).catch(()=>{});document.body.innerHTML=`<div class="empty" style="height:100vh">${APP} закрито. Це вікно можна закрити.</div>`;}
 document.addEventListener("keydown",e=>{const modal=document.querySelector(".modal.on");
  if(TAB==="editor"&&!modal&&$("eduk")){
   if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();edSave(false,true);return;}
