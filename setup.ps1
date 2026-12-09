@@ -29,20 +29,42 @@ if ($Root -ne 'D:\UKRAINIZER') {
 
 # ---------------------------------------------------------------- 1. Python + venv_uk
 Step 'Python і середовище venv_uk'
+
+# Повертає @('3.14', $true/$false — чи це free-threaded збірка «3.14t») або $null, якщо Python не запускається.
+# Free-threaded збірки не годяться: для них немає готових пакетів (pycryptodome тощо), pip пробує компілювати й падає.
+function Probe-Python($exe, $rest) {
+    $out = $null
+    try {
+        $out = & $exe @rest -c "import sys, sysconfig; print('%d.%d %d' % (sys.version_info[0], sys.version_info[1], bool(sysconfig.get_config_var('Py_GIL_DISABLED'))))" 2>$null
+    } catch { }
+    if ($LASTEXITCODE -ne 0 -or -not $out) { return $null }
+    $parts = "$out".Trim().Split(' ')
+    return @($parts[0], ($parts[1] -eq '1'))
+}
+
+if (Test-Path $Py) {
+    $p = Probe-Python $Py @()
+    if (-not $p -or $p[1]) {
+        Warn "наявне venv_uk зроблене на free-threaded Python або пошкоджене — створюю заново"
+        Remove-Item -Recurse -Force -LiteralPath $Venv
+    }
+}
+
 if (-not (Test-Path $Py)) {
     $base = $null
-    foreach ($cand in @(@('py', '-3'), @('python'))) {
+    # Спершу python з PATH, потім конкретні версії через лаунчер py (саме «py -3» може обрати 3.14t)
+    $cands = @(@('python'), @('py', '-3.14'), @('py', '-3.13'), @('py', '-3.12'), @('py', '-3.11'), @('py', '-3'))
+    foreach ($cand in $cands) {
         if (-not (Get-Command $cand[0] -ErrorAction SilentlyContinue)) { continue }
         $exe = $cand[0]; $rest = @($cand | Select-Object -Skip 1)
-        $ver = $null
-        try { $ver = & $exe @rest -c "import sys; print('%d.%d' % sys.version_info[:2])" 2>$null } catch { }
-        if ($LASTEXITCODE -eq 0 -and $ver) {
-            if ([version]$ver -ge [version]'3.11') { $base = $cand; break }
-            Warn "Знайдено Python $ver — застарий, потрібен 3.11 або новіший."
-        }
+        $p = Probe-Python $exe $rest
+        if (-not $p) { continue }
+        if ([version]$p[0] -lt [version]'3.11') { Warn "$($cand -join ' '): Python $($p[0]) — застарий, потрібен 3.11 або новіший"; continue }
+        if ($p[1]) { Warn "$($cand -join ' '): Python $($p[0]) free-threaded — пропускаю"; continue }
+        $base = $cand; break
     }
     if (-not $base) {
-        Fail "Python 3.11+ не знайдено. Встановіть з https://www.python.org/downloads/ (позначте «Add python.exe to PATH») і запустіть setup.bat ще раз."
+        Fail "Звичайний Python 3.11+ не знайдено. Встановіть з https://www.python.org/downloads/ (позначте «Add python.exe to PATH») і запустіть setup.bat ще раз."
     }
     $exe = $base[0]; $rest = @($base | Select-Object -Skip 1)
     & $exe @rest -m venv $Venv
