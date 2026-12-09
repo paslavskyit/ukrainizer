@@ -1,0 +1,14 @@
+{
+ "status": "provisional: until the blind test in D:\\UKRAINIZER\\model_test\\conscript (README_test.md) is run; then set 'decided' and adjust roles",
+ "decided": null,
+ "roles": {
+  "main": {"model": "opus", "agent": "main session", "why": "coordination, engine/font work, decisions; the session model is the user's choice (/model) — recommend Opus 5.5"},
+  "explore": {"model": "haiku", "agent": "Explore", "why": "optional broad searches through big game folders; no language work"},
+  "tr": {"model": "fable", "fallback": "opus", "agent": "general-purpose", "why": "translation — decides how the text reads; strongest model where quota allows"},
+  "ed": {"model": "fable", "fallback": "opus", "agent": "general-purpose", "why": "literary editing — humour, puns, characters' voices"},
+  "au": {"model": "opus", "agent": "general-purpose", "why": "glossary audit — spelling/morphology with dictionaries; rule-based"},
+  "pr": {"model": "opus", "agent": "general-purpose", "why": "proofreading — Russianisms, grammar; needs strong Ukrainian, not creativity"},
+  "ge": {"model": "opus", "agent": "general-purpose", "why": "masculine/feminine forms — checking against references; candidate for sonnet after a test"}
+ },
+ "fable_guard": "Fable has its own weekly cap (Max/Ultra: 50% of the weekly limit; Pro: only via usage credits). Before a Fable phase: /usage -> 'Current week (Fable)'. If the cost_estimate Fable share + current % would exceed ~90% of that cap, or the weekly all-models bar would, run that role on its 'fallback' and tell the user."
+}

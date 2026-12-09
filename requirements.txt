@@ -1,0 +1,20 @@
+# Українізатор — Python-залежності для середовища venv_uk.
+# Встановлення: setup.bat (або вручну: python -m venv venv_uk && venv_uk\Scripts\pip install -r requirements.txt)
+# Перевірено на Python 3.14 (Windows 11). Studio (studio/studio.py) — лише стандартна бібліотека.
+
+# Українські словники: ВЕСУМ (spellcheck_uk.py, самоперевірка перекладачів, коректура).
+# pymorphy3 тягне за собою pymorphy3-dicts-ru — setup.bat його одразу видаляє (свідомо: завжди MorphAnalyzer(lang='uk')).
+# Вручну: venv_uk\Scripts\pip uninstall -y pymorphy3-dicts-ru
+pymorphy3==2.0.6
+pymorphy3-dicts-uk==2.4.1.1.1663094765
+# Hunspell uk_UA (друга, м'якша думка) — словник лежить у dicts/uk_UA.
+spylls==0.1.7
+
+# Шрифти: font_add_uk.py (дописати Ї/Ґ/І), прев'ю.
+fonttools==4.69.1
+# Обкладинки: cover.py, cover_styles/*.py.
+pillow==13.0.0
+numpy==2.5.5
+
+# Unreal Engine: розшифрування pak з AES-ключем.
+pycryptodome==4.6.0

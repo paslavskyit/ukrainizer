@@ -1,0 +1,172 @@
+"""Translation pipeline for any engine once texts are in units.json = [{"key","en", <ref langs>}] (game-file order).
+
+Reference localizations (only for speaker/addressee gender, ти/ви, meaning — never calqued), priority order:
+  "pl" (Polish, MAIN) > "cs" (Czech) > "ru" (Russian, only a fallback / second cross-check).
+Put every one the game has into units.json; the pipeline passes along whichever are present.
+
+Work dir layout (WORK = folder with units.json):
+  units.json  auto.json  batches/bNN.json  out/bNN.json  translation_uk.json  overrides.json  rules.py  qa.json
+
+  python -I pipeline.py batches   <WORK> <N>                 # weight-balanced (words+3/line) translator batches; auto-fills strings w/o words
+  python -I pipeline.py merge     <WORK>                     # out/b*.json + auto.json -> translation_uk.json (+ qa.json)
+  python -I pipeline.py apply     <WORK> [--reviews "review_out/*.json"] [--backup v2]
+                                                             # validated review edits -> overrides.json -> rules.py (global regex)
+  python -I pipeline.py qa        <WORK>                     # regenerate qa.json = [{id,en,<refs>,uk}] for qa_check.py / rusisms.py
+  python -I pipeline.py split     <WORK> <prefix> <N> [--fields id,en,pl,ru,uk] [--min-words 3] [--gendered]
+                                                             # review/proof/gender files <prefix>/<prefix>N.json from current text
+
+translation_uk.json is the MASTER after merge (keep backups). overrides.json = manual / coordinator / user fixes,
+always applied last; rules.py (optional) = RULES = [(compiled_regex, replacement), ...] applied to every value.
+Review outputs are lists of {"id","uk","why"}; edits that break placeholders / newline count / edge spaces are rejected.
+"""
+import glob, json, os, re, shutil, sys
+
+sys.stdout.reconfigure(encoding='utf-8')
+PH = re.compile(r'\{[^}]*\}|<[^>]*>|%(?:\d+\$)?[sdifuvx](?![A-Za-zА-Яа-яІіЇїЄєҐґ])|\[\[[^\]]*\]\]|\\n')
+# default global rule: full stop goes after the closing quote; ? ! ... stay inside
+DEFAULT_RULES = [(re.compile(r'(?<!\.)\.»(?=\s*(?:\n|$))'), '».')]
+REFS = ('pl', 'cs', 'ru')  # reference localizations, priority order
+# speaker/addressee gender is visible in these forms (uk/ru past tense, short adjectives, vocatives)
+GENDERED = re.compile(r'\b(я|ти|ви|сам[аи]?|рад[аи]?|певн[аи]|готов[аи]?|ладна|винен|винна|повинна|я\s+\w+(?:ла|в))\b|\w+(?:ла|ал|ил|ыл|ел)\b', re.I)
+# Polish: past tense / conditional (zrobiłem/zrobiłam, zrobiłeś/zrobiłaś, zrobił/zrobiła, zrobiłbym/zrobiłabym),
+# gendered adjectives and pronouns (sam/sama, gotów/gotowa, powinienem/powinnam, on/ona, Pan/Pani)
+GENDERED_PL = re.compile(r'\b(?:ja|ty|on|ona|pan|pani|sam|sama|gotów|gotowy|gotowa|pewien|pewny|pewna|rad|rada|winien|winna|'
+                         r'powinienem|powinnam|powinieneś|powinnaś)\b|\b\w+ł(?:em|am|eś|aś|abym|bym|abyś|byś|a)?\b', re.I)
+
+
+def gendered(s): return bool(s) and bool(GENDERED.search(s) or GENDERED_PL.search(s))
+
+
+def ref_langs(units): return tuple(l for l in REFS if any(u.get(l) for u in units))
+
+
+def opt(name, default=None):
+    if name in sys.argv:
+        i = sys.argv.index(name); v = sys.argv[i + 1]; del sys.argv[i:i + 2]; return v
+    return default
+
+
+def flag(name):
+    if name in sys.argv: sys.argv.remove(name); return True
+    return False
+
+
+def load(p, default=None):
+    return json.load(open(p, encoding='utf-8')) if os.path.exists(p) else default
+
+
+def save(p, data):
+    os.makedirs(os.path.dirname(os.path.abspath(p)), exist_ok=True)
+    json.dump(data, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+
+
+def weight(x): return len(x['en'].split()) + 3
+
+
+def prefix(k): return re.sub(r'[\d_]+[A-Za-z]?$', '', k)[:12]
+
+
+def chunks(items, n):
+    target = sum(map(weight, items)) / n; out, cur, w = [], [], 0
+    for i, x in enumerate(items):
+        cur.append(x); w += weight(x); nxt = items[i + 1] if i + 1 < len(items) else None
+        key = x.get('key', x.get('id')); nkey = nxt and nxt.get('key', nxt.get('id'))
+        if len(out) < n - 1 and w >= target and nxt and (prefix(nkey) != prefix(key) or w >= target * 1.12):
+            out.append(cur); cur, w = [], 0
+    out.append(cur); return out
+
+
+def edge(s): return (len(s) - len(s.lstrip(' ')), len(s) - len(s.rstrip(' ')))
+
+
+def problems(en, uk):
+    p = []
+    if sorted(PH.findall(en)) != sorted(PH.findall(uk)): p.append('placeholders/tags')
+    if en.count('\n') != uk.count('\n'): p.append('newlines')
+    if edge(en) != edge(uk): p.append('edge spaces')
+    if re.search('[ыэъёЫЭЪЁ]', uk): p.append('ru letters')
+    return p
+
+
+def rules(work):
+    rs = list(DEFAULT_RULES); rp = os.path.join(work, 'rules.py')
+    if os.path.exists(rp):
+        ns = {'re': re}; exec(open(rp, encoding='utf-8').read(), ns); rs += ns.get('RULES', [])
+    return rs
+
+
+def write_qa(work, units, tr):
+    rf = ref_langs(units)
+    save(os.path.join(work, 'qa.json'), [{'id': u['key'], 'en': u['en'], **{l: u.get(l, '') for l in rf}, 'uk': tr.get(u['key'], '')} for u in units])
+
+
+def main():
+    if len(sys.argv) < 3 or sys.argv[1] not in ('batches', 'merge', 'apply', 'qa', 'split'):
+        print(__doc__); return
+    cmd, work = sys.argv[1], sys.argv[2]
+    U = os.path.join(work, 'units.json'); TR = os.path.join(work, 'translation_uk.json')
+    units = load(U); rf = ref_langs(units)
+    if cmd == 'batches':
+        print('reference localizations:', ', '.join(rf) or 'NONE', '' if 'pl' in rf or not rf else '(no Polish — fallback)')
+        n = int(sys.argv[3]); auto, todo = {}, []
+        for x in units:
+            (todo.append(x) if re.search(r'[A-Za-zÀ-ÿ]{2,}', x['en']) else auto.__setitem__(x['key'], x['en']))
+        for i, b in enumerate(chunks(todo, n), 1):
+            save(os.path.join(work, 'batches', f'b{i:02d}.json'), [{'id': x['key'], 'en': x['en'], **{l: x.get(l, '') for l in rf}} for x in b])
+            print(f'b{i:02d}', len(b), 'lines', sum(len(x['en'].split()) for x in b), 'words')
+        save(os.path.join(work, 'auto.json'), auto); os.makedirs(os.path.join(work, 'out'), exist_ok=True)
+        print('auto-filled', len(auto), '| to translate', len(todo), '| words', sum(len(x['en'].split()) for x in todo))
+    elif cmd == 'merge':
+        tr = dict(load(os.path.join(work, 'auto.json'), {}))
+        for p in sorted(glob.glob(os.path.join(work, 'out', 'b*.json'))):
+            for x in load(p): tr[x['id']] = x['uk']
+        tr = {u['key']: tr[u['key']] for u in units if u['key'] in tr}
+        if os.path.exists(TR): shutil.copyfile(TR, TR.replace('.json', '.before_merge.json'))
+        save(TR, tr); write_qa(work, units, tr)
+        miss = [u['key'] for u in units if u['key'] not in tr]
+        print('translated', len(tr), 'of', len(units), '| missing', len(miss), miss[:15])
+    elif cmd == 'apply':
+        rev = opt('--reviews'); bk = opt('--backup'); tr = load(TR); en = {u['key']: u['en'] for u in units}
+        if bk: shutil.copyfile(TR, TR.replace('.json', f'.{bk}.json'))
+        applied = rejected = 0
+        for p in sorted(glob.glob(os.path.join(work, rev))) if rev else []:
+            for x in load(p):
+                k, v = x['id'], x['uk']
+                if k not in en: print('UNKNOWN', os.path.basename(p), k); rejected += 1; continue
+                pr = problems(en[k], v)
+                if pr: print('REJECT', os.path.basename(p), k, pr, repr(v[:70])); rejected += 1; continue
+                if tr[k] != v: tr[k] = v; applied += 1
+        ov = load(os.path.join(work, 'overrides.json'), {})
+        for k, v in ov.items():
+            if k in tr: tr[k] = v
+            else: print('UNKNOWN override', k)
+        ruled = 0
+        for k in tr:
+            nv = tr[k]
+            for rx, rep in rules(work): nv = rx.sub(rep, nv)
+            if nv != tr[k]: tr[k] = nv; ruled += 1
+        save(TR, tr); write_qa(work, units, tr)
+        print('reviews applied', applied, '| rejected', rejected, '| overrides', len(ov), '| rule changes', ruled)
+    elif cmd == 'qa':
+        write_qa(work, units, load(TR)); print('qa.json written')
+    elif cmd == 'split':
+        pre, n = sys.argv[3], int(sys.argv[4])
+        fields = (opt('--fields', ','.join(('id', 'en') + rf + ('uk',)))).split(',')
+        minw = int(opt('--min-words', '0')); gend = flag('--gendered')
+        tr = load(TR); auto = load(os.path.join(work, 'auto.json'), {})
+        items = []
+        for u in units:
+            if u['key'] in auto or len(u['en'].split()) < minw: continue
+            row = {'id': u['key'], 'en': u['en'], **{l: u.get(l, '') for l in rf}, 'uk': tr[u['key']]}
+            if gend and not any(gendered(row[f]) for f in ('uk',) + rf): continue
+            items.append({f: row[f] for f in fields if f in row})
+        for i, b in enumerate(chunks(items, n), 1):
+            save(os.path.join(work, pre, f'{pre}{i}.json'), b)
+            print(f'{pre}{i}', len(b), 'lines', b[0]['id'], '->', b[-1]['id'])
+        os.makedirs(os.path.join(work, pre + '_out'), exist_ok=True)
+    else:
+        print(__doc__)
+
+
+if __name__ == '__main__':
+    main()

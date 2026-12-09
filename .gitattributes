@@ -1,0 +1,9 @@
+# Windows-скрипти завжди з CRLF (cmd і PowerShell 5.1 інакше можуть читати їх неправильно)
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+# Словники Hunspell — як є, без перетворень і без diff (великі)
+dicts/** -text -diff
+*.png binary
+*.jpg binary
+*.ttf binary
+*.otf binary

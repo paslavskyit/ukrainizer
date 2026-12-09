@@ -1,0 +1,6 @@
+@echo off
+rem Ukrainizer setup (double-click). All the work is done in setup.ps1.
+chcp 65001 >nul
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0setup.ps1" %*
+echo.
+pause

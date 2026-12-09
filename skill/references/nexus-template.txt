@@ -1,0 +1,60 @@
+Шаблон розмітки опису Nexus (BBCode). Затверджено користувачем на релізі NORSE: Oath of Blood 1.0.
+Зберігати саме цю розмітку: заголовок по центру, розділи [size=4][b]…[/b][/size],
+пункти списків [*]…[/*] (так їх зберігає редактор Nexus), [line] перед англійською частиною.
+Текст у <…> замінити; розділи, яких у грі немає (напр. «Відомі обмеження»), можна прибрати.
+Готовий приклад: D:/Norse_UA/release/nexus_description.txt
+
+[center][size=5][b]<НАЗВА ГРИ> — Українізатор[/b][/size]
+[i]Повний український переклад тексту гри[/i][/center]
+
+[size=4][b]Про гру[/b][/size]
+<1–3 абзаци; офіційний український опис Steam, якщо є>
+
+[size=4][b]Що перекладено[/b][/size]
+[list]
+[*]<пункт>[/*]
+[*]<пункт>[/*]
+[/list]
+Близько <N> рядків і <N> слів. <Озвучка лишається англійською.>
+
+[size=4][b]Стиль[/b][/size]
+<як звучить переклад; ключові терміни в [i]…[/i]>
+
+[size=4][b]Встановлення[/b][/size]
+[list=1]
+[*]<крок>[/*]
+[*]<крок>[/*]
+[*]У грі виберіть мову [b]English[/b] (назва в списку лишається англійською).[/*]
+[/list]
+[b]Видалення:[/b] <як видалити>. Оригінальні файли гри не змінюються.
+
+[size=4][b]Чому замість англійської, а не російської?[/b][/size]
+Щоб у статистиці розробників українські гравці не рахувалися як російськомовні. Російська мова в грі лишається без змін.
+
+[size=4][b]Сумісність[/b][/size]
+Перевірено на версії гри [b]<версія> (<магазин>)[/b]. Якщо гра оновиться, може знадобитися нова версія мода.
+
+[size=4][b]Про переклад[/b][/size]
+Перекладено [b]за допомогою ШІ (Claude)[/b] з моєю редактурою. Після цього текст окремо вичитано: стиль і жарти, русизми, кальки й граматика, рід персонажів. Помітили помилку чи невдалу фразу? Напишіть у коментарях або в розділі Bugs, бажано зі скриншотом, і я виправлю.
+
+[size=4][b]Відомі обмеження[/b][/size]
+[list]
+[*]<обмеження простими словами>[/*]
+[/list]
+
+[size=4][b]Автор[/b][/size]
+Я стримлю на Twitch — заходьте: [url=https://www.twitch.tv/tarasavg/]twitch.tv/tarasavg[/url]
+Якщо переклад вам сподобався, підтримати мене можна тут: [url=https://send.monobank.ua/jar/3zChsCGDGg]банка monobank[/url]
+
+[size=4][b]Подяки й ліцензії[/b][/size]
+Інструменти: <інструменти й автори; ліцензія шрифту, якщо змінювали>.
+<НАЗВА ГРИ> © <правовласник>. Це неофіційний безкоштовний фанатський переклад.
+
+[line]
+
+[size=4][b]English[/b][/size]
+Full Ukrainian translation of all in-game text (<що саме>). <Voice-over stays English.>
+[b]Install:[/b] <коротко>, then pick [b]English[/b] in the language menu. The translation intentionally replaces English so Ukrainian players aren't counted as Russian-speaking in developer statistics; Russian is untouched.
+[b]Uninstall:[/b] <коротко>.
+Made with AI assistance (Claude), directed and reviewed by the author.
+I stream on Twitch: [url=https://www.twitch.tv/tarasavg/]twitch.tv/tarasavg[/url] · Support my work: [url=https://send.monobank.ua/jar/3zChsCGDGg]monobank jar[/url]

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Українізатор Studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#0f1115;--panel:#161920;--panel2:#1c2028;--line:#252a34;--line2:#323946;--text:#e6e8ed;--muted:#8f98a8;--yellow:#ffd34d;--blue:#4a8dff;--green:#3ecf8e;--red:#ff6b6b;--orange:#ffa94d}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font:13px/1.45 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);display:grid;grid-template-rows:44px 1fr;overflow:hidden}
+button{font:inherit;font-size:12.5px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:7px;height:28px;padding:0 10px;cursor:pointer;display:inline-flex;align-items:center;white-space:nowrap;transition:background .15s,border-color .15s}
+button:hover{border-color:var(--line2);background:#242934}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}button.primary:hover{filter:brightness(1.08);background:var(--blue)}
+button.ghost{background:transparent;border-color:transparent;color:#c5cbd6}button.ghost:hover{background:#1f232c;border-color:var(--line)}
+button:disabled{opacity:.45;cursor:default}
+.ic{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-right:6px;flex:none}
+input,select{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:7px;height:30px;padding:0 10px;outline:none}
+input:focus,select:focus{border-color:var(--blue)}
+header{display:flex;align-items:center;gap:6px;padding:0 12px 0 14px;background:#0b0d10;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:13.5px;margin-right:auto}
+.flag{width:18px;height:13px;border-radius:2px;background:linear-gradient(#0057b7 50%,#ffd500 50%)}
+.wrap{display:grid;grid-template-columns:262px 1fr;min-height:0}
+aside{border-right:1px solid var(--line);overflow:auto;padding:8px;background:#12141a}
+.pcard{display:flex;gap:9px;padding:6px;border-radius:8px;cursor:pointer;border:1px solid transparent;margin-bottom:2px;align-items:center}
+.pcard:hover{background:var(--panel)}.pcard.on{background:var(--panel2);border-color:var(--line)}
+.thumb{width:40px;height:60px;border-radius:5px;object-fit:cover;background:linear-gradient(135deg,#2a3140,#1a1e27);flex:none}
+.pcard>div{min-width:0}
+.pname{font-weight:600;font-size:12.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pmeta{color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{display:inline-block;font-size:10.5px;line-height:16px;padding:0 7px;border-radius:20px;background:#263042;color:#cfe0ff;margin-top:3px;white-space:nowrap}
+.pill.rel{background:#1c3329;color:#9ce8c2}.pill.new{background:#352e1c;color:#f5d98a}
+main{overflow:auto;min-width:0}
+.empty{display:flex;height:100%;align-items:center;justify-content:center;color:var(--muted);flex-direction:column;gap:12px}
+.hero{position:relative;height:196px;background:#151820}
+.hero:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,17,21,.1) 0%,rgba(15,17,21,.5) 55%,var(--bg) 100%)}
+.hero .in{position:absolute;left:24px;right:24px;bottom:12px;z-index:1;display:flex;align-items:flex-end;gap:16px}
+.hero .logo{max-height:80px;max-width:280px;filter:drop-shadow(0 3px 10px rgba(0,0,0,.6))}
+.hero h1{margin:0;font-size:24px;text-shadow:0 2px 10px #000}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-left:auto;justify-content:flex-end}
+.chip{background:rgba(20,23,30,.82);border:1px solid var(--line);border-radius:20px;padding:1px 9px;font-size:11.5px;backdrop-filter:blur(4px)}
+.chip b{color:var(--yellow);font-weight:600}
+.toolbar{display:flex;align-items:flex-end;gap:8px;padding:0 24px;border-bottom:1px solid var(--line);margin-top:8px}
+.tabs{display:flex;gap:2px;margin-right:auto}
+.tab{padding:8px 12px 9px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;font-weight:500}
+.tab:hover{color:var(--text)}.tab.on{color:var(--text);border-bottom-color:var(--blue)}
+.tools{display:flex;gap:2px;padding-bottom:5px}
+.page{padding:16px 24px 32px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h3{margin:0 0 7px;font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+.big{font-size:22px;font-weight:600;line-height:1.25}.muted{color:var(--muted)}.small{font-size:11.5px}
+.steps{display:flex;gap:0;overflow-x:auto;padding:2px 0 2px}
+.step{flex:1;min-width:86px;text-align:center;position:relative;font-size:11.5px;color:var(--muted);line-height:1.3}
+.step:before{content:"";position:absolute;top:12px;left:-50%;width:100%;height:2px;background:var(--line);z-index:0}
+.step:first-child:before{display:none}.step.done:before,.step.active:before{background:var(--green)}
+.dot{position:relative;z-index:1;width:26px;height:26px;border-radius:50%;margin:0 auto 5px;display:flex;align-items:center;justify-content:center;
+ background:var(--panel2);border:2px solid var(--line2);font-weight:700;font-size:11px}
+.step.done .dot{background:var(--green);border-color:var(--green);color:#0b1d14}.step.done{color:var(--text)}
+.step.active{color:var(--text)}
+.bar{height:6px;background:#252a35;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--blue);border-radius:4px}
+.bar i.full{background:var(--green)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:none}
+th{color:var(--muted);font-weight:600;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em}
+td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lang{display:inline-block;padding:0 8px;line-height:20px;border-radius:20px;background:#252a35;margin:0 4px 4px 0;font-size:11.5px}
+.lang.ref{background:#1c3329;color:#9ce8c2}.lang.uk{background:#3b2020;color:#ffb3b3}
+.ok{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--orange)}
+.check{display:flex;gap:9px;padding:6px 0;border-bottom:1px solid var(--line);align-items:center}.check:last-child{border:none}
+.check>span:first-child:not(.lbl){width:14px;text-align:center;flex:none}
+.check .lbl{flex:1}.check .note{display:block;color:var(--muted);font-size:11.5px}.check button{flex:none}
+pre{background:#0b0d10;border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto;font:11.5px/1.45 Consolas,monospace;white-space:pre;margin:0}
+.strings td{font-size:12.5px}.strings td.key{color:var(--muted);font-family:Consolas,monospace;font-size:10.5px;max-width:170px;word-break:break-all}
+.strings td.en{color:#c7ccd6;width:42%}.strings td.uk{width:42%}mark{background:#5a4b12;color:inherit;border-radius:3px}
+.cover{width:100%;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;display:block}
+.modal{position:fixed;inset:0;background:rgba(5,6,8,.72);display:none;align-items:center;justify-content:center;z-index:10}
+.modal.on{display:flex}.dlg{background:var(--panel);border:1px solid var(--line);border-radius:12px;width:min(1040px,94vw);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.dlg .hd{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}.dlg .hd h2{margin:0;font-size:14.5px;margin-right:auto}
+.dlg .bd{padding:14px;overflow:auto}.dlg .ft{padding:10px 14px;border-top:1px solid var(--line);display:flex;gap:6px;justify-content:flex-end;align-items:center}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.game{cursor:pointer;border-radius:8px;border:2px solid transparent;padding:3px;position:relative}
+.game:hover{background:var(--panel2)}.game.on{border-color:var(--blue);background:var(--panel2)}
+.game img,.game .ph{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;background:linear-gradient(135deg,#2a3140,#1a1e27);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;color:#55607a}
+.game .t{font-size:11.5px;margin-top:4px;line-height:1.25}.game .has{position:absolute;top:7px;left:7px;font-size:10px;background:var(--green);color:#0b1d14;border-radius:10px;padding:0 6px;font-weight:600}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#263042;border:1px solid #34405a;padding:6px 14px;border-radius:8px;opacity:0;transition:.25s;z-index:20;font-size:12.5px}
+.toast.on{opacity:1}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid #4a505c;border-top-color:var(--yellow);border-radius:50%;animation:s 1s linear infinite;vertical-align:-2px;flex:none}
+@keyframes s{to{transform:rotate(360deg)}}
+.rowflex{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+/* --- progress & loading hints --- */
+.step .sub{font-size:10.5px;color:var(--muted);min-height:14px}
+.step.active .dot{border-color:#4a3f1c;color:var(--yellow);background:#221f14}
+.step.active .dot:after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid transparent;border-top-color:var(--yellow);border-right-color:var(--yellow);animation:s .9s linear infinite}
+.step.active .dot:before{content:"";position:absolute;inset:-5px;border-radius:50%;animation:pl 1.8s ease-out infinite}
+.step.active .sub{color:var(--yellow);font-weight:600}
+.step.partial .dot{border-color:var(--orange);color:var(--orange)}.step.partial{color:var(--text)}.step.partial .sub{color:var(--orange)}
+.step.partial:before{background:linear-gradient(90deg,var(--green),var(--orange))}
+@keyframes pl{0%{box-shadow:0 0 0 0 rgba(255,211,77,.4)}100%{box-shadow:0 0 0 10px rgba(255,211,77,0)}}
+.stepsbox{padding:12px 24px 0}
+.live{margin:10px 24px 0;padding:8px 12px;border-radius:9px;background:linear-gradient(90deg,#1a2338,#17202f);border:1px solid #2b3b5c;display:flex;gap:10px;align-items:flex-start;font-size:12.5px}
+.live .spin{margin-top:2px}.live.paused{background:#1f1d16;border-color:#4a4125}.live .icn{font-size:13px;line-height:1.3;color:var(--orange)}
+.lbar{height:4px;background:#263048;border-radius:3px;overflow:hidden;margin:6px 0 4px;position:relative}
+.lbar i{display:block;height:100%;border-radius:3px;transition:width .6s;background:repeating-linear-gradient(45deg,var(--blue) 0 8px,#7fb0ff 8px 16px);background-size:22px 22px;animation:mv .9s linear infinite}
+.lbar.ind i{position:absolute;width:35%!important;animation:mv .9s linear infinite,slide 1.6s ease-in-out infinite}
+.live.paused .lbar i{animation:none;background:var(--orange)}
+@keyframes mv{to{background-position:22px 0}}@keyframes slide{0%{left:-35%}100%{left:100%}}
+.pill.work{background:#352d14;color:#ffe08a}
+.pulse{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--yellow);margin-right:5px;vertical-align:1px;animation:pu 1.2s ease-in-out infinite}
+@keyframes pu{50%{opacity:.25;transform:scale(.6)}}
+.hdrlive{font-size:11px;font-weight:500;color:#ffe08a;background:#2a2412;border:1px solid #4a3f1c;border-radius:20px;padding:1px 9px;display:none}
+.sk{background:linear-gradient(90deg,#1a1e26 25%,#232937 37%,#1a1e26 63%);background-size:400% 100%;animation:sh 1.3s ease infinite;border-radius:8px}
+@keyframes sh{0%{background-position:100% 50%}100%{background-position:0 50%}}
+.hero .bg{position:absolute;inset:0;background:center/cover no-repeat;opacity:0;transition:opacity .5s}.hero .bg.in{opacity:1}
+.hero.loading{background:linear-gradient(90deg,#171b23 25%,#1f2430 37%,#171b23 63%);background-size:400% 100%;animation:sh 1.3s ease infinite}
+img.fade{opacity:0;transition:opacity .4s}img.fade.in{opacity:1}
+button .spin{width:11px;height:11px;margin-right:6px}
+button.iconly{padding:0 7px}button.iconly .ic{margin-right:0}
+</style></head><body>
+<header><div class="brand"><div class="flag"></div>Українізатор Studio <span class="hdrlive" id="hdrlive"></span></div>
+<button class="ghost" onclick="showQuota(this)" title="Виміряні ліміти Pro / Max / Ultra"><svg class="ic" viewBox="0 0 24 24"><path d="M4.5 17.5a9 9 0 1 1 15 0"/><path d="M12 13l3.5-3.5"/></svg>Квота</button><button class="ghost" onclick="quitApp()" title="Закрити Studio"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>Вийти</button><button class="primary" onclick="openNew()" style="margin-left:4px"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Новий проєкт</button></header>
+<div class="wrap"><aside id="side"></aside><main id="main"><div class="empty"><div class="spin"></div></div></main></div>
+
+<div class="modal" id="m-new"><div class="dlg"><div class="hd"><h2>Новий проєкт</h2><input id="g-q" placeholder="Пошук гри…" oninput="renderGames()" style="width:240px"><button class="ghost iconly" onclick="closeM('m-new')" title="Закрити"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="bd"><div id="games" class="games"></div></div>
+<div class="ft"><span class="muted small" id="g-sel" style="margin-right:auto">Оберіть встановлену гру або теку вручну</span>
+<button class="ghost" onclick="pickFolder(this)">Обрати теку вручну…</button><input id="g-name" placeholder="Назва проєкту (латиницею)" style="width:220px"><button class="primary" id="g-create" onclick="createProject()" disabled>Створити</button></div></div></div>
+
+<div class="modal" id="m-text"><div class="dlg"><div class="hd"><h2 id="t-title"></h2><button onclick="copy(document.getElementById('t-body').textContent)"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>Скопіювати</button><button class="ghost iconly" onclick="closeM('m-text')" title="Закрити"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="bd"><pre id="t-body" style="white-space:pre-wrap"></pre></div></div></div>
+<div class="modal" id="m-img" onclick="closeM('m-img')"><img id="img-big" style="max-width:94vw;max-height:90vh;border-radius:12px"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const TOKEN="__TOKEN__";
+const SVG=d=>`<svg class="ic" viewBox="0 0 24 24">${d}</svg>`;
+const I={plus:SVG('<path d="M12 5v14M5 12h14"/>'),folder:SVG('<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.2h7.5A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>'),term:SVG('<path d="M5 8l4 4-4 4M11 17h8"/>'),refresh:SVG('<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>'),eye:SVG('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),calc:SVG('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01"/>'),search:SVG('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>')};let PROJECTS=[],CUR=null,DET=null,TAB="overview",GAMES=[],SEL=null,ACT={},LAST_SIG="";
+const $=id=>document.getElementById(id),fmt=n=>(n||0).toLocaleString("uk-UA"),pct=x=>Math.round((x||0)*100)+"%";
+const shortEng=e=>String(e||"").split(" (")[0];
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const img=p=>p?`/img?p=${encodeURIComponent(p)}&t=${TOKEN}`:"";
+async function api(path,body){const r=await fetch(path+(path.includes("?")?"&":"?")+"t="+TOKEN,body?{method:"POST",headers:{"Content-Type":"application/json","X-Token":TOKEN},body:JSON.stringify(body)}:{headers:{"X-Token":TOKEN}});
+ const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j;}
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2200);}
+function copy(t){navigator.clipboard.writeText(t).then(()=>toast("Скопійовано"));}
+function closeM(id){$(id).classList.remove("on");}
+function bar(x){return `<div class="bar"><i class="${x>=.999?"full":""}" style="width:${Math.min(100,x*100)}%"></i></div>`;}
+function ago(s){if(s==null)return"давно";s=Math.max(0,Math.round(s));return s<60?s+" с":s<3600?Math.round(s/60)+" хв":s<86400?Math.round(s/3600)+" год":Math.round(s/86400)+" дн";}
+const fadeImg=(p,cls)=>p?`<img class="${cls} fade" src="${img(p)}" onload="this.classList.add('in')">`:`<div class="${cls}"></div>`;
+async function busy(btn,fn){if(!btn)return fn();const h=btn.innerHTML;btn.disabled=true;btn.innerHTML=`<span class="spin"></span>${btn.textContent.trim()}`;
+ try{return await fn();}finally{btn.disabled=false;btn.innerHTML=h;}}
+function pillHTML(p){const a=ACT[p.id];
+ if(a&&a.live)return `<span class="pill work"><span class="pulse"></span>${esc(a.label||"У роботі")}${a.total?` ${a.done}/${a.total}`:""}</span>`;
+ if(a&&a.stage&&a.total&&a.done<a.total)return `<span class="pill new">⏸ ${esc(a.label)} ${a.done}/${a.total}</span>`;
+ return `<span class="pill ${p.status.startsWith("Реліз")?"rel":p.status==="Новий"?"new":""}">${esc(p.status)}</span>`;}
+function stepsHTML(pl){return `<div class="steps">${pl.map((s,i)=>{
+  const sub=s.total?`${s.done}/${s.total}`:s.state==="active"?"зараз":s.state==="partial"?"призупинено":s.pct&&s.pct<.999?pct(s.pct):"";
+  const ic=s.state==="done"?"✓":s.state==="active"?(s.total?Math.round(100*s.done/s.total)+"%":"…"):s.state==="partial"?"⏸":i+1;
+  return `<div class="step ${s.state}" title="${esc(s.name)}"><div class="dot">${ic}</div>${esc(s.name)}<div class="sub">${esc(sub)}</div></div>`;}).join("")}</div>`;}
+function liveHTML(a){if(!a)return"";const pv=a.total?a.done/a.total:null;
+ if(a.live)return `<div class="live"><span class="spin"></span><div style="flex:1"><div><b>Claude працює</b> · ${esc(a.label||"робота над проєктом")}${a.total?` — готово ${a.done} з ${a.total} частин`:""}${a.note?` · ${esc(a.note)}`:""}</div>
+  <div class="lbar ${pv==null?"ind":""}"><i style="width:${pv==null?35:Math.max(3,pv*100)}%"></i></div>
+  <div class="small muted">${a.agents_active?`активних помічників: <b style="color:var(--text)">${a.agents_active}</b>${a.agents_total?" із "+a.agents_total:""} · `:""}остання дія ${ago(a.age)} тому · оновлюється само</div></div></div>`;
+ if(a.stage&&a.total&&a.done<a.total)return `<div class="live paused"><span class="icn">⏸</span><div style="flex:1"><div><b>Призупинено</b> · ${esc(a.label)} — готово ${a.done} з ${a.total} частин</div>
+  <div class="lbar"><i style="width:${Math.max(3,pv*100)}%"></i></div><div class="small muted">остання активність ${ago(a.age)} тому — продовжіть сесію Claude Code, щоб доробити етап</div></div></div>`;
+ return"";}
+function renderLive(){if(!DET)return;const l=$("livebox"),s=$("stepsbox");if(l)l.innerHTML=liveHTML(DET.activity);if(s)s.innerHTML=stepsHTML(DET.pipeline);
+ const a=DET.activity;document.title=(a&&a.live?"● "+(a.label||"У роботі")+(a.total?` ${a.done}/${a.total}`:"")+" — ":"")+"Українізатор Studio";}
+function renderHeaderLive(){const n=Object.values(ACT).filter(a=>a.live).length,e=$("hdrlive");
+ e.style.display=n?"inline-block":"none";e.innerHTML=n?`<span class="pulse"></span>у роботі: ${n}`:"";}
+function skeleton(){return `<div class="hero loading"></div><div class="stepsbox"><div class="sk" style="height:46px"></div></div>
+ <div class="toolbar"><div class="tabs">${'<div class="sk" style="width:64px;height:20px;margin:8px 6px 9px"></div>'.repeat(4)}</div></div>
+ <div class="page"><div class="grid">${'<div class="sk" style="height:110px"></div>'.repeat(6)}</div></div>`;}
+async function poll(){if(document.hidden)return;
+ try{ACT=await api("/api/activity_all");renderHeaderLive();PROJECTS.forEach(p=>{const e=$("pill-"+p.id);if(e)e.outerHTML=pillHTML(p).replace('<span class="pill','<span id="pill-'+p.id+'" class="pill');});
+  if(CUR&&DET){const r=await api("/api/activity?id="+encodeURIComponent(CUR));DET.activity=r.activity;DET.pipeline=r.pipeline;renderLive();
+   const sig=JSON.stringify([r.activity.live,r.activity.stage,r.activity.done,r.activity.total,r.pipeline.map(x=>x.state)]);
+   const typing=document.activeElement&&["INPUT","SELECT"].includes(document.activeElement.tagName);
+   if(LAST_SIG&&sig!==LAST_SIG&&!typing)refreshDetails();LAST_SIG=sig;}}catch(e){}}
+async function refreshDetails(){try{const m=$("main"),y=m.scrollTop;DET=await api("/api/project?id="+encodeURIComponent(CUR));renderMain(true);m.scrollTop=y;}catch(e){}}
+
+async function loadProjects(keep){PROJECTS=await api("/api/projects");renderSide();
+ if(keep&&CUR)return select(CUR);if(!CUR&&PROJECTS.length)select(PROJECTS[0].id);else if(!PROJECTS.length)$("main").innerHTML=`<div class="empty"><div>Проєктів ще немає</div><button class="primary" onclick="openNew()">${I.plus}Створити перший</button></div>`;}
+function renderSide(){$("side").innerHTML=PROJECTS.map(p=>`<div class="pcard ${p.id===CUR?"on":""}" onclick="select('${p.id}')">
+ ${fadeImg(p.img,"thumb")}<div><div class="pname">${esc(p.title)}</div>
+ <div class="pmeta">${esc(shortEng(p.engine))}</div>${pillHTML(p).replace('<span class="pill','<span id="pill-'+p.id+'" class="pill')}</div></div>`).join("");}
+async function select(id){const same=CUR===id;CUR=id;LAST_SIG="";document.querySelectorAll(".pcard").forEach(c=>c.classList.toggle("on",c.getAttribute("onclick")===`select('${id}')`));
+ if(!same||!DET)$("main").innerHTML=skeleton();
+ try{DET=await api("/api/project?id="+encodeURIComponent(id));renderMain();}catch(e){$("main").innerHTML=`<div class="empty bad">${esc(e.message)}</div>`;}}
+
+function renderMain(keepHero){const d=DET,p=d.project,st=d.stats,im=d.images;
+ const w=d.source_words?fmt(d.source_words)+" слів":"обсяг — після розвідки";
+ const oldBg=keepHero&&document.querySelector(".hero .bg.in");
+ $("main").innerHTML=`<div class="hero ${oldBg?"":"loading"}"><div class="bg ${oldBg?"in":""}" id="herobg" ${oldBg?`style="background-image:url('${img(im.hero)}')"`:""}></div><div class="in">
+  ${im.logo?fadeImg(im.logo,"logo"):`<h1>${esc(p.title)}</h1>`}
+  <div class="chips"><span class="chip">Рушій: <b>${esc(shortEng(p.engine)||"?")}</b></span><span class="chip">${esc((p.store||"").toUpperCase()||"тека")}${d.build?` · збірка <b>${esc(d.build)}</b>`:""}</span><span class="chip"><b>${w}</b></span></div></div></div>
+ <div id="livebox"></div><div class="stepsbox" id="stepsbox"></div>
+ <div class="toolbar"><div class="tabs">${[["overview","Огляд"],["strings","Рядки"],["cost","Витрати"],["release","Реліз"]].map(([k,t])=>`<div class="tab ${TAB===k?"on":""}" onclick="TAB='${k}';renderMain(true)">${t}</div>`).join("")}</div>
+  <div class="tools"><button class="ghost" onclick="openDir('game',this)" title="Відкрити теку гри в Провіднику">${I.folder}Гра</button><button class="ghost" onclick="openDir('project',this)" title="Відкрити робочу теку проєкту">${I.folder}Проєкт</button>
+  <button class="ghost" onclick="copy(DET.claude)" title="Скопіювати запит для Claude Code: ${esc(d.claude)}">${I.term}Команда для Claude</button><button class="ghost" onclick="busy(this,refreshDetails)" title="Перечитати дані проєкту">${I.refresh}Оновити</button></div></div>
+ <div class="page" id="page"></div>`;
+ if(!oldBg&&im.hero){const pre=new Image();pre.onload=()=>{const b=$("herobg");if(!b)return;b.style.backgroundImage=`url('${img(im.hero)}')`;b.classList.add("in");b.parentElement.classList.remove("loading");};pre.src=img(im.hero);}
+ else if(!im.hero)document.querySelector(".hero").classList.remove("loading");
+ renderLive();
+ ({overview:renderOverview,strings:renderStrings,cost:renderCost,release:renderRelease})[TAB]();}
+
+function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats;
+ const langs=sc&&sc.langs.length?sc.langs.map(l=>`<span class="lang ${l==="pl"?"ref":l==="uk"?"uk":""}">${l}${l==="pl"?" · довідка":l==="uk"?" · вже є?":""}</span>`).join("")
+  :`<span class="muted">Тексти, ймовірно, в архівах рушія — мови стануть відомі після розвідки.</span>`;
+ const ref=sc?(sc.langs.includes("pl")?`<div class="small ok">Польська є — головна довідка для роду й звертань.</div>`:sc.langs.includes("cs")?`<div class="small warn">Польської не видно, є чеська.</div>`:sc.langs.length?`<div class="small warn">Польської не видно — довідка за правилом скілу (чеська → російська).</div>`:""):"";
+ const vol=st.has_source?`<div class="big">${fmt(st.words)}</div><div class="muted">англ. слів · ${fmt(st.lines)} рядків</div>`
+  :st.quick?`<div class="big">${fmt(st.quick.words)}</div><div class="muted">англ. слів (попередньо, з ${esc(st.quick.file)})</div>`
+  :st.uk_words?`<div class="big">${fmt(st.uk_words)}</div><div class="muted">укр. слів у перекладі (джерела немає в проєкті)</div>`:`<div class="muted">Порахується на етапі розвідки.</div>`;
+ $("page").innerHTML=`<div class="grid">
+  <div class="card"><h3>Гра</h3><div style="font-weight:600">${esc(p.title)}</div><div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(p.game_path||"")}">${esc(p.game_path||"шлях не вказано")}</div>
+   <div class="small" style="margin-top:6px">${esc((p.store||"").toUpperCase())} ${p.store==="steam"&&p.appid?"· app "+esc(p.appid):""} ${d.build?"· збірка "+esc(d.build):""}</div></div>
+  <div class="card"><h3>Рушій</h3><div class="big" style="font-size:20px">${esc(shortEng(p.engine)||"?")}</div><div class="small muted">${esc([p.engine&&p.engine.includes(" (")?p.engine.slice(p.engine.indexOf(" (")+2).replace(/\)$/,""):"",sc?sc.evidence.join(" · "):""].filter(Boolean).join(" · "))}</div></div>
+  <div class="card"><h3>Обсяг тексту</h3>${vol}</div>
+  <div class="card"><h3>Мови в грі</h3>${langs}${ref}</div>
+  <div class="card"><h3>Шрифти</h3><div class="big">${sc?sc.fonts:"—"}</div><div class="muted small">окремих файлів шрифтів (без тих, що в архівах)</div></div>
+  <div class="card"><h3>Робоча тека</h3><div class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(p.dir)}">${esc(p.dir)}</div>${p.created?`<div class="small muted">створено ${esc(p.created)}</div>`:""}</div>
+ </div>${d.images.ua_cover?`<div class="card" style="margin-top:14px"><h3>Українська обкладинка</h3><img class="cover fade" onload="this.classList.add('in')" src="${img(d.images.ua_cover)}" onclick="big('${esc(d.images.ua_cover).replace(/\\/g,"\\\\")}')"></div>`:""}`;}
+
+let sTimer;function renderStrings(){const st=DET.stats,stg=st.stages,trp=st.words?st.tr_words/st.words:(st.tr_lines?1:0);
+ const stp=k=>(DET.pipeline||[]).find(x=>x.key===k)||{};
+ const sline=(name,n,k)=>{const s=stp(k),part=s.total?` ${s.done}/${s.total} частин`:"";
+  if(s.state==="active")return `<div class="check"><span class="spin"></span><span class="lbl">${name}<span class="note" style="color:var(--yellow)">триває зараз${part}</span></span></div>`;
+  if(s.state==="partial")return `<div class="check"><span class="warn">⏸</span><span class="lbl">${name}<span class="note warn">призупинено${part}</span></span></div>`;
+  return `<div class="check"><span class="${n===null?"muted":"ok"}">${n===null?"○":"✓"}</span><span class="lbl">${name}<span class="note">${n===null?"ще не було":"змінено "+fmt(n)+" рядків"+(st.lines?" ("+Math.round(100*n/st.lines)+"%)":"")}</span></span></div>`;};
+ $("page").innerHTML=`<div class="grid" style="margin-bottom:14px">
+  <div class="card"><h3>Рядків</h3><div class="big">${fmt(st.lines)}</div><div class="muted small">з текстом для перекладу</div></div>
+  <div class="card"><h3>Слів (англ.)</h3><div class="big">${st.has_source?fmt(st.words):"—"}</div><div class="muted small">українською: ${fmt(st.uk_words)}</div></div>
+  <div class="card"><h3>Перекладено</h3><div class="big">${pct(trp)}</div>${bar(trp)}<div class="muted small" style="margin-top:4px">${fmt(st.tr_lines)} рядків · ${fmt(st.tr_words)} слів</div></div>
+  <div class="card"><h3>Перевірки</h3>${sline("Літературна редактура",stg.edit,"edit")}${sline("Коректура",stg.proof,"proof")}${sline("Чоловічі й жіночі форми",stg.gender,"gender")}</div></div>
+ <div class="card" style="margin-bottom:14px"><h3>Розділи гри</h3><table><tr><th>Розділ</th><th class="num">Рядків</th><th class="num">Слів</th><th style="width:34%">Перекладено</th></tr>
+  ${st.groups.map(g=>{const x=g.words?g.tr_words/g.words:0;return `<tr><td>${esc(g.name)}</td><td class="num">${fmt(g.lines)}</td><td class="num">${fmt(g.words)}</td><td><div class="rowflex">${bar(x).replace('class="bar"','class="bar" style="flex:1"')}<span class="small muted">${pct(x)}</span></div></td></tr>`}).join("")}</table></div>
+ <div class="card"><h3>Пошук рядка</h3><input id="sq" placeholder="Слово англійською чи українською, або ключ…" style="width:100%;margin-bottom:10px" oninput="clearTimeout(sTimer);sTimer=setTimeout(doSearch,250)">
+  <div id="sres" class="muted small">Почніть вводити — покажу до 150 збігів. Зручно, коли гравець повідомив про помилку.</div></div>`;}
+async function doSearch(){const q=$("sq").value.trim();if(q.length<2){$("sres").innerHTML="";return;}$("sres").innerHTML=`<span class="spin"></span> Шукаю…`;
+ const rows=await api(`/api/strings?id=${encodeURIComponent(CUR)}&q=${encodeURIComponent(q)}`);
+ const re=new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"gi"),hl=s=>esc(s).replace(re,m=>`<mark>${m}</mark>`);
+ $("sres").innerHTML=rows.length?`<table class="strings"><tr><th>Ключ</th><th>Англійська</th><th>Українська</th></tr>${rows.map(r=>`<tr><td class="key">${esc(r.id)}</td><td class="en">${hl(r.en)}</td><td class="uk">${r.uk?hl(r.uk):'<span class="bad">не перекладено</span>'}</td></tr>`).join("")}</table>`:"Нічого не знайдено.";}
+
+function renderCost(){const eng=(DET.project.engine||"").toLowerCase();
+ const guess=eng.includes("gamemaker")?"complex":eng.includes("unreal")||eng.includes("unity")?"medium":"simple";
+ $("page").innerHTML=`<div class="card" style="margin-bottom:14px"><h3>Прогноз витрат</h3>
+  <div class="rowflex" style="margin-bottom:10px"><span>Складність:</span><select id="cx">
+   <option value="simple">Проста — тексти у відкритих файлах, шрифти готові</option>
+   <option value="medium">Середня — архіви рушія, шифрування, заміна шрифту</option>
+   <option value="complex">Складна — нестандартні формати, домальовування літер</option></select>
+   <button class="primary" onclick="runEst(this)">${I.calc}Порахувати</button></div><div id="est" class="muted small">Оцінка за моделями зі скілу (references/models.json) і виміряними лімітами підписки.</div></div>
+  <div class="card"><h3>Фактичні витрати</h3><div class="rowflex"><button onclick="runActual(this)">${I.search}Знайти сесії Claude Code цього проєкту</button></div><div id="act" style="margin-top:10px"></div></div>`;
+ $("cx").value=guess;}
+async function runEst(btn){$("est").innerHTML=`<div class="lbar ind"><i></i></div><span class="muted">Рахую прогноз…</span>`;await busy(btn,async()=>{const r=await api(`/api/estimate?id=${encodeURIComponent(CUR)}&cx=${$("cx").value}`);$("est").innerHTML=`<pre>${esc(r.text)}</pre>`;});}
+async function runActual(btn){$("act").innerHTML=`<div class="lbar ind"><i></i></div><span class="muted">Читаю журнали Claude Code (великі файли — до хвилини)…</span>`;
+ const r=await busy(btn,()=>api(`/api/actual?id=${encodeURIComponent(CUR)}`));
+ $("act").innerHTML=r.length?r.map((s,i)=>`<details style="margin-bottom:6px"><summary>${esc(s.date)} · сесія ${esc(s.session)} · <b>${s.usd!=null?"$"+s.usd.toFixed(2):"?"}</b> API-еквівалента</summary><pre>${esc(s.report)}</pre></details>`).join("")
+  :`<span class="muted">Сесій, де згадується ця гра, не знайдено.</span>`;}
+async function showQuota(btn){const r=await busy(btn,()=>api("/api/quota"));$("t-title").textContent="Ліміти підписки (виміряні)";$("t-body").textContent=r.text+"\n\nОновити виміри: введіть /usage у Claude Code і попросіть Claude відкалібрувати квоту.";$("m-text").classList.add("on");}
+
+function renderRelease(){const r=DET.release,p=DET.project,pk=r.packages[0];
+ const ck=(ok,label,note)=>`<div class="check"><span class="${ok===true?"ok":ok===false?"bad":"warn"}">${ok===true?"✓":ok===false?"✗":"!"}</span><span class="lbl">${label}${note?`<span class="note">${esc(note)}</span>`:""}</span></div>`;
+ const texts=r.texts||[];const nextV=pk&&pk.version?(()=>{const a=pk.version.split(".");a[a.length-1]=+a[a.length-1]+1;return a.join(".")})():"1.0";
+ const prompt=`Використай скіл ukrainizer: підготуй реліз v${nextV} для проєкту «${p.title}» (робоча тека ${p.dir}, гра ${p.game_path||""}${DET.build?", поточна збірка "+DET.build:""}).`;
+ $("page").innerHTML=`<div class="rowflex" style="margin-bottom:14px"><button onclick="openDir('release',this)" ${r.dir?"":"disabled"}>${I.folder}Тека релізу</button>
+  <button class="primary" onclick="copy(${esc(JSON.stringify(prompt))})">${I.term}Підготувати реліз v${nextV} з Claude</button><span class="muted small">команда скопіюється — вставте її в Claude Code</span></div>
+ <div class="card" style="margin-bottom:14px"><h3>Пакети</h3>${r.packages.length?`<table><tr><th>Архів</th><th>Версія</th><th>Гра</th><th class="num">Розмір</th><th>Дата</th><th>Стан</th></tr>${r.packages.map(k=>`<tr><td>${esc(k.name)}</td><td>${esc(k.version||"?")}</td><td>${esc(k.game_version||"?")}</td><td class="num">${(k.size/1048576).toFixed(1)} МБ</td><td>${new Date(k.mtime*1000).toLocaleDateString("uk-UA")}</td>
+  <td>${k.ok?'<span class="ok">цілий</span>':'<span class="bad">пошкоджений</span>'}${k.outdated?' · <span class="warn">гра оновилася</span>':""}</td></tr>`).join("")}</table>`:`<span class="muted">Релізів ще немає.</span>`}</div>
+ <div style="display:grid;grid-template-columns:3fr 2fr;gap:14px;margin-bottom:14px"><div class="card"><h3>Перевірка перед публікацією</h3>${pk?[
+   ck(pk.ok,"Архів відкривається без помилок",pk.files+" файлів"),
+   ck(!pk.forbidden.length,"Немає файлів, які Nexus кладе на карантин",pk.forbidden.length?pk.forbidden.slice(0,3).join(", "):".bat .exe .ps1 … відсутні"),
+   ck(pk.readme,"README_UA_EN.txt в архіві"),
+   ck(pk.build?(!pk.outdated):null,"Версія гри збігається з установленою",pk.build?`реліз: ${pk.build} · зараз: ${DET.build||"?"}`:"у README немає номера збірки"),
+   ck(r.covers.length>=2,"Обкладинки 1920×1080 і 616×353",r.covers.length+" з 2"),
+   ...texts.map(t=>ck(t.exists?(t.links?true:null):false,"Текст: "+t.label,t.exists?(t.links?"є Twitch і monobank":"нема посилань Twitch/monobank"):"файлу немає"))].join(""):`<span class="muted">Спершу потрібен реліз.</span>`}</div>
+  <div class="card"><h3>Тексти для публікації</h3>${texts.map(t=>`<div class="check"><span class="lbl">${esc(t.label)}<span class="note">${esc(t.file)}</span></span>${t.exists?`<button class="ghost" onclick="viewText('${t.file}','${esc(t.label)}',this)">${I.eye}Переглянути</button>`:'<span class="muted small">немає</span>'}</div>`).join("")}</div></div>
+  ${r.covers.length?`<div class="card"><h3>Обкладинки</h3><div class="grid">${r.covers.map(c=>`<img class="cover fade" onload="this.classList.add('in')" src="${img(c)}" onclick="big('${esc(c).replace(/\\/g,"\\\\")}')">`).join("")}</div></div>`:""}`;}
+async function viewText(f,label,btn){const r=await busy(btn,()=>api(`/api/text?id=${encodeURIComponent(CUR)}&file=${f}`));$("t-title").textContent=label;$("t-body").textContent=r.text;$("m-text").classList.add("on");}
+function big(p){$("img-big").src=img(p);$("m-img").classList.add("on");}
+async function openDir(what,btn){try{await busy(btn,()=>api("/api/open",{id:CUR,what}));}catch(e){toast(e.message);}}
+
+async function openNew(){SEL=null;$("g-name").value="";$("g-create").disabled=true;$("g-sel").textContent="Оберіть встановлену гру або теку вручну";$("m-new").classList.add("on");
+ $("games").innerHTML=`<span class="spin"></span>`;GAMES=await api("/api/games");renderGames();$("g-q").focus();}
+function renderGames(){const q=$("g-q").value.toLowerCase();
+ $("games").innerHTML=GAMES.filter(g=>g.title.toLowerCase().includes(q)).map((g,i)=>`<div class="game ${SEL===g?"on":""}" onclick="pickGame(${GAMES.indexOf(g)})">
+  ${g.img?`<img src="${img(g.img)}" loading="lazy">`:`<div class="ph">${esc(g.title.slice(0,2).toUpperCase())}</div>`}${g.has_project?'<span class="has">є проєкт</span>':""}
+  <div class="t">${esc(g.title)}</div><div class="small muted">${g.store.toUpperCase()}</div></div>`).join("")||`<span class="muted">Нічого не знайдено</span>`;}
+function latin(t){return t.replace(/[^A-Za-z0-9 ]/g," ").split(/\s+/).filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join("").slice(0,24);}
+function pickGame(i){SEL=GAMES[i];$("g-name").value=latin(SEL.title);$("g-create").disabled=false;$("g-sel").textContent=SEL.path;renderGames();}
+async function pickFolder(btn){toast("Відкриваю вікно вибору теки…");const r=await busy(btn,()=>api("/api/pick_folder",{}));if(!r.path)return;
+ const name=r.path.split(/[\\/]/).pop();SEL={store:"",appid:"",title:name,path:r.path};$("g-name").value=latin(name);$("g-create").disabled=false;$("g-sel").textContent=r.path;renderGames();}
+async function createProject(){if(!SEL)return;const b=$("g-create");b.disabled=true;b.innerHTML=`<span class="spin"></span>Створюю й сканую гру…`;
+ try{const r=await api("/api/create",{game_path:SEL.path,name:$("g-name").value,title:SEL.title,store:SEL.store,appid:SEL.appid});
+  closeM("m-new");CUR=r.id;TAB="overview";await loadProjects(true);toast("Проєкт створено");}catch(e){toast(e.message);b.disabled=false;}finally{b.textContent="Створити";}}
+async function quitApp(){await api("/api/quit",{}).catch(()=>{});document.body.innerHTML='<div class="empty" style="height:100vh">Studio закрито. Це вікно можна закрити.</div>';}
+document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".modal.on").forEach(m=>m.classList.remove("on"));});
+setInterval(()=>api("/api/ping").catch(()=>{}),30000);api("/api/ping");
+{const h=new URLSearchParams(location.hash.slice(1));if(h.get("tab"))TAB=h.get("tab");if(h.get("p"))CUR=h.get("p");loadProjects(!!CUR).then(poll);setInterval(poll,4000);
+ if(h.get("act")==="new")openNew();}
+window.addEventListener("error",e=>console.error("[studio] "+e.message+" @"+e.lineno));
+</script></body></html>

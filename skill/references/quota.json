@@ -1,0 +1,51 @@
+{
+ "measurements": [
+  {
+   "date": "2026-11-27T19:13+02:00",
+   "plan": "max",
+   "kind": "session",
+   "pct": 100,
+   "usd": 31.6,
+   "budget_usd": 31.6,
+   "note": "Norse: 5-hour limit hit (usage_limit_reached) after $31.6 of Claude Code in the window; claude.ai chat in the same window would not be visible here, so the real budget may be higher"
+  },
+  {
+   "date": "2026-12-07T22:51+02:00",
+   "plan": "max",
+   "kind": "session",
+   "pct": 100,
+   "usd": 53.1,
+   "budget_usd": 53.1,
+   "note": "CONSCRIPT: $53.1 in one 5-hour window WITHOUT hitting the limit -> lower bound, the real budget is at least this"
+  },
+  {
+   "date": "2026-12-09T11:40+02:00",
+   "plan": "max",
+   "kind": "week",
+   "pct": 84.0,
+   "other_pct": 23.0,
+   "usd": 90.76,
+   "budget_usd": 148.8,
+   "note": null
+  },
+  {
+   "date": "2026-12-09T12:49+02:00",
+   "plan": "max",
+   "kind": "session",
+   "pct": 12.0,
+   "other_pct": 0.0,
+   "usd": 22.77,
+   "budget_usd": 189.8,
+   "note": null
+  },
+  {
+   "date": "2026-12-09T12:49+02:00",
+   "plan": "max",
+   "kind": "week",
+   "pct": 85.0,
+   "other_pct": 23.0,
+   "usd": 108.18,
+   "budget_usd": 174.5
+  }
+ ]
+}
