@@ -1103,8 +1103,16 @@ VENDOR = {'xterm.js': 'text/javascript; charset=utf-8', 'addon-fit.js': 'text/ja
 SESSION_ID = re.compile(r'[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}')
 
 
-def claude_exe():
+def find_claude():
+    """The claude command; the native installer puts it in ~/.local/bin but does not always add that folder to PATH."""
     c = shutil.which('claude')
+    if c: return c
+    c = os.path.join(os.path.expanduser('~'), '.local', 'bin', 'claude.exe')
+    return c if os.path.isfile(c) else None
+
+
+def claude_exe():
+    c = find_claude()
     if not c: raise ValueError('Claude Code не знайдено (немає команди claude). Встановіть Claude Code і перезапустіть Studio.')
     return ['cmd.exe', '/c', c] if c.lower().endswith(('.cmd', '.bat')) else [c]
 
@@ -1196,7 +1204,7 @@ def claude_argv(p, sid=None, prompt=None):
 
 def claude_info(pid):
     p = load_project(pid)
-    return {'sessions': sessions(p), 'running': term_running(pid), 'wt': bool(shutil.which('wt')), 'claude': bool(shutil.which('claude'))}
+    return {'sessions': sessions(p), 'running': term_running(pid), 'wt': bool(shutil.which('wt')), 'claude': bool(find_claude())}
 
 
 def open_wt(body):

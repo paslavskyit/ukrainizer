@@ -60,9 +60,12 @@ def skill_link():
 
 def claude_cli():
     p = shutil.which('claude')
-    if not p:
-        raise FileNotFoundError('claude не знайдено в PATH (встановлення: irm https://claude.ai/install.ps1 | iex)')
-    return p
+    if p:
+        return p
+    p = os.path.join(os.path.expanduser('~'), '.local', 'bin', 'claude.exe')
+    if os.path.isfile(p):  # the native installer does not always add its folder to PATH; Studio finds it anyway
+        return f'{p} (тека не в PATH: у звичайному терміналі команда claude не працюватиме)'
+    raise FileNotFoundError('claude не знайдено (встановлення: irm https://claude.ai/install.ps1 | iex)')
 
 
 def python_version():
