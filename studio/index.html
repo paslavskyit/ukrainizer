@@ -150,6 +150,7 @@ textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(74,141,255,.15
 .chip2{font-size:11.5px;background:#171b23;border:1px solid var(--line);border-radius:6px;padding:1px 7px;overflow-wrap:anywhere}.ep-ctx{display:flex;flex-wrap:wrap;gap:5px}
 button.mini{height:20px;font-size:11px;padding:0 6px}
 tr.grp{cursor:pointer}tr.grp:hover td{background:#1b1f27}
+.dold{background:#3b2020;color:#ffb3b3;border-radius:3px;padding:0 2px;text-decoration:line-through;text-decoration-color:rgba(255,179,179,.45)}.dnew{background:#1c3329;color:#9ce8c2;border-radius:3px;padding:0 2px}
 </style></head><body>
 <header><div class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1d5fd1"/><rect x="13.3" y="12" width="5.4" height="14.5" rx="1.6" fill="#fff"/><circle cx="10.7" cy="7.4" r="2.8" fill="#ffd500"/><circle cx="21.3" cy="7.4" r="2.8" fill="#ffd500"/></svg><span class="wm">ЇҐЄ</span><span class="wm2">Studio</span> <span class="hdrlive" id="hdrlive"></span></div>
 <button class="ghost" onclick="showQuota(this)" title="Виміряні ліміти Pro / Max / Ultra"><svg class="ic" viewBox="0 0 24 24"><path d="M4.5 17.5a9 9 0 1 1 15 0"/><path d="M12 13l3.5-3.5"/></svg>Квота</button><button class="ghost" onclick="quitApp()" title="Закрити Studio"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>Вийти</button><button class="primary" onclick="openNew()" style="margin-left:4px"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Новий проєкт</button></header>
@@ -246,7 +247,8 @@ function renderMain(keepHero){const d=DET,p=d.project,st=d.stats,im=d.images;
  else if(!im.hero)document.querySelector(".hero").classList.remove("loading");
  renderLive();
  ({overview:renderOverview,strings:renderStrings,editor:renderEditor,cost:renderCost,release:renderRelease}[TAB]||renderOverview)();}
-function setTab(k){if(TAB===k)return;if(TAB==="editor"&&edDirty()){toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни в рядку");return;}TAB=k;renderMain(true);}
+function setTab(k){if(TAB===k)return;if(TAB==="editor"&&edDirty()){toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни в рядку");return;}TAB=k;renderMain(true);
+ if(k==="release"||k==="strings")refreshDetails();}  // edits made in the editor change progress and the hotfix list
 
 function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats;
  const langs=sc&&sc.langs.length?sc.langs.map(l=>`<span class="lang ${l==="pl"?"ref":l==="uk"?"uk":""}">${l}${l==="pl"?" · довідка":l==="uk"?" · вже є?":""}</span>`).join("")
@@ -411,10 +413,10 @@ async function showQuota(btn){const r=await busy(btn,()=>api("/api/quota"));$("t
 
 function renderRelease(){const r=DET.release,p=DET.project,pk=r.packages[0];
  const ck=(ok,label,note)=>`<div class="check"><span class="${ok===true?"ok":ok===false?"bad":"warn"}">${ok===true?"✓":ok===false?"✗":"!"}</span><span class="lbl">${label}${note?`<span class="note">${esc(note)}</span>`:""}</span></div>`;
- const texts=r.texts||[];const nextV=pk&&pk.version?(()=>{const a=pk.version.split(".");a[a.length-1]=+a[a.length-1]+1;return a.join(".")})():"1.0";
- const prompt=`Використай скіл ukrainizer: підготуй реліз v${nextV} для проєкту «${p.title}» (робоча тека ${p.dir}, гра ${p.game_path||""}${DET.build?", поточна збірка "+DET.build:""}).`;
+ const texts=r.texts||[];
  $("page").innerHTML=`<div class="rowflex" style="margin-bottom:14px"><button onclick="openDir('release',this)" ${r.dir?"":"disabled"}>${I.folder}Тека релізу</button>
-  <button class="primary" onclick="copy(${esc(JSON.stringify(prompt))})">${I.term}Підготувати реліз v${nextV} з Claude</button><span class="muted small">команда скопіюється — вставте її в Claude Code</span></div>
+  ${pk?"":`<button class="primary" onclick="hfGo(this)">${I.term}Підготувати перший реліз v1.0 з Claude</button><span class="muted small">команда скопіюється — вставте її в Claude Code</span>`}</div>
+ ${pk?hotfixHTML(DET.hotfix,pk):""}
  <div class="card" style="margin-bottom:14px"><h3>Пакети</h3>${r.packages.length?`<table><tr><th>Архів</th><th>Версія</th><th>Гра</th><th class="num">Розмір</th><th>Дата</th><th>Стан</th></tr>${r.packages.map(k=>`<tr><td>${esc(k.name)}</td><td>${esc(k.version||"?")}</td><td>${esc(k.game_version||"?")}</td><td class="num">${(k.size/1048576).toFixed(1)} МБ</td><td>${new Date(k.mtime*1000).toLocaleDateString("uk-UA")}</td>
   <td>${k.ok?'<span class="ok">цілий</span>':'<span class="bad">пошкоджений</span>'}${k.outdated?' · <span class="warn">гра оновилася</span>':""}</td></tr>`).join("")}</table>`:`<span class="muted">Релізів ще немає.</span>`}</div>
  <div style="display:grid;grid-template-columns:3fr 2fr;gap:14px;margin-bottom:14px"><div class="card"><h3>Перевірка перед публікацією</h3>${pk?[
@@ -423,9 +425,36 @@ function renderRelease(){const r=DET.release,p=DET.project,pk=r.packages[0];
    ck(pk.readme,"README_UA_EN.txt в архіві"),
    ck(pk.build?(!pk.outdated):null,"Версія гри збігається з установленою",pk.build?`реліз: ${pk.build} · зараз: ${DET.build||"?"}`:"у README немає номера збірки"),
    ck(r.covers.length>=2,"Обкладинки 1920×1080 і 616×353",r.covers.length+" з 2"),
-   ...texts.map(t=>ck(t.exists?(t.links?true:null):false,"Текст: "+t.label,t.exists?(t.links?"є Twitch і monobank":"нема посилань Twitch/monobank"):"файлу немає"))].join(""):`<span class="muted">Спершу потрібен реліз.</span>`}</div>
+   ...texts.filter(t=>!t.optional).map(t=>ck(t.exists?(t.links?true:null):false,"Текст: "+t.label,t.exists?(t.links?"є Twitch і monobank":"нема посилань Twitch/monobank"):"файлу немає"))].join(""):`<span class="muted">Спершу потрібен реліз.</span>`}</div>
   <div class="card"><h3>Тексти для публікації</h3>${texts.map(t=>`<div class="check"><span class="lbl">${esc(t.label)}<span class="note">${esc(t.file)}</span></span>${t.exists?`<button class="ghost" onclick="viewText('${t.file}','${esc(t.label)}',this)">${I.eye}Переглянути</button>`:'<span class="muted small">немає</span>'}</div>`).join("")}</div></div>
   ${r.covers.length?`<div class="card"><h3>Обкладинки</h3><div class="grid">${r.covers.map(c=>`<img class="cover fade" onload="this.classList.add('in')" src="${img(c)}" onclick="big('${esc(c).replace(/\\/g,"\\\\")}')">`).join("")}</div></div>`:""}`;}
+function hotfixHTML(hf,pk){if(!hf)return"";
+ if(hf.error)return `<div class="note warn">${I.warn}<span>Не вдалося порахувати зміни від релізу: ${esc(hf.error)}</span></div>`;
+ const btn=label=>`<button class="primary" onclick="hfGo(this)">${I.term}${label}</button>`,hint=`<span class="muted small">команда скопіюється — вставте її в Claude Code</span>`;
+ if(!hf.snapshot)return `<div class="card" style="margin-bottom:14px"><h3>Наступний хотфікс</h3><div class="note warn">${I.warn}<span>Немає знімка релізу v${esc(hf.released)} — ${APP} не знає, з якими рядками вийшла ця версія, тож не може порахувати зміни.</span></div>
+  <div class="rowflex">${btn("Попросити Claude відновити знімок v"+esc(hf.released))}${hint}</div></div>`;
+ const out=pk&&pk.outdated;
+ if(!hf.count)return `<div class="card" style="margin-bottom:14px"><h3>Наступний хотфікс</h3><div class="big" style="font-size:17px">Від v${esc(hf.snapshot)} змін у перекладі немає</div>
+  <div class="muted small" style="margin:2px 0 ${out?10:0}px">Знімок релізу v${esc(hf.snapshot)} від ${esc(hf.date)}. Правте рядки в «Редакторі» — тут з'явиться список змін для v${esc(hf.next)}.</div>
+  ${out?`<div class="note warn">${I.warn}<span>Гра оновилася після релізу — можливо, мод треба перезібрати.</span></div><div class="rowflex">${btn("Перевірити й перезібрати під нову версію гри (v"+esc(hf.next)+") з Claude")}${hint}</div>`:""}</div>`;
+ const rows=hf.rows.map(x=>{const[o,n]=diffHL(x.old,x.new);return `<tr class="grp" onclick="edGoKey(${esc(JSON.stringify(x.id))})" title="Відкрити в редакторі"><td class="small"><div class="muted" style="font-family:Consolas,monospace;font-size:10.5px;word-break:break-all">${esc(x.id)}</div>${esc(x.en||"")}</td>
+  <td class="small">${o==null?'<span class="muted">— (не було)</span>':o}</td><td class="small">${n==null?'<span class="bad">рядок прибрано</span>':n}</td>
+  <td>${x.by==="user"?'<span class="tag mine">ваша правка</span>':'<span class="tag">Claude / інше</span>'}</td></tr>`;}).join("");
+ return `<div class="card" style="margin-bottom:14px"><div class="rowflex" style="margin-bottom:6px"><h3 style="margin:0;margin-right:auto">Наступний хотфікс v${esc(hf.next)}</h3>${hint}${btn("Підготувати хотфікс v"+esc(hf.next)+" з Claude")}</div>
+  <div class="big" style="font-size:17px">Від v${esc(hf.snapshot)} змінено ${fmt(hf.count)} ${plural(hf.count,"рядок","рядки","рядків")}</div>
+  <div class="muted small" style="margin-bottom:10px">з них ваших правок у редакторі: ${fmt(hf.mine)} · знімок v${esc(hf.snapshot)} від ${esc(hf.date)}${out?' · <span class="warn">гра також оновилася</span>':""}</div>
+  <details ${hf.count<=12?"open":""}><summary class="small" style="cursor:pointer;margin-bottom:6px">Список змін${hf.count>hf.rows.length?` (перші ${hf.rows.length})`:""} — клік по рядку відкриває його в редакторі</summary>
+   <div style="max-height:420px;overflow:auto"><table><tr><th style="width:30%">Оригінал</th><th>Було у v${esc(hf.snapshot)}</th><th>Стало</th><th></th></tr>${rows}</table></div></details>
+  <details style="margin-top:8px"><summary class="small" style="cursor:pointer">Чернетка «Що нового» — Claude перепише її людською мовою</summary><pre style="white-space:pre-wrap;margin-top:6px">${esc(hf.draft)}</pre></details></div>`;}
+function diffHL(a,b){/* highlight the changed middle part (expanded to whole words) of two versions of a line */
+ if(a==null||b==null)return[a==null?null:esc(a),b==null?null:esc(b)];
+ let i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;
+ let j=0;while(j<a.length-i&&j<b.length-i&&a[a.length-1-j]===b[b.length-1-j])j++;
+ while(i>0&&!/\s/.test(a[i-1]))i--;while(j>0&&!/\s/.test(a[a.length-j]))j--;
+ const w=(s,c)=>esc(s.slice(0,i))+(s.length-j>i?`<span class="${c}">${esc(s.slice(i,s.length-j))}</span>`:"")+esc(s.slice(s.length-j));
+ return[w(a,"dold"),w(b,"dnew")];}
+async function hfGo(btn){try{const r=await busy(btn,()=>api("/api/hotfix",{id:CUR}));copy(r.prompt);}catch(e){toast(e.message);}}
+function edGoKey(k){ED.q=k;ED.f="all";ED.g="";ED.sel=k;TAB="editor";renderMain(true);}
 async function viewText(f,label,btn){const r=await busy(btn,()=>api(`/api/text?id=${encodeURIComponent(CUR)}&file=${f}`));$("t-title").textContent=label;$("t-body").textContent=r.text;$("m-text").classList.add("on");}
 function big(p){$("img-big").src=img(p);$("m-img").classList.add("on");}
 async function openDir(what,btn){try{await busy(btn,()=>api("/api/open",{id:CUR,what}));}catch(e){toast(e.message);}}
@@ -453,7 +482,9 @@ document.addEventListener("keydown",e=>{const modal=document.querySelector(".mod
   if(e.key==="Escape"&&edDirty()){e.preventDefault();edCancel();return;}}
  if(e.key==="Escape")document.querySelectorAll(".modal.on").forEach(m=>m.classList.remove("on"));});
 window.addEventListener("beforeunload",e=>{if(edDirty()){e.preventDefault();e.returnValue="";}});
-setInterval(()=>api("/api/ping").catch(()=>{}),30000);api("/api/ping");
+const CID=Math.random().toString(36).slice(2);  // this window; closing it (X) stops Studio unless another window is open
+setInterval(()=>api("/api/ping?cid="+CID).catch(()=>{}),30000);api("/api/ping?cid="+CID);
+addEventListener("pagehide",()=>navigator.sendBeacon(`/api/bye?t=${TOKEN}&cid=${CID}`,"{}"));
 {const h=new URLSearchParams(location.hash.slice(1));if(h.get("tab"))TAB=h.get("tab");if(h.get("p"))CUR=h.get("p");loadProjects(!!CUR).then(poll);setInterval(poll,4000);
  if(h.get("act")==="new")openNew();}
 window.addEventListener("error",e=>console.error("[studio] "+e.message+" @"+e.lineno));

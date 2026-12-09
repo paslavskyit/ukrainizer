@@ -30,6 +30,7 @@ EDGE = [r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', r'C:\Pr
 FORBIDDEN = {'.bat', '.cmd', '.exe', '.ps1', '.vbs', '.msi', '.scr', '.zip', '.7z', '.rar'}
 RELEASE_TEXTS = [('nexus_description.txt', 'Nexus'), ('steam_guide.txt', 'Посібник Steam'),
                  ('telegram_post.txt', 'Telegram'), ('discord_post.md', 'Discord')]
+OPTIONAL_TEXTS = [('nexus_changelog.txt', 'Зміни для Nexus (Changelog)')]
 LANGS = {'en', 'pl', 'ru', 'uk', 'de', 'fr', 'es', 'it', 'cs', 'pt', 'br-pt', 'pt-br', 'ja', 'jp', 'zh', 'zh-chs', 'zh-cht',
          'ko', 'tr', 'hu', 'nl', 'sv', 'es-latam', 'english', 'polish', 'russian', 'ukrainian', 'german', 'french', 'spanish',
          'italian', 'czech', 'japanese', 'chinese', 'korean', 'turkish'}
@@ -40,6 +41,25 @@ LANG_NORM = {'english': 'en', 'polish': 'pl', 'russian': 'ru', 'ukrainian': 'uk'
 if sys.stdout is None: sys.stdout = open(os.devnull, 'w')
 if sys.stderr is None: sys.stderr = open(os.path.join(HERE, 'studio.log'), 'a', encoding='utf-8')
 _cache, _last_ping = {}, [time.time(), False]
+_clients, _clients_lock = {}, threading.Lock()  # open Studio windows: client id -> last ping time
+CLIENT_ALIVE = 75  # pages ping every 30 s
+
+
+def client_ping(cid):
+    _last_ping[:] = [time.time(), True]
+    if cid:
+        with _clients_lock: _clients[cid] = time.time()
+
+
+def client_bye(cid):
+    """A window was closed (X) — quit like the «Вийти» button once no other Studio window is open.
+    Short grace period: a page reload says bye and registers again within it."""
+    with _clients_lock: _clients.pop(cid, None)
+    def later():
+        time.sleep(4)
+        with _clients_lock: alive = [c for c, t in _clients.items() if time.time() - t < CLIENT_ALIVE]
+        if not alive: os._exit(0)
+    threading.Thread(target=later, daemon=True).start()
 
 
 # ---------------------------------------------------------------- helpers
@@ -814,11 +834,61 @@ def _release_info(d):
         except (zipfile.BadZipFile, OSError):
             pass
         out['packages'].append(pk)
-    for f, label in RELEASE_TEXTS:
+    optional = [(f, l) for f, l in OPTIONAL_TEXTS if os.path.exists(os.path.join(d, f))]
+    for f, label in RELEASE_TEXTS + optional:
         fp = os.path.join(d, f); t = open(fp, encoding='utf-8-sig').read() if os.path.exists(fp) else ''
+        if (f, label) in optional:  # hotfix changelog: no Twitch/monobank block needed
+            out['texts'].append({'file': f, 'label': label, 'exists': bool(t), 'links': True, 'optional': True}); continue
         out['texts'].append({'file': f, 'label': label, 'exists': bool(t), 'links': 'twitch.tv/tarasavg' in t and 'send.monobank.ua' in t})
     out['covers'] = [os.path.join(d, f) for f in ('cover_1920x1080.jpg', 'cover_616x353.jpg') if os.path.exists(os.path.join(d, f))]
     return out
+
+
+# ---------------------------------------------------------------- hotfixes (skill/scripts/release_snapshot.py)
+def rs():
+    if os.path.join(SKILL, 'scripts') not in sys.path: sys.path.insert(0, os.path.join(SKILL, 'scripts'))
+    import release_snapshot
+    return release_snapshot
+
+
+def hotfix_info(p, rel):
+    """What changed since the last released version (snapshot in release_history/) -> next hotfix."""
+    if not rel['packages']: return None
+    d = p['dir']; R = rs(); snaps = R.snapshots(d)
+    last_v = max([pk['version'] for pk in rel['packages'] if pk['version']] or ['1.0'], key=R.vkey)
+    if not snaps: return {'snapshot': None, 'released': last_v, 'next': R.next_version(last_v)}
+    tp = tr_path(d); logp = os.path.join(d, EDITS_LOG)
+    def run():
+        meta, rows = R.changes(d)
+        base_v = max(meta['version'], last_v, key=R.vkey)
+        return {'snapshot': meta['version'], 'date': meta.get('date', ''), 'source': meta.get('source', ''), 'released': last_v,
+                'next': R.next_version(base_v), 'count': len(rows), 'mine': sum(r['by'] == 'user' for r in rows),
+                'rows': rows[:300], 'draft': R.changelog_md(meta['version'], R.next_version(base_v), rows)}
+    return cached('hotfix:' + d, (mtime(tp, logp, *[s[1] for s in snaps]), last_v), run)
+
+
+def hotfix_prompt(body):
+    p = load_project(body['id']); d = p['dir']; rel = release_info(p); hf = hotfix_info(p, rel)
+    build = current_build(p); game = p.get('game_path', '')
+    outdated = any(pk.get('build') and build and pk['build'] != build for pk in rel['packages'][:1])
+    where = f'робоча тека {d}, гра {game}' + (f', поточна збірка гри {build}' if build else '')
+    if not hf: return {'prompt': f'Використай скіл ukrainizer: підготуй реліз v1.0 для проєкту «{p["title"]}» ({where}).'}
+    if not hf['snapshot']:
+        return {'prompt': f'Використай скіл ukrainizer для проєкту «{p["title"]}» ({where}): немає знімка релізу v{hf["released"]} '
+                          f'(release_history). Віднови його через release_snapshot.py snapshot — якщо файли перекладу змінювалися '
+                          f'після архіву v{hf["released"]}, спершу скажи мені.'}
+    nv = hf['next']
+    if hf['count']:
+        _, _, pj, pm = rs().write_changes(d, hf['snapshot'], nv)
+        return {'prompt': f'Використай скіл ukrainizer: підготуй хотфікс v{nv} для проєкту «{p["title"]}» ({where}). '
+                          f'Від v{hf["snapshot"]} змінено рядків перекладу: {hf["count"]} (з них моїх правок у {APP}: {hf["mine"]}); '
+                          f'список змін: {pj}, чернетка «Що нового»: {pm}. Перевір змінені рядки (qa_check, словник, русизми), '
+                          f'перезбери й встанови мод, запакуй реліз v{nv}, допиши «Що нового» в README_UA_EN.txt і release/nexus_changelog.txt, '
+                          f'збережи знімок v{nv} (release_snapshot.py snapshot).' + (' Гра також оновилася — перевір сумісність.' if outdated else ''),
+                'file': pj}
+    return {'prompt': f'Використай скіл ukrainizer: гра «{p["title"]}» оновилася ({where}), а переклад від v{hf["snapshot"]} не змінювався. '
+                      f'Перевір, чи мод ще працює; якщо треба — перезбери під нову версію гри, запакуй v{nv} з «Що нового» '
+                      f'(сумісність з новою версією гри) і збережи знімок v{nv}.'}
 
 
 def summary(pid):
@@ -845,8 +915,10 @@ def details(pid):
     if not src_words and p.get('game_path'):
         q = quick_source_words(p['game_path'])
         if q: src_words = q[0]; st['quick'] = {'words': q[0], 'lines': q[1], 'file': q[2]}
+    try: hf = hotfix_info(p, rel)
+    except Exception as e: hf = {'error': f'{type(e).__name__}: {e}'}
     return {'project': {k: v for k, v in p.items()}, 'stats': st, 'scan': scan, 'pipeline': pipeline(p, st, pr, act), 'images': images(p),
-            'release': rel, 'build': build, 'source_words': src_words, 'activity': act,
+            'release': rel, 'build': build, 'source_words': src_words, 'activity': act, 'hotfix': hf,
             'claude': f'Використай скіл ukrainizer для гри «{p["title"]}» ({p.get("game_path", "шлях не вказано")}). '
                       f'Робоча тека проєкту: {p["dir"]}.'}
 
@@ -962,10 +1034,10 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {'text': run_script([os.path.join(SKILL, 'scripts', 'cost_estimate.py'), 'quota'])})
             if u.path == '/api/text':
                 p = load_project(a('id')); f = a('file')
-                if f not in dict(RELEASE_TEXTS): return self.send(404, {'error': 'file'})
+                if f not in dict(RELEASE_TEXTS + OPTIONAL_TEXTS): return self.send(404, {'error': 'file'})
                 fp = os.path.join(p['dir'], 'release', f)
                 return self.send(200, {'text': open(fp, encoding='utf-8-sig').read() if os.path.exists(fp) else ''})
-            if u.path == '/api/ping': _last_ping[:] = [time.time(), True]; return self.send(200, {'ok': True})
+            if u.path == '/api/ping': client_ping(a('cid')); return self.send(200, {'ok': True})
             self.send(404, {'error': 'not found'})
         except KeyError as e: self.send(404, {'error': f'проєкт {e} не знайдено'})
         except Exception as e: self.send(500, {'error': f'{type(e).__name__}: {e}'})
@@ -975,9 +1047,11 @@ class H(BaseHTTPRequestHandler):
         if not self.guard(q): return
         n = int(self.headers.get('Content-Length') or 0); body = json.loads(self.rfile.read(n) or b'{}')
         try:
+            if u.path == '/api/bye': client_bye(q.get('cid', [''])[0] or body.get('cid', '')); return self.send(200, {'ok': True})
             if u.path == '/api/create': return self.send(200, {'id': create(body)})
             if u.path == '/api/save': return self.send(*save_row(body))
             if u.path == '/api/check': return self.send(200, check_text(body))
+            if u.path == '/api/hotfix': return self.send(200, hotfix_prompt(body))
             if u.path == '/api/pick_folder': return self.send(200, {'path': pick_folder()})
             if u.path == '/api/open':
                 p = load_project(body['id']); target = {'game': p.get('game_path'), 'project': p['dir'],
