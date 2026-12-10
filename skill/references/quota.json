@@ -46,6 +46,38 @@
    "other_pct": 23.0,
    "usd": 108.18,
    "budget_usd": 174.5
+  },
+  {
+   "date": "2026-12-09T23:11+02:00",
+   "plan": "max",
+   "kind": "week",
+   "pct": 98.0,
+   "other_pct": 23.0,
+   "usd": 157.97,
+   "budget_usd": 210.6,
+   "note": null
+  },
+  {
+   "date": "2026-12-10T13:34+02:00",
+   "plan": "max",
+   "kind": "session",
+   "pct": 41.0,
+   "other_pct": 0.0,
+   "usd": 49.05,
+   "budget_usd": 119.6,
+   "note": " | user confirmed: no claude.ai chat in this window; all usage = local Claude Code (this session $40.9 + other local session $8.7)",
+   "clean": true
+  },
+  {
+   "date": "2026-12-10T13:34+02:00",
+   "plan": "max",
+   "kind": "week",
+   "pct": 6.0,
+   "other_pct": 0.0,
+   "usd": 49.05,
+   "budget_usd": 817.4,
+   "clean": true,
+   "note": " | user confirmed: no claude.ai chat in this window; all usage = local Claude Code (this session $40.9 + other local session $8.7)"
   }
  ]
 }

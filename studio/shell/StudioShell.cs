@@ -41,7 +41,8 @@ class ShellForm : Form {
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
         float k = DeviceDpi / 96f;
         Rectangle area = Screen.FromPoint(Cursor.Position).WorkingArea;
-        Size = new Size(Math.Min((int)(1440 * k), area.Width * 94 / 100), Math.Min((int)(920 * k), area.Height * 94 / 100));
+        // default size: the owner's choice on a 2560x1440 screen (same as WINDOW in studio.py), at most 95% of the work area
+        Size = new Size(Math.Min((int)(1415 * k), area.Width * 95 / 100), Math.Min((int)(1311 * k), area.Height * 95 / 100));
         MinimumSize = new Size((int)(760 * k), (int)(480 * k));
         StartPosition = FormStartPosition.CenterScreen;
         askTimer.Tick += (s, e) => Leave();

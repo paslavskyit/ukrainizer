@@ -69,6 +69,57 @@ with tempfile.TemporaryDirectory() as tmp:
         if not b and not t.alive: break
     assert b'ukr-ok' in out and not t.alive, 'вбудований термінал'
 
+    # someone else's finished localization: import_l10n.py -> imported_uk.json; merge keeps it; Studio copies and compares
+    IMP = os.path.join(ROOT, 'skill', 'scripts', 'import_l10n.py')
+    def imp(*args):
+        r = subprocess.run([sys.executable, '-I', IMP, *args], capture_output=True, encoding='utf-8', errors='replace')
+        assert r.returncode == 0, f'import_l10n.py впав:\n{r.stderr}'
+    w = os.path.join(tmp, 'I_UA'); os.makedirs(w)
+    put(os.path.join(w, 'project.json'), {'game_path': tmp})
+    put(os.path.join(w, 'units.json'), [{'key': 'a', 'en': 'Open {0}'}, {'key': 'b', 'en': 'Close'}, {'key': 'c', 'en': 'Wait'},
+                                        {'key': 'n', 'en': '42'}])
+    src = os.path.join(tmp, 'foreign.json')
+    put(src, {'a': 'Відкрити {0}', 'b': 'Close', 'zz': 'Зайвий'})
+    imp(w, src)
+    rep = get(os.path.join(w, 'import_report.json'))
+    assert get(os.path.join(w, 'imported_uk.json')) == {'a': 'Відкрити {0}', 'b': 'Close'}, 'імпорт: база чужого перекладу'
+    assert rep['mode'] == 'key' and rep['missing'] == ['c'] and rep['extra'] == ['zz'] and rep['same_as_en'] == ['b'], 'імпорт: звіт'
+    assert get(os.path.join(w, 'translation_uk.json')) == {'a': 'Відкрити {0}', 'b': 'Close', 'n': '42'}, 'імпорт: translation_uk.json'
+    put(src, [{'en': 'Wait', 'uk': 'Чекати'}, {'en': 'Close', 'uk': 'Закрити'}])
+    imp(w, src)
+    assert get(os.path.join(w, 'imported_uk.json')) == {'b': 'Закрити', 'c': 'Чекати'}, 'імпорт за англійським текстом'
+    assert get(os.path.join(w, 'translation_uk.json'))['b'] == 'Close', 'імпорт не переписує наявний переклад без --replace'
+    imp(w, src, '--replace')
+    pipe('batches', w, '1', '--missing')
+    assert [x['id'] for x in get(os.path.join(w, 'batches', 'b01.json'))] == ['a'], 'batches --missing: лише відсутні рядки'
+    put(os.path.join(w, 'out', 'b01.json'), [{'id': 'a', 'uk': 'Відкрити {0}'}])
+    pipe('merge', w)
+    assert get(os.path.join(w, 'translation_uk.json')) == {'a': 'Відкрити {0}', 'b': 'Закрити', 'c': 'Чекати', 'n': '42'}, 'merge: імпорт + перекладачі'
+    S.save_row({'id': 'I_UA', 'k': 'c', 'uk': 'Зачекати'})
+    rows = S.rows_query('I_UA', flt='imp')
+    assert rows['imported'] and [x['id'] for x in rows['rows']] == ['c'], 'Studio: фільтр «Змінені після імпорту»'
+    assert S.row_details('I_UA', 'c')['history'][0]['uk'] == 'Чекати', 'Studio: чужий переклад в історії рядка'
+    dl = os.path.join(tmp, 'dl'); os.makedirs(dl)
+    for n in ('mod_P.pak', 'mod_P.utoc'): open(os.path.join(dl, n), 'wb').write(b'x')
+    try: S.add_import({'id': 'I_UA', 'paths': [os.path.join(dl, 'mod_P.pak')]}); raise AssertionError('імпорт без вибору у вікні')
+    except ValueError as e: assert 'Обрати' in str(e), 'Studio копіює лише файли, обрані у своєму вікні'
+    S._picked.update(os.path.normcase(os.path.abspath(os.path.join(dl, n))) for n in ('mod_P.pak', 'mod_P.utoc'))
+    r = S.add_import({'id': 'I_UA', 'paths': [os.path.join(dl, 'mod_P.pak'), os.path.join(dl, 'mod_P.utoc')], 'author': 'Автор'})
+    info = S.import_info(S.load_project('I_UA'))
+    assert os.path.isfile(os.path.join(w, 'import', 'mod_P', 'mod_P.utoc')) and info['sources'][0]['author'] == 'Автор', 'Studio: копія мода'
+    assert info['lines'] == 2 and info['changed'] == 1 and 'вже імпортовано' in r['prompt'], 'Studio: картка чужої локалізації'
+
+# .locres: write -> read gives the same, Legacy (v0) is read too
+sys.path.insert(0, os.path.join(ROOT, 'skill', 'scripts'))
+import struct, ue_locres as L  # noqa: E402
+with tempfile.TemporaryDirectory() as tmp:
+    f = os.path.join(tmp, 'Game.locres')
+    L.write(f, [[1, 'UI', [[2, 'Ok', 3, 0], [4, 'Back', 5, 1]]], [6, '', [[7, 'T', 8, 0]]]], [['OK', 2], ['Назад', 1]], 3)
+    assert L.entries(f) == {'UI|Ok': 'OK', 'UI|Back': 'Назад', '|T': 'OK'} and L.read(f)[2] == 3, 'locres v3'
+    fs = lambda t: struct.pack('<i', -(len(t) + 1)) + (t + '\0').encode('utf-16-le')
+    open(f, 'wb').write(struct.pack('<I', 1) + fs('UI') + struct.pack('<I', 1) + fs('Ok') + struct.pack('<I', 9) + fs('Гаразд'))
+    assert L.entries(f) == {'UI|Ok': 'Гаразд'} and L.read(f)[2] == 0, 'locres Legacy'
+
 assert R.next_version('1.9') == '1.10' and R.next_major('1.3') == '2.0', 'номери версій'
 assert [v for v, _ in S.changelog_sections('## 0.2.0 — x\n- b\n\n## 0.1.0 — y\n')] == ['0.2.0', '0.1.0'], 'CHANGELOG.md'
 print('OK')

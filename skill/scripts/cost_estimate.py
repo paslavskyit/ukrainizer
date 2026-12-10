@@ -27,6 +27,7 @@ Calibrated on real sessions (Claude Opus 5.5, full cycle incl. release; API-equi
   NWTD      ~50k words, medium,  28 agents  -> $48   (early process: no glossary audit)
   Norse     53.5k words, medium, 28 agents  -> $66
   CONSCRIPT 22.3k words, complex, 20 agents -> $79   (full current process + font patching)
+  The Mound 25.9k words, medium, 14 agents -> $70   (UE5.6 locres, all fonts replaced; translation 5 Fable + coordinator parts; no release yet)
 Per-agent overhead (reading guides/glossary, scripts, checks) dominates; words matter less than agent count and
 technical complexity. Accuracy: roughly ±35%. Add new projects' `actual` numbers here to recalibrate.
 """

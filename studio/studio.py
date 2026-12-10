@@ -53,6 +53,7 @@ LANG_NORM = {'english': 'en', 'polish': 'pl', 'russian': 'ru', 'ukrainian': 'uk'
 if sys.stdout is None: sys.stdout = open(os.devnull, 'w')
 if sys.stderr is None: sys.stderr = open(os.path.join(HERE, 'studio.log'), 'a', encoding='utf-8')
 sys.path.insert(0, os.path.join(SKILL, 'scripts'))
+if HERE not in sys.path: sys.path.insert(0, HERE)  # python -I does not add the script's folder (conpty.py lives here)
 import pipeline as PL  # noqa: E402  the skill's pipeline: one atomic JSON writer and one placeholder rule for both
 import conpty  # noqa: E402  built-in terminal (Windows pseudo console)
 _cache, _last_ping = {}, [time.time(), False]
@@ -270,10 +271,16 @@ def draft_files(d):
     return sorted(glob.glob(os.path.join(o, '*.json'))) if o else []
 
 
-def project_data(d):
-    """All strings of a project in game order: [{id, en, uk, unit}] + where/how the translation is stored."""
+def pdata_src(d):
+    """Files the strings come from and their change times (the cache key of project_data and project_status)."""
     tp, up = tr_path(d), units_path(d)
     outs = [] if tp else draft_files(d)
+    return tp, up, outs, mtime(tp, up, *outs)
+
+
+def project_data(d):
+    """All strings of a project in game order: [{id, en, uk, unit}] + where/how the translation is stored."""
+    tp, up, outs, key = pdata_src(d)
     def run():
         tr = jload(tp) if tp else None; un = jload(up) if up else None
         uk, en_tr, order, kind = {}, {}, [], None
@@ -301,7 +308,7 @@ def project_data(d):
         return {'rows': rows, 'index': {r['id']: i for i, r in enumerate(rows)}, 'kind': kind, 'tr_path': tp,
                 'has_en': any(r['en'] for r in rows),
                 'draft': draft, 'refs': refs}
-    return cached('pdata:' + d, mtime(tp, up, *outs), run)
+    return cached('pdata:' + d, key, run)
 
 
 def load_strings(d):
@@ -363,7 +370,7 @@ CTX_LABEL = {'cat': 'Категорія', 'ctx': 'Контекст', 'file': 'Ф
 STAGE_DIRS = (('review_out', 'Редактура'), ('proof_out', 'Коректура'), ('gender_out', 'Рід'))
 # same checks as skill/scripts/pipeline.py (problems): placeholders/tags, line breaks, edge spaces, Russian letters
 PH = PL.PH
-FILTERS = ('all', 'todo', 'done', 'reviewed', 'overrides', 'mine', 'warn')
+FILTERS = ('all', 'todo', 'done', 'reviewed', 'overrides', 'mine', 'warn', 'imp')
 SAVE_LOCK = threading.Lock()
 
 
@@ -430,6 +437,129 @@ def built_at(d): return dir_mtime(d, 'build', 'mod_final')
 def unbuilt_edits(d):
     b = built_at(d)
     return sum(1 for es in edits_log(d).values() if any(e.get('ts', 0) > b for e in es))
+
+
+# ---- someone else's finished localization: Studio copies its files to <project>/import/<name>/ (import.json lists them);
+# Claude extracts the lines with skill/scripts/import_l10n.py -> imported_uk.json (the untouched original) + import_report.json
+IMPORT_DIR = 'import'
+IMPORT_MAX = 4 << 30  # a translation mod is never this big: the user picked the game itself
+UE_PARTS = ('.pak', '.utoc', '.ucas', '.sig')  # one Unreal mod = files with the same name and these extensions
+_picked = set()  # paths the user chose in Studio's own file dialogs; only those may be imported
+
+
+def import_sources(d): return jload(os.path.join(d, IMPORT_DIR, 'import.json'), []) or []
+
+
+def imported_map(d):
+    p = first(d, 'imported_uk.json', 'work/imported_uk.json')
+    if not p: return {}
+    def run():
+        data = jload(p, {})
+        if isinstance(data, list): return {kid(x): x.get('uk') or '' for x in data if kid(x) is not None}
+        return {str(k): v or '' for k, v in data.items()} if isinstance(data, dict) else {}
+    return cached('imp:' + p, mtime(p), run)
+
+
+def import_prompt(p):
+    d = p['dir']; srcs = import_sources(d); last = srcs[-1] if srcs else {}
+    where = f'тека гри {p.get("game_path") or "не вказано"}, робоча тека {d}'
+    if imported_map(d):
+        return (f'Використай скіл ukrainizer для гри «{p["title"]}» ({where}): чужу готову українську локалізацію вже імпортовано '
+                f'(imported_uk.json, import_report.json). Продовж її перевірку нашим конвеєром — розділ «Чужа готова локалізація» в SKILL.md.')
+    files = ', '.join(last.get('files', [])[:8]) + (' …' if len(last.get('files', [])) > 8 else '')
+    extra = '; '.join(x for x in (f'автор: {last["author"]}' if last.get('author') else '',
+                                  f'звідки: {last["url"]}' if last.get('url') else '') if x)
+    return (f'Використай скіл ukrainizer для гри «{p["title"]}» ({where}): я додав чужу готову українську локалізацію — '
+            f'{os.path.join(d, IMPORT_DIR, last.get("name", ""))} (файли: {files}{"; " + extra if extra else ""}). '
+            f'Витягни з неї рядки, зістав з оригіналом гри й проведи через наш конвеєр перевірки — розділ «Чужа готова локалізація» в SKILL.md.')
+
+
+def import_info(p):
+    """For the overview: what was imported, how much of it matched the game, how much our pipeline changed since."""
+    d = p['dir']; srcs = import_sources(d); base = imported_map(d)
+    if not srcs and not base: return None
+    rows = {r['id']: r['uk'] for r in load_strings(d)}
+    rep = jload(first(d, 'import_report.json', 'work/import_report.json') or '', None)
+    if isinstance(rep, dict):
+        rep = {k: len(v) if isinstance(v, list) else v for k, v in rep.items() if k in
+               ('mode', 'text_units', 'matched', 'missing', 'extra', 'same_as_en', 'problems')}
+    return {'sources': srcs, 'lines': len(base), 'changed': sum(1 for k, v in base.items() if k in rows and rows[k] != v),
+            'report': rep if isinstance(rep, dict) else None, 'prompt': import_prompt(p)}
+
+
+def tree_size(path, limit=20000):
+    if os.path.isfile(path): return os.path.getsize(path), 1
+    total = n = 0
+    for dp, _, fs in os.walk(path):
+        for f in fs:
+            n += 1
+            try: total += os.path.getsize(os.path.join(dp, f))
+            except OSError: pass
+            if n > limit or total > IMPORT_MAX: return total, n
+    return total, n
+
+
+def pick_import(kind):
+    """Studio's own Windows dialog -> [{path, name, size, dir, auto}]; an Unreal .pak brings its .utoc/.ucas/.sig along."""
+    if kind == 'folder':
+        paths = [x for x in [pick_folder('Оберіть теку з чужою українською локалізацією')] if x]
+    else:
+        ps = ("Add-Type -AssemblyName System.Windows.Forms;"
+              "$o=New-Object System.Windows.Forms.Form -Property @{TopMost=$true};"
+              "$f=New-Object System.Windows.Forms.OpenFileDialog;$f.Multiselect=$true;"
+              "$f.Title='Файли чужої української локалізації';"
+              "$f.Filter='Мод або тексти локалізації|*.pak;*.utoc;*.ucas;*.locres;*.zip;*.7z;*.rar;*.json;*.csv;*.tsv;*.po;*.txt;*.xml;"
+              "*.xlsx;*.ini;*.yml;*.yaml;*.loc;*.bin;*.assets;*.bundle;*.rpa;*.pck|Усі файли|*.*';"
+              "[Console]::OutputEncoding=[Text.Encoding]::UTF8;if($f.ShowDialog($o) -eq 'OK'){[string]::Join([char]10,$f.FileNames)}")
+        r = subprocess.run(['powershell', '-NoProfile', '-STA', '-Command', ps], capture_output=True, timeout=600, creationflags=0x08000000)
+        paths = [x.strip() for x in r.stdout.decode('utf-8', 'replace').splitlines() if x.strip()]
+    chosen = {os.path.normcase(x) for x in paths}; seen = set(chosen); items = [(x, False) for x in paths]
+    for x in paths:
+        stem, ext = os.path.splitext(x)
+        if ext.lower() in UE_PARTS:
+            for y in (stem + e for e in UE_PARTS):
+                if os.path.isfile(y) and os.path.normcase(y) not in seen: items.append((y, True)); seen.add(os.path.normcase(y))
+    out = []
+    for x, auto in items:
+        if not os.path.exists(x): continue
+        _picked.add(os.path.normcase(os.path.abspath(x)))
+        out.append({'path': x, 'name': os.path.basename(x.rstrip('\\/')), 'size': tree_size(x)[0], 'dir': os.path.isdir(x), 'auto': auto})
+    return {'items': out}
+
+
+def add_import(body):
+    """Copy the chosen files/folder to <project>/import/<name>/ and record them in import/import.json -> Claude's task."""
+    p = load_project(body['id']); d = p['dir']
+    paths = [str(x) for x in body.get('paths') or []]
+    if not paths: raise ValueError('Не обрано жодного файлу')
+    if any(os.path.normcase(os.path.abspath(x)) not in _picked for x in paths):
+        raise ValueError('Оберіть файли через кнопку «Обрати файли…» чи «Обрати теку…»')
+    size = sum(tree_size(x)[0] for x in paths)
+    if size > IMPORT_MAX: raise ValueError(f'Обрано {size / 2**30:.1f} ГБ — переклад стільки не важить. Оберіть лише файли перекладу, а не всю гру.')
+    first_name = os.path.basename(paths[0].rstrip('\\/'))
+    base = re.sub(r'[^\w.\- ]', '_', first_name if os.path.isdir(paths[0]) else os.path.splitext(first_name)[0]).strip(' ._')[:60] or 'import'
+    root = os.path.join(d, IMPORT_DIR); name = base; n = 2
+    while os.path.exists(os.path.join(root, name)): name = f'{base}_{n}'; n += 1
+    dest = os.path.join(root, name); os.makedirs(dest)
+    files = []
+    try:
+        for x in paths:
+            if os.path.isdir(x):
+                for e in os.scandir(x):
+                    (shutil.copytree if e.is_dir() else shutil.copy2)(e.path, os.path.join(dest, e.name))
+                    files.append(e.name + ('\\' if e.is_dir() else ''))
+            else:
+                t = os.path.join(dest, os.path.basename(x)); k = 2
+                while os.path.exists(t): t = os.path.join(dest, f'{os.path.splitext(os.path.basename(x))[0]}_{k}{os.path.splitext(x)[1]}'); k += 1
+                shutil.copy2(x, t); files.append(os.path.basename(t))
+    except OSError as e:
+        shutil.rmtree(dest, ignore_errors=True)
+        raise ValueError(f'Не вдалося скопіювати: {e}')
+    srcs = import_sources(d)
+    srcs.append({'name': name, 'files': files, 'size': size, 'from': paths, 'author': str(body.get('author') or '').strip()[:120],
+                 'url': str(body.get('url') or '').strip()[:300], 'added': time.strftime('%Y-%m-%d %H:%M')})
+    PL.save(os.path.join(root, 'import.json'), srcs)
+    return {'ok': True, 'dir': os.path.join(IMPORT_DIR, name), 'prompt': import_prompt(p)}
 
 
 _rus = []
@@ -519,15 +649,15 @@ def hints(d, key, en, uk):
     return out[:14]
 
 
-def row_flags(r, ov, notes, mine):
+def row_flags(r, ov, notes, mine, base):
     k = r['id']
     return {'todo': not r['uk'].strip(), 'mine': k in mine, 'ov': k in ov, 'rev': k in notes,
-            'warn': bool(problems(r['en'], r['uk']))}
+            'warn': bool(problems(r['en'], r['uk'])), 'imp': k in base and base[k] != r['uk']}
 
 
 def rows_query(pid, q='', flt='all', grp='', off=0, n=100):
     p = load_project(pid); d = p['dir']; pd = project_data(d)
-    ov, notes, mine = overrides_map(d), stage_notes(d), edits_log(d)
+    ov, notes, mine, base = overrides_map(d), stage_notes(d), edits_log(d), imported_map(d)
     ql = q.strip().lower(); flt = flt if flt in FILTERS else 'all'
     groups, counts, out, total = {}, dict.fromkeys(FILTERS, 0), [], 0
     for r in pd['rows']:
@@ -535,16 +665,16 @@ def rows_query(pid, q='', flt='all', grp='', off=0, n=100):
         g = row_group(r); groups[g] = groups.get(g, 0) + 1
         if grp and g != grp: continue
         if ql and ql not in r['en'].lower() and ql not in r['uk'].lower() and ql not in r['id'].lower(): continue
-        f = row_flags(r, ov, notes, mine)
+        f = row_flags(r, ov, notes, mine, base)
         match = {'todo': f['todo'], 'done': not f['todo'], 'reviewed': f['rev'], 'overrides': f['ov'],
-                 'mine': f['mine'], 'warn': f['warn']}
+                 'mine': f['mine'], 'warn': f['warn'], 'imp': f['imp']}
         counts['all'] += 1
         for name, on in match.items(): counts[name] += on
         if flt != 'all' and not match[flt]: continue
         if off <= total < off + n: out.append({'id': r['id'], 'en': r['en'], 'uk': r['uk'], **f})
         total += 1
     return {'rows': out, 'total': total, 'counts': counts, 'groups': sorted(groups.items(), key=lambda x: -x[1])[:80],
-            'editable': bool(pd['tr_path']), 'draft': pd['draft'], 'unbuilt': unbuilt_edits(d),
+            'editable': bool(pd['tr_path']), 'draft': pd['draft'], 'unbuilt': unbuilt_edits(d), 'imported': bool(base),
             'file': os.path.relpath(pd['tr_path'], d) if pd['tr_path'] else None}
 
 
@@ -556,6 +686,10 @@ def row_details(pid, key):
     ctx = [[CTX_LABEL.get(k, k), ', '.join(map(str, v)) if isinstance(v, list) else str(v)] for k, v in u.items()
            if k not in NOT_CONTEXT and v not in (None, '', [])]
     hist = [{'stage': n['stage'], 'uk': n['uk'], 'why': n['why']} for n in stage_notes(d).get(key, [])]
+    base = imported_map(d).get(key)
+    if base is not None and base != r['uk']:  # someone else's translation this project started from
+        au = next((s.get('author') for s in reversed(import_sources(d)) if s.get('author')), '')
+        hist.insert(0, {'stage': 'Чужа локалізація' + (f' ({au})' if au else ''), 'uk': base, 'why': 'до перевірки нашим конвеєром'})
     ov, mine = overrides_map(d).get(key), edits_log(d).get(key, [])
     if ov and not any(e.get('new') == ov['uk'] for e in mine):  # own edits are listed below, once
         hist.append({'stage': 'Ручне виправлення (overrides.json)', 'uk': ov['uk'], 'why': ov['why']})
@@ -653,7 +787,8 @@ def check_text(body):
 PARTS = [('translate', 'batches', 'out'), ('edit', 'review', 'review_out'), ('proof', 'proof', 'proof_out'), ('gender', 'gender', 'gender_out')]
 STAGES = [('recon', 'Аналіз'), ('test_mod', 'Тестовий мод'), ('glossary', 'Глосарій'), ('translate', 'Переклад'),
           ('edit', 'Редактура'), ('proof', 'Коректура'), ('gender', 'Рід персонажів'), ('release', 'Реліз')]
-STAGE_LABEL = dict(STAGES) | {'audit': 'Аудит глосарія', 'build': 'Збірка мода', 'fonts': 'Шрифти', 'idle': 'Очікування'}
+STAGE_LABEL = dict(STAGES) | {'audit': 'Аудит глосарія', 'build': 'Збірка мода', 'fonts': 'Шрифти', 'idle': 'Очікування',
+                              'import': 'Імпорт чужої локалізації'}
 LIVE_SEC = 150
 
 
@@ -798,7 +933,7 @@ def activity(pid):
 
 def activity_full(pid):
     a, pr, p = activity(pid)
-    return {'activity': a, 'pipeline': pipeline(p, stats(p), pr, a)}
+    return {'activity': a, 'pipeline': pipeline(p, stats(p), pr, a), 'ver': data_version(p['dir'])}
 
 
 def activity_all():
@@ -806,8 +941,9 @@ def activity_all():
         res = {}
         for d in project_dirs():
             try:
-                a, _, _ = activity(os.path.basename(d))
+                a, _, p = activity(os.path.basename(d))
                 res[os.path.basename(d)] = {k: a[k] for k in ('live', 'label', 'done', 'total', 'agents_active', 'age', 'stage', 'claude', 'term')}
+                res[os.path.basename(d)]['status'] = project_status(p)
             except Exception:
                 pass
         return res
@@ -977,6 +1113,7 @@ def overview(p):
              f('overrides.json', overrides_path(d), f'ручних виправлень: {len(ov)}'),
              f(EDITS_LOG, os.path.join(d, EDITS_LOG), f'ваших правок: {sum(len(v) for v in edits.values())}'),
              f('glossary.md', gl, 'глосарій'), f('characters.md', ch, 'персонажі'),
+             f(IMPORT_DIR, os.path.join(d, IMPORT_DIR), 'чужа локалізація: ' + ', '.join(s.get('name', '') for s in import_sources(d))),
              f('release_history', hist, 'знімки релізів: ' + ', '.join('v' + v for v in vers) if vers else '')]
     return {'counts': counts, 'refs': pd['refs'], 'draft': pd['draft'], 'editable': bool(pd['tr_path']),
             'terms': sum(h['kind'] == 'term' for h in hi), 'chars': sum(h['kind'] == 'char' for h in hi),
@@ -985,17 +1122,36 @@ def overview(p):
             'built': built_at(d) or None, 'files': [x for x in files if x]}
 
 
+def project_status(p):
+    """The project's line in the sidebar: «Реліз 1.0» / «Переклад 45%» / «Новий». Polled for every project every few
+    seconds, so it is recounted only when the translation files change."""
+    rel = release_info(p)
+    if rel['packages']: return f"Реліз {rel['packages'][0]['version'] or ''}".strip()
+    def run():
+        st = stats(p); pct = st['tr_words'] / st['words'] if st['words'] else (1.0 if st['tr_lines'] else 0)
+        return f'Переклад {pct:.0%}' if st['tr_lines'] else 'Новий'
+    return cached('status:' + p['dir'], pdata_src(p['dir'])[3], run)
+
+
+def data_version(d):
+    """Changes whenever a file behind «Огляд», «Прогрес» or «Реліз» changes: the page re-reads the project then."""
+    files = [tr_path(d), units_path(d), overrides_path(d), os.path.join(d, EDITS_LOG), os.path.join(d, 'project.json'),
+             first(d, 'imported_uk.json', 'work/imported_uk.json'), first(d, 'import_report.json', 'work/import_report.json'),
+             os.path.join(d, IMPORT_DIR, 'import.json'), first(d, 'glossary.md', 'work/glossary.md'),
+             first(d, 'characters.md', 'work/characters.md')]
+    dirs = [pre + x for x in ('out', 'review_out', 'proof_out', 'gender_out') for pre in ('', 'work/')]
+    return format(hash(mtime(*files) + tuple(dir_mtime(d, x) for x in dirs + ['release', 'release_history', 'build', 'mod_final'])) & 0xffffffff, 'x')
+
+
 def summary(pid):
-    p = load_project(pid); st = stats(p); rel = release_info(p)
-    pct = st['tr_words'] / st['words'] if st['words'] else (1.0 if st['tr_lines'] else 0)
-    status = (f"Реліз {rel['packages'][0]['version'] or ''}".strip() if rel['packages'] else
-              f'Переклад {pct:.0%}' if st['tr_lines'] else 'Новий')
-    return {'id': pid, 'name': p['name'], 'title': p['title'], 'status': status, 'img': images(p)['portrait'],
+    p = load_project(pid)
+    return {'id': pid, 'name': p['name'], 'title': p['title'], 'status': project_status(p), 'img': images(p)['portrait'],
             'engine': p.get('engine') or ''}
 
 
 def details(pid):
-    p = load_project(pid); st = stats(p); scan = scan_game(p['game_path']) if p.get('game_path') and os.path.isdir(p['game_path']) else None
+    p = load_project(pid); ver = data_version(p['dir'])  # before reading: a file written meanwhile makes the next poll re-read
+    st = stats(p); scan = scan_game(p['game_path']) if p.get('game_path') and os.path.isdir(p['game_path']) else None
     if scan and not p.get('engine'): p['engine'] = scan['engine']
     rel = release_info(p); build = current_build(p); act, pr, _ = activity(pid)
     for pk in rel['packages']:
@@ -1015,9 +1171,11 @@ def details(pid):
     except Exception: vers = []
     try: ovw = overview(p)
     except Exception as e: ovw = {'error': f'{type(e).__name__}: {e}'}
+    try: imp = import_info(p)
+    except Exception as e: imp = {'error': f'{type(e).__name__}: {e}', 'sources': [], 'lines': 0, 'changed': 0, 'report': None, 'prompt': ''}
     return {'project': {k: v for k, v in p.items()}, 'stats': st, 'scan': scan, 'pipeline': pipeline(p, st, pr, act), 'images': images(p),
             'release': rel, 'build': build, 'source_words': src_words, 'activity': act, 'hotfix': hf, 'versions': vers, 'overview': ovw,
-            'claude': start_prompt(p)}
+            'import': imp, 'claude': start_prompt(p), 'ver': ver}
 
 
 def start_prompt(p):
@@ -1054,10 +1212,10 @@ def trash_project(body):
     return {'ok': True}
 
 
-def pick_folder():
+def pick_folder(title='Оберіть теку з грою'):
     ps = ("Add-Type -AssemblyName System.Windows.Forms;"
           "$o=New-Object System.Windows.Forms.Form -Property @{TopMost=$true};"
-          "$f=New-Object System.Windows.Forms.FolderBrowserDialog;$f.Description='Оберіть теку з грою';"
+          f"$f=New-Object System.Windows.Forms.FolderBrowserDialog;$f.Description='{title}';"
           "[Console]::OutputEncoding=[Text.Encoding]::UTF8;if($f.ShowDialog($o) -eq 'OK'){$f.SelectedPath}")
     r = subprocess.run(['powershell', '-NoProfile', '-STA', '-Command', ps], capture_output=True, timeout=600,
                        creationflags=0x08000000)
@@ -1136,12 +1294,15 @@ def session_cwd(f):
 
 def sessions(p, n=8):
     """Claude Code sessions of the project, newest first."""
-    fs = set(project_sessions(p))
+    fs = list(project_sessions(p))
     st = jload(os.path.join(p['dir'], 'claude_status.json'), None)
-    if isinstance(st, dict) and st.get('transcript') and os.path.exists(st['transcript']): fs.add(st['transcript'])
-    return [{'id': os.path.splitext(os.path.basename(f))[0], 't': os.path.getmtime(f), 'cwd': session_cwd(f) or '',
-             'prompt': first_prompt(f)[:180]} for f in sorted(fs, key=os.path.getmtime, reverse=True)
-            if SESSION_ID.fullmatch(os.path.splitext(os.path.basename(f))[0])][:n]
+    if isinstance(st, dict) and st.get('transcript') and os.path.exists(st['transcript']): fs.append(st['transcript'])
+    by_id = {}  # one row per session: the hook writes the transcript path with other slashes than glob finds it
+    for f in fs:
+        sid = os.path.splitext(os.path.basename(f))[0]
+        if SESSION_ID.fullmatch(sid): by_id.setdefault(sid, f)
+    return [{'id': sid, 't': os.path.getmtime(f), 'cwd': session_cwd(f) or '', 'prompt': first_prompt(f)[:180]}
+            for sid, f in sorted(by_id.items(), key=lambda x: os.path.getmtime(x[1]), reverse=True)][:n]
 
 
 def hook_state(p):
@@ -1172,6 +1333,12 @@ def brief(pid):
     if st['lines']: out.append(f'Перекладено рядків: {st["tr_lines"]} з {st["lines"]} ({st["tr_words"]} з {st["words"]} слів оригіналу).')
     if a.get('stage') and a.get('total') and a['done'] < a['total']:
         out.append(f'Незавершений етап: {a["label"]}, частин готово: {a["done"]} з {a["total"]}.')
+    im = d.get('import') or {}
+    if im.get('sources') or im.get('lines'):
+        out.append('Чужа готова локалізація: ' + (', '.join(f'{IMPORT_DIR}/{s["name"]}' + (f' (автор {s["author"]})' if s.get('author') else '')
+                                                        for s in im.get('sources', [])) or 'imported_uk.json')
+                   + (f'; імпортовано рядків: {im["lines"]}, з них уже змінено нашим конвеєром: {im["changed"]}' if im.get('lines')
+                      else '; рядки з неї ще не витягнуто') + '. Як працювати з нею — розділ «Чужа готова локалізація» в SKILL.md.')
     if ov.get('edits'):
         out.append(f'Рядків, які користувач виправив у Studio: {ov["edited_lines"]} ({EDITS_LOG}; правки вже в translation_uk.json '
                    f'і overrides.json), з них ще не в збірці мода: {ov["unbuilt"]}. Ці правки не переписувати без питання.')
@@ -1266,7 +1433,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path); q = parse_qs(u.query); a = lambda k, dflt='': q.get(k, [dflt])[0]
         if u.path in ('/', '/index.html'):
-            page = open(os.path.join(HERE, 'index.html'), encoding='utf-8').read().replace('__TOKEN__', TOKEN)
+            page = open(os.path.join(HERE, 'index.html'), encoding='utf-8').read().replace('__TOKEN__', TOKEN).replace('__WINDOW__', '%d,%d' % WINDOW)
             return self.send(200, page.encode('utf-8'), 'text/html; charset=utf-8')
         if not self.guard(q): return
         try:
@@ -1325,6 +1492,8 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/term/stop': term(body['id']).stop(); return self.send(200, {'ok': True})
             if u.path == '/api/hotfix': return self.send(200, hotfix_prompt(body))
             if u.path == '/api/pick_folder': return self.send(200, {'path': pick_folder()})
+            if u.path == '/api/import/pick': return self.send(200, pick_import(body.get('kind')))
+            if u.path == '/api/import/add': return self.send(200, add_import(body))
             if u.path == '/api/open':
                 p = load_project(body['id']); d = p['dir']
                 target = {'game': p.get('game_path'), 'project': d, 'release': os.path.join(d, 'release'),
@@ -1351,10 +1520,28 @@ def watchdog():
 SHELL = os.path.join(HERE, 'shell', 'bin', 'StudioShell.exe')  # built by setup.ps1 (studio/shell/build.ps1)
 
 
+WINDOW = (1415, 1311)  # default window size (the owner's choice on a 2560×1440 screen); the same in shell/StudioShell.cs
+
+
+def window_box():
+    """Edge --app window: WINDOW, but never larger than 95% of the screen's work area (taskbar excluded), centred."""
+    import ctypes
+    from ctypes import wintypes
+    r = wintypes.RECT()
+    if not ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(r), 0):  # SPI_GETWORKAREA
+        return WINDOW, None
+    aw, ah = r.right - r.left, r.bottom - r.top
+    w, h = min(WINDOW[0], aw * 95 // 100), min(WINDOW[1], ah * 95 // 100)
+    return (w, h), (r.left + (aw - w) // 2, r.top + max(0, (ah - h) // 3))
+
+
 def open_window(url):
     if os.path.exists(SHELL) and '--edge' not in sys.argv: subprocess.Popen([SHELL, url]); return  # Windows 11 acrylic window
     edge = next((e for e in EDGE if os.path.exists(e)), None)
-    if edge: subprocess.Popen([edge, f'--app={url}', '--window-size=1440,920'], creationflags=0x08000000)
+    if edge:
+        (w, h), pos = window_box()
+        subprocess.Popen([edge, f'--app={url}', f'--window-size={w},{h}'] + ([f'--window-position={pos[0]},{pos[1]}'] if pos else []),
+                         creationflags=0x08000000)
     else: webbrowser.open(url)
 
 

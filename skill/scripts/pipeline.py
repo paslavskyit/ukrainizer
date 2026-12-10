@@ -6,9 +6,11 @@ Put every one the game has into units.json; the pipeline passes along whichever 
 
 Work dir layout (WORK = folder with units.json):
   units.json  auto.json  batches/bNN.json  out/bNN.json  translation_uk.json  overrides.json  rules.py  qa.json
+  imported_uk.json  (someone else's finished translation, import_l10n.py)
 
-  python -I pipeline.py batches   <WORK> <N>                 # weight-balanced (words+3/line) translator batches; auto-fills strings w/o words
-  python -I pipeline.py merge     <WORK>                     # out/b*.json + auto.json -> translation_uk.json (+ qa.json)
+  python -I pipeline.py batches   <WORK> <N> [--missing]     # weight-balanced (words+3/line) translator batches; auto-fills strings w/o words
+                                                             # --missing: only lines still empty in translation_uk.json (after an import)
+  python -I pipeline.py merge     <WORK>                     # auto.json + imported_uk.json + out/b*.json + overrides -> translation_uk.json (+ qa.json)
   python -I pipeline.py apply     <WORK> [--reviews "review_out/*.json"] [--backup v2]
                                                              # validated review edits -> overrides.json -> rules.py (global regex)
   python -I pipeline.py qa        <WORK>                     # regenerate qa.json = [{id,en,<refs>,uk}] for qa_check.py / rusisms.py
@@ -120,9 +122,12 @@ def main():
     units = load(U); rf = ref_langs(units)
     if cmd == 'batches':
         print('reference localizations:', ', '.join(rf) or 'NONE', '' if 'pl' in rf or not rf else '(no Polish — fallback)')
-        n = int(sys.argv[3]); auto, todo = {}, []
+        missing = flag('--missing'); n = int(sys.argv[3]); auto, todo = {}, []
+        have = {k for k, v in (load(TR, {}) or {}).items() if str(v).strip()} if missing else set()
         for x in units:
-            (todo.append(x) if re.search(r'[A-Za-zÀ-ÿ]{2,}', x['en']) else auto.__setitem__(x['key'], x['en']))
+            if not re.search(r'[A-Za-zÀ-ÿ]{2,}', x['en']): auto[x['key']] = x['en']
+            elif x['key'] not in have: todo.append(x)  # already translated (imported) lines go to review, not to translators
+        if missing: print('already translated, skipped:', len(have))
         for i, b in enumerate(chunks(todo, n), 1):
             save(os.path.join(work, 'batches', f'b{i:02d}.json'), [{'id': x['key'], 'en': x['en'], **{l: x.get(l, '') for l in rf}} for x in b])
             print(f'b{i:02d}', len(b), 'lines', sum(len(x['en'].split()) for x in b), 'words')
@@ -130,6 +135,7 @@ def main():
         print('auto-filled', len(auto), '| to translate', len(todo), '| words', sum(len(x['en'].split()) for x in todo))
     elif cmd == 'merge':
         tr = dict(load(os.path.join(work, 'auto.json'), {}))
+        tr.update(load(os.path.join(work, 'imported_uk.json'), {}))  # someone else's translation is the base, translators fill the gaps
         for p in sorted(glob.glob(os.path.join(work, 'out', 'b*.json'))):
             for x in load(p): tr[x['id']] = x['uk']
         tr.update(overrides(work))  # manual / Studio fixes survive a re-merge
