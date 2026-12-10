@@ -2,7 +2,7 @@
 
 Запуск:  python -I tools\\selftest.py      Код виходу 0 і «OK» — усе гаразд; інакше AssertionError з назвою випадку.
 """
-import json, os, subprocess, sys, tempfile
+import shutil, json, os, subprocess, sys, tempfile
 sys.dont_write_bytecode = True
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'studio'))
@@ -45,6 +45,25 @@ with tempfile.TemporaryDirectory() as tmp:
     put(ov, [{'id': 'b', 'uk': 'Причинити', 'why': ''}])
     pipe('apply', d)
     assert get(tr)['b'] == 'Причинити', 'apply читає overrides.json у вигляді списку'
+    # reviewer edits (editors -> proofreaders -> gender) survive a re-merge, in stage and natural file order
+    put(ov, {})
+    for sub in ('review_out', 'proof_out'): os.makedirs(os.path.join(d, sub), exist_ok=True)
+    put(os.path.join(d, 'review_out', 'review1.json'), [{'id': 'a', 'uk': 'Відчинити {0}', 'why': ''}])
+    put(os.path.join(d, 'proof_out', 'proof2.json'), [{'id': 'a', 'uk': 'Відчини {0}', 'why': ''}])
+    put(os.path.join(d, 'proof_out', 'proof10.json'), [{'id': 'a', 'uk': 'Відчиніть {0}', 'why': ''}, {'id': 'b', 'uk': 'Зламано', 'why': ''}])
+    pipe('apply', d, '--reviews', 'review_out/*.json')
+    assert get(tr)['a'] == 'Відчинити {0}', 'apply застосовує правку редактора'
+    pipe('merge', d)
+    assert get(tr)['a'] == 'Відчиніть {0}', 'merge не губить правки рецензентів (і proof10 після proof2)'
+    put(os.path.join(d, 'proof_out', 'proof10.json'), [{'id': 'a', 'uk': 'Відчиніть', 'why': ''}])  # lost {0}
+    pipe('merge', d)
+    assert get(tr)['a'] == 'Відчини {0}', 'merge відкидає правку, що ламає змінні'
+    put(ov, {'a': 'Моя правка {0}'})
+    pipe('merge', d)
+    assert get(tr)['a'] == 'Моя правка {0}', 'ручна правка сильніша за правки рецензентів'
+    for sub in ('review_out', 'proof_out'): shutil.rmtree(os.path.join(d, sub))
+    put(ov, [{'id': 'b', 'uk': 'Причинити', 'why': ''}])
+    pipe('merge', d)
     pipe('split', d, 'review', '1')  # рядок 'c' без перекладу не валить split
 
     put(tr, [{'id': 'a', 'en': 'Open {0}', 'uk': 'Відкрити {0}'}, {'id': 'b', 'en': 'Close', 'uk': 'Причинити'}])

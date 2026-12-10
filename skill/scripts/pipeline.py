@@ -10,9 +10,10 @@ Work dir layout (WORK = folder with units.json):
 
   python -I pipeline.py batches   <WORK> <N> [--missing]     # weight-balanced (words+3/line) translator batches; auto-fills strings w/o words
                                                              # --missing: only lines still empty in translation_uk.json (after an import)
-  python -I pipeline.py merge     <WORK>                     # auto.json + imported_uk.json + out/b*.json + overrides -> translation_uk.json (+ qa.json)
+  python -I pipeline.py merge     <WORK>                     # auto.json + imported_uk.json + out/b*.json + reviewers' edits
+                                                             # (review_out -> proof_out -> gender_out) + rules.py + overrides -> translation_uk.json
   python -I pipeline.py apply     <WORK> [--reviews "review_out/*.json"] [--backup v2]
-                                                             # validated review edits -> overrides.json -> rules.py (global regex)
+                                                             # validated review edits -> translation_uk.json -> rules.py -> overrides.json
   python -I pipeline.py qa        <WORK>                     # regenerate qa.json = [{id,en,<refs>,uk}] for qa_check.py / rusisms.py
   python -I pipeline.py split     <WORK> <prefix> <N> [--fields id,en,pl,ru,uk] [--min-words 3] [--gendered]
                                                              # review/proof/gender files <prefix>/<prefix>N.json from current text
@@ -20,6 +21,9 @@ Work dir layout (WORK = folder with units.json):
 translation_uk.json is the MASTER after merge (keep backups). overrides.json = manual / coordinator / user fixes,
 always applied last; rules.py (optional) = RULES = [(compiled_regex, replacement), ...] applied to every value.
 Review outputs are lists of {"id","uk","why"}; edits that break placeholders / newline count / edge spaces are rejected.
+merge re-applies every reviewer file in stage order (REVIEW_DIRS; files inside a folder in numeric order: proof2 before
+proof10), so re-merging never loses editors', proofreaders' or gender checkers' work (it used to keep only overrides).
+Run each stage's split AFTER the previous stage is applied, so its reviewers see the current text.
 """
 import glob, json, os, re, shutil, sys, time
 
@@ -28,6 +32,7 @@ PH = re.compile(r'\{[^}]*\}|<[^>]*>|%(?:\d+\$)?[sdifuvx](?![A-Za-zА-Яа-яІі
 # default global rule: full stop goes after the closing quote; ? ! ... stay inside
 DEFAULT_RULES = [(re.compile(r'(?<!\.)\.»(?=\s*(?:\n|$))'), '».')]
 REFS = ('pl', 'cs', 'ru')  # reference localizations, priority order
+REVIEW_DIRS = ('review_out', 'proof_out', 'gender_out')  # reviewer outputs, in stage order (re-applied by merge)
 # speaker/addressee gender is visible in these forms (uk/ru past tense, short adjectives, vocatives)
 GENDERED = re.compile(r'\b(я|ти|ви|сам[аи]?|рад[аи]?|певн[аи]|готов[аи]?|ладна|винен|винна|повинна|я\s+\w+(?:ла|в))\b|\w+(?:ла|ал|ил|ыл|ел)\b', re.I)
 # Polish: past tense / conditional (zrobiłem/zrobiłam, zrobiłeś/zrobiłaś, zrobił/zrobiła, zrobiłbym/zrobiłabym),
@@ -102,6 +107,32 @@ def problems(en, uk):
     return p
 
 
+def review_files(work):
+    """Reviewer outputs in stage order; inside a folder files go in natural order (proof2 before proof10)."""
+    nat = lambda p: [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', os.path.basename(p))]
+    out = []
+    for d in REVIEW_DIRS:
+        out += sorted(glob.glob(os.path.join(work, d, '*.json')), key=nat)
+    return out
+
+
+def apply_reviews(tr, en, files, quiet=False):
+    """Validated reviewer edits into tr (in place). Returns (applied, rejected)."""
+    applied = rejected = 0
+    for p in files:
+        for x in load(p) or []:
+            k, v = str(x.get('id')), x.get('uk')
+            if k not in en or not isinstance(v, str):
+                if not quiet: print('UNKNOWN', os.path.basename(p), k)
+                rejected += 1; continue
+            pr = problems(en[k], v)
+            if pr:
+                if not quiet: print('REJECT', os.path.basename(p), k, pr, repr(v[:70]))
+                rejected += 1; continue
+            if tr.get(k) != v: tr[k] = v; applied += 1
+    return applied, rejected
+
+
 def rules(work):
     rs = list(DEFAULT_RULES); rp = os.path.join(work, 'rules.py')
     if os.path.exists(rp):
@@ -138,23 +169,23 @@ def main():
         tr.update(load(os.path.join(work, 'imported_uk.json'), {}))  # someone else's translation is the base, translators fill the gaps
         for p in sorted(glob.glob(os.path.join(work, 'out', 'b*.json'))):
             for x in load(p): tr[x['id']] = x['uk']
-        tr.update(overrides(work))  # manual / Studio fixes survive a re-merge
+        en = {u['key']: u['en'] for u in units}
+        rv, _ = apply_reviews(tr, en, review_files(work), quiet=True)  # editors / proofreaders / gender checkers survive a re-merge
+        for k in tr:
+            for rx, rep in rules(work): tr[k] = rx.sub(rep, tr[k])
+        tr.update(overrides(work))  # manual / Studio fixes survive a re-merge and win over everything
         tr = {u['key']: tr[u['key']] for u in units if u['key'] in tr}
         if os.path.exists(TR): shutil.copyfile(TR, TR.replace('.json', '.before_merge.json'))
         save(TR, tr); write_qa(work, units, tr)
         miss = [u['key'] for u in units if u['key'] not in tr]
-        print('translated', len(tr), 'of', len(units), '| missing', len(miss), miss[:15])
+        print('translated', len(tr), 'of', len(units), '| missing', len(miss), miss[:15], '| reviewer edits re-applied', rv)
     elif cmd == 'apply':
         rev = opt('--reviews'); bk = opt('--backup'); tr = load(TR); en = {u['key']: u['en'] for u in units}
         if bk: shutil.copyfile(TR, TR.replace('.json', f'.{bk}.json'))
-        applied = rejected = 0
-        for p in sorted(glob.glob(os.path.join(work, rev))) if rev else []:
-            for x in load(p):
-                k, v = x['id'], x['uk']
-                if k not in en: print('UNKNOWN', os.path.basename(p), k); rejected += 1; continue
-                pr = problems(en[k], v)
-                if pr: print('REJECT', os.path.basename(p), k, pr, repr(v[:70])); rejected += 1; continue
-                if tr.get(k) != v: tr[k] = v; applied += 1
+        nat = lambda p: [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', os.path.basename(p))]
+        applied, rejected = apply_reviews(tr, en, sorted(glob.glob(os.path.join(work, rev)), key=nat) if rev else [])
+        if rev and not any(os.path.normpath(rev).startswith(d) for d in REVIEW_DIRS):
+            print(f'WARNING: {rev} is not in {"/".join(REVIEW_DIRS)} — a later merge will not re-apply these edits')
         ruled = 0
         for k in tr:
             nv = tr[k]
