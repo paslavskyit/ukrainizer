@@ -1,0 +1,168 @@
+"""Тест сторінки ЇҐЄ Studio в Edge без вікна: редактор (Esc, переноси \\r\\n, чернетка), «Перевірка», усі вкладки.
+
+Запуск:  venv_uk\\Scripts\\python -I tools\\uitest.py [--shots ТЕКА]     Код виходу 0 і «OK» — усе гаразд.
+Працює з вигаданим проєктом у тимчасовій теці й окремим профілем Edge: ваших проєктів і браузера не зачіпає.
+"""
+import base64, json, os, shutil, socket, struct, subprocess, sys, tempfile, threading, time, urllib.request
+sys.dont_write_bytecode = True
+sys.stdout.reconfigure(encoding='utf-8')
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'studio'))
+import studio as S  # noqa: E402
+
+SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else None
+
+
+class Page:
+    """The smallest DevTools client: one page, commands one after another."""
+    def __init__(self, url):
+        host, path = url[5:].split('/', 1); name, port = host.split(':')
+        self.s = socket.create_connection((name, int(port)), timeout=30); self.f = self.s.makefile('rb'); self.n = 0; self.errors = []
+        self.s.sendall(f'GET /{path} HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: '
+                       f'{base64.b64encode(os.urandom(16)).decode()}\r\nSec-WebSocket-Version: 13\r\n\r\n'.encode())
+        while self.f.readline().strip(): pass
+
+    def cmd(self, method, **params):
+        self.n += 1; b = json.dumps({'id': self.n, 'method': method, 'params': params}).encode(); size = len(b)
+        head = bytes([128 | size]) if size < 126 else bytes([254]) + struct.pack('>H', size)
+        self.s.sendall(b'\x81' + head + b'\0\0\0\0' + b)
+        while True:
+            size = self.f.read(2)[1] & 127
+            if size == 126: size = struct.unpack('>H', self.f.read(2))[0]
+            elif size == 127: size = struct.unpack('>Q', self.f.read(8))[0]
+            d = json.loads(self.f.read(size))
+            if d.get('method') == 'Runtime.exceptionThrown':
+                x = d['params']['exceptionDetails']; self.errors.append(x.get('exception', {}).get('description') or x.get('text'))
+            if d.get('id') == self.n: return d.get('result', {})
+
+    def js(self, code):
+        r = self.cmd('Runtime.evaluate', expression=code, awaitPromise=True, returnByValue=True)
+        if 'exceptionDetails' in r: raise AssertionError(code + ' -> ' + str(r['exceptionDetails'].get('exception', {}).get('description')))
+        return r['result'].get('value')
+
+    def wait(self, code, what, sec=15):
+        end = time.time() + sec
+        while time.time() < end:
+            if self.js(f'!!({code})'): return
+            time.sleep(0.1)
+        raise AssertionError('не дочекалися: ' + what)
+
+    def key(self, key, vk):
+        for t in ('keyDown', 'keyUp'): self.cmd('Input.dispatchKeyEvent', type=t, key=key, code=key, windowsVirtualKeyCode=vk)
+
+    def size(self, w): self.cmd('Emulation.setDeviceMetricsOverride', width=w, height=900, deviceScaleFactor=1, mobile=False)
+
+    def shot(self, name):
+        if not SHOTS: return
+        os.makedirs(SHOTS, exist_ok=True)
+        with open(os.path.join(SHOTS, name + '.png'), 'wb') as f: f.write(base64.b64decode(self.cmd('Page.captureScreenshot')['data']))
+
+
+def put(p, x):
+    with open(p, 'w', encoding='utf-8') as f: json.dump(x, f, ensure_ascii=False)
+
+
+def test(pg, d):
+    tr = os.path.join(d, 'translation_uk.json'); count = lambda k: pg.js(f'CK.kinds.find(k=>k.key==="{k}").count')
+    pg.wait("typeof DET!=='undefined'&&DET", 'проєкт')
+
+    # editor: a line with \r\n is not "changed" when opened, Esc and the button undo, saving keeps \r\n
+    pg.js("setTab('editor')"); pg.wait('ED.rows.length===4', 'рядки'); pg.js("edOpen('a')"); pg.wait("ED.row&&ED.row.id==='a'", 'рядок a')
+    assert pg.js('ED.base.includes("\\r\\n")&&!edDirty()'), 'щойно відкритий рядок не змінено'
+
+    def typed(t):
+        pg.js("$('eduk').focus()"); pg.cmd('Input.insertText', text=t)
+        assert pg.js('edDirty()&&!$("edcancel").disabled'), 'текст уведено'
+    typed('X'); pg.key('Escape', 27); assert pg.js('!edDirty()'), 'Esc скасовує'
+    typed('X'); pg.js("$('edcancel').click()"); assert pg.js('!edDirty()&&!localStorage["draft:"+CUR]'), '«Скасувати» скасовує'
+    typed('!'); pg.js('edSave(false,false)'); pg.wait('!edDirty()', 'збереження')
+    with open(tr, encoding='utf-8') as f: assert json.load(f)['a'].count('\r\n') == 1, 'збереження лишає \\r\\n'
+    assert os.path.isdir(os.path.join(d, 'studio_backup')), 'копія перекладу перед першою правкою'
+
+    # draft: unsaved text survives a reload
+    pg.js("edOpen('b')"); pg.wait("ED.row&&ED.row.id==='b'", 'рядок b'); typed(' чернетка')
+    pg.js('CLOSING=true;window.old=1'); pg.cmd('Page.reload')
+    pg.wait("typeof window.old==='undefined'&&typeof DET!=='undefined'&&DET", 'перезавантаження')
+    pg.js("setTab('editor')"); pg.wait("ED.row&&ED.row.id==='b'&&$('eduk').value.endsWith(' чернетка')&&edDirty()", 'чернетку відновлено')
+    pg.key('Escape', 27); assert pg.js('!edDirty()&&!localStorage["draft:"+CUR]'), 'чернетку скасовано'
+
+    # «Перевірка»
+    pg.js("setTab('check')"); pg.wait('CK&&CK.items', 'перевірка')
+    assert count('tags') == 1, 'зламана змінна'
+    assert count('same') == 1, 'різний переклад того самого'
+    for w in (1024, 1440):
+        pg.size(w); time.sleep(0.2); pg.shot(f'check_{w}')
+        assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: немає горизонтальної прокрутки'
+        x = json.loads(pg.js('(()=>{const r=e=>document.querySelector(e).getBoundingClientRect(),t=r("#cltab"),o=r(".tools");return JSON.stringify([t.right,o.left,t.bottom,o.top])})()'))
+        assert x[0] <= x[1] or x[2] <= x[3], f'{w}px: вкладки не налазять на кнопки {x}'
+    pg.js('CKK="tags";ckDraw();ckOk(CK.items.findIndex(x=>x.kind==="tags"),document.querySelector("#page table button:last-child"))')
+    pg.wait('CK.kinds.find(k=>k.key==="tags").count===0', '«Це нормально»')
+    pg.js('CK=null;renderCheck()'); pg.wait('CK&&CK.items', 'повторна перевірка'); assert count('tags') == 0, 'рішення запам\'ятано'
+    pg.js('CKK="same";ckDraw();ckOpen(CK.items.findIndex(x=>x.kind==="same"))')
+    pg.wait("TAB==='editor'&&ED.row&&['b','c'].includes(ED.row.id)", '«Виправити» відкриває рядок')
+
+    # find and replace: preview, replace, take it back; the history brings an old text back into the field
+    pg.js("setTab('overview');setTab('editor')"); pg.wait("ED.info&&ED.row", 'редактор')
+    if pg.js('edDirty()'): pg.key('Escape', 27)
+    pg.js("rpOpen();$('rp-f').value='їх';$('rp-r').value='усіх';rpFind()"); pg.wait('RP.length===2', 'знайдено рядки'); pg.shot('replace')
+    pg.js('rpDo()'); pg.wait('RPUNDO.length===2', 'замінено')
+    with open(tr, encoding='utf-8') as f: x = json.load(f); assert (x['b'], x['c']) == ('Убити усіх', 'Убийте усіх'), x
+    pg.js('rpDo()'); pg.wait('!RPUNDO.length&&!RP.length', 'заміну скасовано')
+    with open(tr, encoding='utf-8') as f: assert json.load(f)['b'] == 'Убити їх', 'скасування заміни'
+    pg.js("rpStale();$('rp-f').value='значення';$('rp-r').value='';rpFind()"); pg.wait('RP.length===1', 'порожній рядок')
+    assert pg.js('RP[0].bad.length>0&&!RP[0].on&&$("rp-do").disabled'), 'рядок, що зламається, не позначено'
+    pg.js("closeM('m-rep');ED.q='';edOpen('b',true)"); pg.wait("ED.row.id==='b'&&ED.row.history.some(h=>h.old==='Убити усіх')", 'історія')
+    pg.js("edPut('Убити усіх')"); assert pg.js('edDirty()'), 'варіант з історії в полі'
+    pg.key('Escape', 27); assert pg.js('!edDirty()'), 'Esc'
+
+    for t in ('overview', 'strings', 'check', 'cost', 'release', 'claude', 'editor'):
+        pg.js(f"setTab('{t}')"); time.sleep(0.6); pg.shot(t)
+    assert not pg.errors, 'помилки на сторінці: ' + '; '.join(pg.errors)
+
+
+def main():
+    edge = next((e for e in S.EDGE if os.path.exists(e)), None)
+    if not edge: print('Edge не знайдено — тест пропущено'); return
+    tmp = tempfile.mkdtemp(prefix='ukr_uitest_'); pr = None
+    try:
+        S.ROOT = tmp; d = os.path.join(tmp, 'T_UA'); os.makedirs(d)
+        put(os.path.join(d, 'project.json'), {'game_path': tmp, 'title': 'Тестова гра'})
+        put(os.path.join(d, 'units.json'), [{'key': 'a', 'en': 'One\r\nTwo'}, {'key': 'b', 'en': 'Kill them'},
+                                            {'key': 'c', 'en': 'Kill them'}, {'key': 'v', 'en': 'Value {0}'}])
+        put(os.path.join(d, 'translation_uk.json'), {'a': 'Один\r\nДва', 'b': 'Убити їх', 'c': 'Убийте їх', 'v': 'Значення'})
+        S.client_bye = lambda cid: None  # a reload must not stop the test's own server
+        srv = S.Server(('127.0.0.1', 0), S.H); threading.Thread(target=srv.serve_forever, daemon=True).start()
+        prof = os.path.join(tmp, 'edge')
+        pr = subprocess.Popen([edge, '--headless=new', '--remote-debugging-port=0', f'--user-data-dir={prof}', '--inprivate',
+                               '--disable-extensions', '--disable-sync', '--no-first-run', '--no-default-browser-check',
+                               f'http://127.0.0.1:{srv.server_port}/'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        port, page = os.path.join(prof, 'DevToolsActivePort'), None
+        for _ in range(150):
+            time.sleep(0.2)
+            if not os.path.exists(port): continue
+            try:
+                with open(port) as f: n = f.readline().strip()
+                tabs = json.load(urllib.request.urlopen(f'http://127.0.0.1:{n}/json', timeout=5))
+                page = next((t for t in tabs if t['type'] == 'page' and f':{srv.server_port}/' in t['url']), None)
+            except (OSError, ValueError): pass
+            if page: break
+        assert page, 'Edge не відкрив сторінку'
+        pg = Page(page['webSocketDebuggerUrl'])
+        for c in ('Runtime.enable', 'Page.enable'): pg.cmd(c)
+        pg.size(1440)
+        try: test(pg, d)
+        except AssertionError:
+            pg.shot('fail'); print('помилки на сторінці:', pg.errors); raise
+        finally:
+            try: pg.cmd('Browser.close')
+            except (OSError, IndexError, ValueError): pass
+        print('OK')
+    finally:
+        if pr:
+            try: pr.wait(5)
+            except subprocess.TimeoutExpired: pr.kill()
+        if S.SPELL.p: S.SPELL.p.kill()
+        time.sleep(0.5); shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == '__main__': main()

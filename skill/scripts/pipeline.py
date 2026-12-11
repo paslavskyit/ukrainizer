@@ -8,12 +8,15 @@ Work dir layout (WORK = folder with units.json):
   units.json  auto.json  batches/bNN.json  out/bNN.json  translation_uk.json  overrides.json  rules.py  qa.json
   imported_uk.json  (someone else's finished translation, import_l10n.py)
 
-  python -I pipeline.py batches   <WORK> <N> [--missing]     # weight-balanced (words+3/line) translator batches; auto-fills strings w/o words
+  python -I pipeline.py batches   <WORK> <N> [--missing] [--no-memory]  # weight-balanced (words+3/line) translator batches;
+                                                             # auto-fills strings w/o words and common UI labels (memory.py);
+                                                             # bNN.terms.txt = video-game dictionary terms of the batch (terms.py)
                                                              # --missing: only lines still empty in translation_uk.json (after an import)
   python -I pipeline.py merge     <WORK>                     # auto.json + imported_uk.json + out/b*.json + reviewers' edits
                                                              # (review_out -> proof_out -> gender_out) + rules.py + overrides -> translation_uk.json
   python -I pipeline.py apply     <WORK> [--reviews "review_out/*.json"] [--backup v2]
                                                              # validated review edits -> translation_uk.json -> rules.py -> overrides.json
+  python -I pipeline.py check     <WORK> <out-file.json>     # helpers' self-check before handing in: ids, tags, dictionary, Russianisms
   python -I pipeline.py qa        <WORK>                     # regenerate qa.json = [{id,en,<refs>,uk}] for qa_check.py / rusisms.py
   python -I pipeline.py split     <WORK> <prefix> <N> [--fields id,en,pl,ru,uk] [--min-words 3] [--gendered]
                                                              # review/proof/gender files <prefix>/<prefix>N.json from current text
@@ -25,9 +28,10 @@ merge re-applies every reviewer file in stage order (REVIEW_DIRS; files inside a
 proof10), so re-merging never loses editors', proofreaders' or gender checkers' work (it used to keep only overrides).
 Run each stage's split AFTER the previous stage is applied, so its reviewers see the current text.
 """
-import glob, json, os, re, shutil, sys, time
+import glob, json, os, re, shutil, subprocess, sys, tempfile, time
 
 sys.stdout.reconfigure(encoding='utf-8')
+HERE = os.path.dirname(os.path.abspath(__file__))
 PH = re.compile(r'\{[^}]*\}|<[^>]*>|%(?:\d+\$)?[sdifuvx](?![A-Za-zА-Яа-яІіЇїЄєҐґ])|\[\[[^\]]*\]\]|\\n')
 # default global rule: full stop goes after the closing quote; ? ! ... stay inside
 DEFAULT_RULES = [(re.compile(r'(?<!\.)\.»(?=\s*(?:\n|$))'), '».')]
@@ -71,6 +75,54 @@ def save(p, data):
         try: os.replace(tmp, p); return
         except PermissionError: time.sleep(0.1)
     os.remove(tmp); raise OSError(f'Файл {os.path.basename(p)} зайнятий іншою програмою — спробуйте ще раз')
+
+
+def save_rows(p, rows):
+    """Helpers' input: a JSON array, one compact row per line, no empty fields — a third fewer tokens than indented JSON."""
+    os.makedirs(os.path.dirname(os.path.abspath(p)), exist_ok=True)
+    with open(p, 'w', encoding='utf-8') as f:
+        f.write('[\n' + ',\n'.join(json.dumps({k: v for k, v in r.items() if v not in ('', None, [])}, ensure_ascii=False) for r in rows) + '\n]\n')
+
+
+def main_ref(u):
+    """The line's best reference only (pl > cs > ru): the others would only cost tokens. Gender checks get all of them."""
+    return next(({l: u[l]} for l in REFS if u.get(l)), {})
+
+
+def memory():
+    """The shared UI memory module + data (memory.py)."""
+    if HERE not in sys.path: sys.path.insert(0, HERE)  # python -I does not add the script's folder
+    import memory as M
+    return M, M.load()
+
+
+def check(work, path):
+    """Everything a helper must verify in its output, in one call (so that nobody writes such a script again)."""
+    en = {str(u['key']): u['en'] for u in load(os.path.join(work, 'units.json'))}; bad = 0
+    rows = load(path)
+    if rows is None: print('NO FILE', path); return 1
+    src = os.path.join(work, 'batches', os.path.basename(path))
+    if os.path.basename(os.path.dirname(os.path.abspath(path))) == 'out' and os.path.exists(src):
+        want, got = [str(x['id']) for x in load(src)], [str(x.get('id')) for x in rows]
+        miss = [k for k in want if k not in set(got)]; dup = sorted({k for k in got if got.count(k) > 1})
+        for name, ks in (('MISSING', miss), ('DUPLICATE', dup)):
+            if ks: print(name, len(ks), ks[:20]); bad += len(ks)
+    ok = []
+    for x in rows:
+        k, v = str(x.get('id')), x.get('uk')
+        if k not in en: print('UNKNOWN id', k); bad += 1; continue
+        pr = ['empty'] if not isinstance(v, str) or (not v.strip() and en[k].strip()) else problems(en[k], v)
+        if pr: print('BAD', k, ', '.join(pr), '|', repr(en[k][:60]), '->', repr(str(v)[:60])); bad += 1
+        if isinstance(v, str): ok.append({'id': k, 'uk': v})
+    print(f'{len(rows)} lines, {bad} errors (fix them all)\n--- to review by eye:')
+    with tempfile.TemporaryDirectory() as t:
+        p = os.path.join(t, 'x.json'); save(p, ok); hun = os.path.join(HERE, '..', '..', 'dicts', 'uk_UA', 'uk_UA')
+        for title, args in (('Russianisms (many false hits)', ['rusisms.py', p, '4']),
+                            ('Dictionary', ['spellcheck_uk.py', p] + (['--hunspell', hun] if os.path.exists(hun + '.dic') else []))):
+            r = subprocess.run([sys.executable, '-I', os.path.join(HERE, args[0]), *args[1:]], capture_output=True, encoding='utf-8', errors='replace')
+            out = r.stdout if r.returncode == 0 else f'FAILED (run with venv_uk): {r.stderr.strip().splitlines()[-1:]}'
+            print(f'## {title}\n' + out.split('\n## MARKED')[0].strip()[:6000])
+    return 1 if bad else 0
 
 
 def overrides(work):
@@ -146,26 +198,35 @@ def write_qa(work, units, tr):
 
 
 def main():
-    if len(sys.argv) < 3 or sys.argv[1] not in ('batches', 'merge', 'apply', 'qa', 'split'):
+    if len(sys.argv) < 3 or sys.argv[1] not in ('batches', 'merge', 'apply', 'qa', 'split', 'check'):
         print(__doc__); return
     cmd, work = sys.argv[1], sys.argv[2]
     U = os.path.join(work, 'units.json'); TR = os.path.join(work, 'translation_uk.json')
+    if cmd == 'check': sys.exit(check(work, sys.argv[3]))
     units = load(U); rf = ref_langs(units)
     if cmd == 'batches':
         print('reference localizations:', ', '.join(rf) or 'NONE', '' if 'pl' in rf or not rf else '(no Polish — fallback)')
-        missing = flag('--missing'); n = int(sys.argv[3]); auto, todo = {}, []
+        missing = flag('--missing'); use_mem = not flag('--no-memory'); n = int(sys.argv[3]); auto, todo = {}, []
         have = {k for k, v in (load(TR, {}) or {}).items() if str(v).strip()} if missing else set()
+        M, mem = memory(); import terms as T; MEM = os.path.join(work, 'mem.json')
+        known = load(MEM, {}) if missing else {}  # a later --missing run keeps what the memory filled before
         for x in units:
             if not re.search(r'[A-Za-zÀ-ÿ]{2,}', x['en']): auto[x['key']] = x['en']
-            elif x['key'] not in have: todo.append(x)  # already translated (imported) lines go to review, not to translators
+            elif x['key'] in have: pass
+            elif use_mem and M.auto(mem, x['en']): known[x['key']] = M.auto(mem, x['en'])
+            else: todo.append(x)  # already translated (imported) lines go to review, not to translators
         if missing: print('already translated, skipped:', len(have))
         for i, b in enumerate(chunks(todo, n), 1):
-            save(os.path.join(work, 'batches', f'b{i:02d}.json'), [{'id': x['key'], 'en': x['en'], **{l: x.get(l, '') for l in rf}} for x in b])
+            save_rows(os.path.join(work, 'batches', f'b{i:02d}.json'),
+                      [{'id': x['key'], 'en': x['en'], **main_ref(x), 'mem': use_mem and M.hint(mem, x['en']) or None} for x in b])
+            with open(os.path.join(work, 'batches', f'b{i:02d}.terms.txt'), 'w', encoding='utf-8') as f:
+                f.write('\n'.join(T.report(b)) + '\n')  # only the dictionary terms this batch has
             print(f'b{i:02d}', len(b), 'lines', sum(len(x['en'].split()) for x in b), 'words')
-        save(os.path.join(work, 'auto.json'), auto); os.makedirs(os.path.join(work, 'out'), exist_ok=True)
-        print('auto-filled', len(auto), '| to translate', len(todo), '| words', sum(len(x['en'].split()) for x in todo))
+        save(os.path.join(work, 'auto.json'), auto); save(MEM, known); os.makedirs(os.path.join(work, 'out'), exist_ok=True)
+        print('auto-filled', len(auto), '| from shared memory', len(known), '| to translate', len(todo), '| words', sum(len(x['en'].split()) for x in todo))
     elif cmd == 'merge':
         tr = dict(load(os.path.join(work, 'auto.json'), {}))
+        tr.update(load(os.path.join(work, 'mem.json'), {}))  # common UI labels; everything below wins over them
         tr.update(load(os.path.join(work, 'imported_uk.json'), {}))  # someone else's translation is the base, translators fill the gaps
         for p in sorted(glob.glob(os.path.join(work, 'out', 'b*.json'))):
             for x in load(p): tr[x['id']] = x['uk']
@@ -201,17 +262,18 @@ def main():
         write_qa(work, units, load(TR)); print('qa.json written')
     elif cmd == 'split':
         pre, n = sys.argv[3], int(sys.argv[4])
-        fields = (opt('--fields', ','.join(('id', 'en') + rf + ('uk',)))).split(',')
-        minw = int(opt('--min-words', '0')); gend = flag('--gendered')
+        fields = opt('--fields'); minw = int(opt('--min-words', '0')); gend = flag('--gendered')
+        fields = fields and fields.split(',')
         tr = load(TR); auto = load(os.path.join(work, 'auto.json'), {})
         items = []
         for u in units:
             if u['key'] in auto or len(u['en'].split()) < minw: continue
             row = {'id': u['key'], 'en': u['en'], **{l: u.get(l, '') for l in rf}, 'uk': tr.get(u['key'], '')}
             if gend and not any(gendered(row[f]) for f in ('uk',) + rf): continue
-            items.append({f: row[f] for f in fields if f in row})
+            if not fields and not gend: row = {'id': row['id'], 'en': row['en'], **main_ref(u), 'uk': row['uk']}
+            items.append({f: row[f] for f in fields or row if f in row})
         for i, b in enumerate(chunks(items, n), 1):
-            save(os.path.join(work, pre, f'{pre}{i}.json'), b)
+            save_rows(os.path.join(work, pre, f'{pre}{i}.json'), b)
             print(f'{pre}{i}', len(b), 'lines', b[0]['id'], '->', b[-1]['id'])
         os.makedirs(os.path.join(work, pre + '_out'), exist_ok=True)
     else:

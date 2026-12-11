@@ -214,6 +214,11 @@ html.acrylic button.cltab:not(.on){background:rgba(74,141,255,.11)}html.acrylic 
 <div class="imgrid"><label>Автор перекладу<input id="imp-author" placeholder="необов'язково"></label><label>Звідки (посилання)<input id="imp-url" placeholder="необов'язково"></label></div>
 <div class="banner warn" style="margin:0"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg><span>Переклад чужий: перш ніж викладати виправлену версію, домовтеся з автором і вкажіть його в описі.</span></div></div>
 <div class="ft"><button class="ghost" onclick="closeM('m-imp')">Скасувати</button><button class="primary" id="imp-go" onclick="impGo(this)" disabled><svg class="ic" viewBox="0 0 24 24"><path d="M5 8l4 4-4 4M11 17h8"/></svg>Додати й перевірити з Claude</button></div></div></div>
+<div class="modal" id="m-rep"><div class="dlg"><div class="hd"><h2>Знайти й замінити</h2><button class="ghost iconly" onclick="closeM('m-rep')" title="Закрити"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="bd"><div class="rowflex" style="flex-wrap:wrap;margin-bottom:8px"><input id="rp-f" placeholder="Що знайти в перекладі" style="flex:1;min-width:180px" spellcheck="false" autocomplete="off" oninput="rpStale()" onkeydown="if(event.key==='Enter')rpFind()"><input id="rp-r" placeholder="На що замінити" style="flex:1;min-width:180px" spellcheck="false" autocomplete="off" oninput="rpStale()" onkeydown="if(event.key==='Enter')rpFind()"><button id="rp-go" onclick="rpFind()">Знайти</button></div>
+<div class="rowflex small" style="margin-bottom:10px;flex-wrap:wrap"><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" style="margin:0" id="rp-w" checked onchange="rpStale()"> ціле слово</label><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" style="margin:0" id="rp-c" onchange="rpStale()"> зважати на великі й малі літери</label><span class="muted">Відмінки не змінюються: кожну форму слова замінюйте окремо.</span></div>
+<div id="rp-list"></div></div>
+<div class="ft"><span class="muted small" id="rp-n" style="margin-right:auto"></span><button class="ghost" onclick="closeM('m-rep')">Закрити</button><button class="primary" id="rp-do" onclick="rpDo(this)" disabled>Замінити</button></div></div></div>
 <div class="modal" id="m-img" onclick="closeM('m-img')"><img id="img-big" style="max-width:94vw;max-height:90vh;border-radius:12px"></div>
 <div class="toast" id="toast"></div>
 
@@ -293,7 +298,7 @@ const LIVE_TABS=new Set(["overview","strings","release"]);
 let POLLING=false,REFRESHING=false,PLIST_AT=0;
 async function poll(){if(POLLING)return;POLLING=true;try{await poll1();}finally{POLLING=false;}}
 async function poll1(){if(document.hidden){if(ACRYLIC)try{ACT=await api("/api/activity_all");taskbar();winTitle();}catch(e){}return;}  // the taskbar bar keeps going while minimized
- try{ACT=await api("/api/activity_all");taskbar();
+ try{ACT=await api("/api/activity_all");taskbar();online(true);
   if(Object.keys(ACT).some(id=>!PROJECTS.some(p=>p.id===id))&&Date.now()-PLIST_AT>30e3){PLIST_AT=Date.now();PROJECTS=await api("/api/projects");renderSide();}  // a new project folder
   PROJECTS.forEach(p=>{const x=ACT[p.id];if(x&&x.status)p.status=x.status;const e=$("pill-"+p.id);if(e)e.outerHTML=pillHTML(p).replace('<span class="pill','<span id="pill-'+p.id+'" class="pill');});
   if(CUR&&DET){const id=CUR,r=await api("/api/activity?id="+encodeURIComponent(id));if(id!==CUR||!DET)return;
@@ -303,9 +308,13 @@ async function poll1(){if(document.hidden){if(ACRYLIC)try{ACT=await api("/api/ac
    if(TAB==="editor")edInfo();  // the editor is never re-rendered by polling — it would lose what is being typed
    else if(TAB==="claude")clBar();  // nor the terminal
    else if(LIVE_TABS.has(TAB)&&!REFRESHING&&(r.ver&&r.ver!==DET.ver||LAST_SIG&&sig!==LAST_SIG)){if(typing)return;refreshDetails(true);}  // typing: next round
-   LAST_SIG=sig;}}catch(e){}}
+   LAST_SIG=sig;}}catch(e){if(e instanceof TypeError)online(false);}}
+let OFF=0;  // polls in a row the server did not answer
+function online(ok){OFF=ok?0:OFF+1;let b=$("offline");if(OFF<3){if(b)b.remove();return;}if(b)return;
+ b=document.createElement("div");b.id="offline";b.className="banner warn";b.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99;max-width:90vw";
+ b.innerHTML=`${I.warn}<span>${APP} не відповідає. Закрийте вікно й запустіть її знову: незбережений текст рядка відновиться.</span>`;document.body.appendChild(b);}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll();});  // back from another window: fresh at once
-const RENDER={overview:()=>renderOverview(),strings:()=>renderStrings(),editor:()=>renderEditor(),claude:()=>renderClaude(),cost:()=>renderCost(),release:()=>renderRelease()};
+const RENDER={overview:()=>renderOverview(),strings:()=>renderStrings(),editor:()=>renderEditor(),check:()=>renderCheck(),claude:()=>renderClaude(),cost:()=>renderCost(),release:()=>renderRelease()};
 async function refreshDetails(soft){if(!CUR)return;const id=CUR;REFRESHING=true;
  try{const m=$("main"),y=m.scrollTop,d=await api("/api/project?id="+encodeURIComponent(id));if(id!==CUR)return;DET=d;
   if(TAB==="claude"){renderLive();clBar();return;}
@@ -339,7 +348,7 @@ function renderMain(keepHero){const d=DET,p=d.project,st=d.stats,im=d.images;
   ${im.logo?fadeImg(im.logo,"logo"):`<h1>${esc(p.title)}</h1>`}
   <div class="chips"><span class="chip">Рушій: <b>${esc(shortEng(p.engine)||"?")}</b></span><span class="chip">${esc((p.store||"").toUpperCase()||"тека")}${d.build?` · збірка <b>${esc(d.build)}</b>`:""}</span><span class="chip"><b>${w}</b></span></div></div></div>
  <div id="livebox"></div><div class="stepsbox" id="stepsbox" ${TAB==="editor"||TAB==="claude"?'style="display:none"':""}></div>
- <div class="toolbar"><div class="tabs" role="tablist">${[["overview","Огляд"],["strings","Прогрес"],["editor","Редактор"],["cost","Витрати"],["release","Реліз"]].map(([k,t])=>`<button class="tab ${TAB===k?"on":""}" role="tab" aria-selected="${TAB===k}" onclick="setTab('${k}')">${t}</button>`).join("")}</div>
+ <div class="toolbar"><div class="tabs" role="tablist">${[["overview","Огляд"],["strings","Прогрес"],["editor","Редактор"],["check","Перевірка"],["cost","Витрати"],["release","Реліз"]].map(([k,t])=>`<button class="tab ${TAB===k?"on":""}" role="tab" aria-selected="${TAB===k}" onclick="setTab('${k}')">${t}</button>`).join("")}</div>
   <span class="tabsep"></span>${clTabHTML()}
   <div class="tools"><button class="ghost" onclick="openDir('game',this)" title="Відкрити теку гри в Провіднику">${I.folder}<span class="tl">Гра</span></button><button class="ghost" onclick="openDir('project',this)" title="Відкрити робочу теку проєкту">${I.folder}<span class="tl">Проєкт</span></button>
   <button class="ghost" onclick="copy(DET.claude)" title="Скопіювати запит для Claude Code: ${esc(d.claude)}">${I.term}<span class="tl">Команда для Claude</span></button><button class="ghost" onclick="busy(this,refreshDetails)" title="Перечитати дані проєкту">${I.refresh}<span class="tl">Оновити</span></button></div></div>
@@ -373,6 +382,7 @@ function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats,ov=d.over
    <div class="small muted" style="margin-top:5px">${fmt(st.tr_lines)} з ${fmt(st.lines||0)} рядків · ${fmt(st.words||(st.quick&&st.quick.words)||0)} англ. слів${ov.draft&&!ov.editable?" · чернетки":""}</div>`:`<div class="muted">Обсяг порахує Claude на етапі аналізу.</div>`}</div>`;
  const tQ=`<div class="card"><h3>Якість</h3>${st.lines?line("Неперекладені",fmt(c.todo||0),c.todo?"edGoFilter('todo')":"",c.todo?"warn":"ok")
    +line("З попередженнями",fmt(c.warn||0),c.warn?"edGoFilter('warn')":"",c.warn?"warn":"ok")
+   +line("Усі перевірки","відкрити","setTab('check')")
    +line("Змінено на перевірках",fmt(c.reviewed||0),c.reviewed?"edGoFilter('reviewed')":"")
    +line("Ручні виправлення",fmt(c.overrides||0),c.overrides?"edGoFilter('overrides')":""):`<div class="muted small">З'явиться, коли будуть рядки.</div>`}</div>`;
  const tR=`<div class="card"><h3>Реліз</h3>${pk?`<div class="big">v${esc(pk.version||"?")}</div><div class="small muted">${new Date(pk.mtime*1000).toLocaleDateString("uk-UA")} · ${pk.outdated?'<span class="warn">гра оновилася після релізу</span>':'<span class="ok">збірка гри та сама</span>'}</div>
@@ -411,6 +421,43 @@ function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats,ov=d.over
   <div class="ovgrid2">${game}${glos}</div>
   ${d.import&&d.import.error?`<div class="banner warn">${I.warn}<span>Чужу локалізацію не вдалося прочитати: ${esc(d.import.error)}</span></div>`:""}
   <div class="ovgrid2">${impCard}${files}${cover}</div>`);}
+/* find and replace: nothing is written before the user has seen every line and pressed «Замінити»; one click takes it back */
+let RP=[],RPUNDO=[],rpSeq=0;
+function rpOpen(){if(edDirty())return toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни");if(!ED.info||!ED.info.editable)return toast("Переклад ще не зібрано — замінювати нічого");
+ const s=String(getSelection()).trim();if(s&&s.length<60&&!s.includes("\n"))$("rp-f").value=s;rpStale();$("m-rep").classList.add("on");$("rp-f").focus();$("rp-f").select();}
+function rpStale(){rpSeq++;RP=[];RPUNDO=[];$("rp-list").innerHTML="";$("rp-n").textContent="";$("rp-do").disabled=true;$("rp-do").textContent="Замінити";}
+async function rpFind(){rpStale();const f=$("rp-f").value;if(!f)return;const my=rpSeq;
+ try{const r=await busy($("rp-go"),()=>api("/api/replace/find",{id:CUR,find:f,repl:$("rp-r").value,case:$("rp-c").checked,word:$("rp-w").checked}));if(my!==rpSeq)return;
+  RP=r.items.map(x=>({...x,on:!x.bad.length}));
+  $("rp-list").innerHTML=RP.length?`<table>${RP.map((x,i)=>{const[o,n]=diffHL(x.old,x.new);return `<tr><td style="width:1%"><input type="checkbox" ${x.on?"checked":""} onchange="RP[${i}].on=this.checked;rpCount()"></td><td class="small"><div class="muted">${esc(x.en)}</div><div>${o}</div><div>${n}</div>${x.bad.length?`<div class="warn">${esc(x.bad.join("; "))}</div>`:""}</td></tr>`;}).join("")}</table>`:`<span class="muted">Такого в перекладі немає${$("rp-w").checked?" — спробуйте без «ціле слово»":""}.</span>`;
+  RP.total=r.total;rpCount();}catch(e){toast(e.message);}}
+function rpCount(){const n=RP.filter(x=>x.on).length;$("rp-do").disabled=!n;$("rp-do").textContent=n?`Замінити (${fmt(n)})`:"Замінити";$("rp-n").textContent=RP.length?`Знайдено рядків: ${fmt(RP.total)}${RP.total>RP.length?`, показано перші ${fmt(RP.length)}`:""}`:"";}
+async function rpDo(btn){const undo=RPUNDO.length>0,items=undo?RPUNDO:RP.filter(x=>x.on).map(x=>({k:x.id,base:x.old,uk:x.new}));if(!items.length)return;$("rp-do").disabled=true;
+ let r;try{r=await api("/api/replace",{id:CUR,items});}catch(e){toast(e.message);$("rp-do").disabled=false;return;}
+ rpStale();$("rp-list").innerHTML=`<div class="banner">${I.check}<span>${undo?"Повернуто":"Замінено"} рядків: ${fmt(r.saved.length)}.${r.conflicts?` Пропущено ${fmt(r.conflicts)}: їх тим часом змінено.`:""}${undo?"":" Щоб зміни потрапили в гру, перезберіть мод."}</span></div>`;
+ if(!undo&&r.saved.length){RPUNDO=r.saved.map(x=>({k:x.id,base:x.new,uk:x.old}));$("rp-do").textContent="Скасувати цю заміну";$("rp-do").disabled=false;}
+ if(TAB==="editor")edLoad(true,ED.sel,true);}
+/* ---------------------------------------------------------------- «Перевірка»: what looks wrong in the whole translation */
+let CK=null,CKK="";  // CK: last answer of /api/quality, CKK: the kind shown
+async function renderCheck(){const id=CUR;if(!CK||CK.id!==id){CK=null;$("page").innerHTML=`<div class="card"><span class="spin"></span> Перевіряю весь переклад…</div>`;}else ckDraw();
+ try{const r=await api("/api/quality?id="+encodeURIComponent(id));if(CUR!==id||TAB!=="check")return;CK={...r,id};ckDraw();}
+ catch(e){if(CUR===id&&TAB==="check")$("page").innerHTML=`<div class="banner warn">${I.warn}<span>${esc(e.message)}</span></div>`;}}
+const CKH={tags:"Гра може показати такий рядок неправильно. Варто виправити перед релізом.",spell:"Описка, русизм, неправильна форма — або вигадане слово гри. Імена з великої літери тут не показано.",
+ rus:"Бувають хибні збіги: дивіться очима.",same:"Однаковий англійський напис перекладено по-різному. Часом так і треба (рід, контекст).",long:"Короткі написи, помітно довші за оригінал: чи влізуть у кнопку?"};
+function ckDraw(){const K=CK.kinds;if(!K.some(k=>k.key===CKK))CKK=(K.find(k=>k.count)||K[0]).key;
+ const all=CK.items.filter(x=>x.kind===CKK),L=all.filter(x=>!x.ok),hid=all.length-L.length,tot=K.reduce((a,k)=>a+k.count,0),n=K.find(k=>k.key===CKK).count;
+ const mark=(s,w)=>CKK==="spell"||CKK==="rus"?hlq(s,w):esc(s);
+ const row=x=>{const i=CK.items.indexOf(x);return `<tr><td style="width:22%"><b style="font-weight:600;word-break:break-word">${esc(x.label)}</b>${x.note?`<div class="small muted">${esc(x.note)}</div>`:""}${x.n>1&&CKK!=="same"?`<div class="small muted">${fmt(x.n)} ${plural(x.n,"рядок","рядки","рядків")}</div>`:""}</td>
+  <td class="small">${x.rows.slice(0,CKK==="same"?4:2).map(r=>`<div style="margin-bottom:4px"><div class="muted">${esc(r.en)}</div><div>${mark(r.uk,x.label)}</div></div>`).join("")}</td>
+  <td style="width:1%;white-space:nowrap"><button class="ghost" onclick="ckOpen(${i})">${I.edit}Виправити</button><button class="ghost" onclick="ckOk(${i},this)" title="Більше не показувати${x.sum?", поки текст не зміниться":""}">${I.check}Це нормально</button></td></tr>`;};
+ $("page").innerHTML=`<div class="rowflex" style="margin-bottom:12px;flex-wrap:wrap">${K.map(k=>`<button class="${k.key===CKK?"primary":"ghost"}" onclick="CKK='${k.key}';ckDraw()">${esc(k.name)} · ${k.key==="spell"&&!CK.dict?"—":fmt(k.count)}</button>`).join("")}</div>
+ ${!tot&&CK.dict?`<div class="banner">${I.check}<span>Усе переглянуто, нових зауважень немає.</span></div>`:""}${CKK==="spell"&&!CK.dict?`<div class="banner warn">${I.warn}<span>Словник недоступний — запустіть setup.bat.</span></div>`:""}
+ <div class="card"><div class="muted small" style="margin-bottom:8px">${CKH[CKK]}${hid?` Позначено нормальним: ${fmt(hid)} <a href="#" onclick="ckBack();return false" style="color:inherit">повернути</a>.`:""}${n>L.length?` Показано перші ${fmt(L.length)} з ${fmt(n)}.`:""}</div>
+  ${L.length?`<table>${L.map(row).join("")}</table>`:n?"":`<span class="ok">✓ Тут усе гаразд</span>`}</div>`;}
+function ckOpen(i){const x=CK.items[i],r=x.rows[0];ED.g="";ED.f="all";ED.q=x.kind==="spell"||x.kind==="rus"?x.label:x.kind==="same"?r.en:r.id;ED.sel=r.id;TAB="editor";renderMain(true);}
+async function ckOk(i,btn){const x=CK.items[i];try{await busy(btn,()=>api("/api/quality/ok",{id:CK.id,kind:x.kind,key:x.key,sum:x.sum}));}catch(e){toast(e.message);return;}
+ x.ok=true;CK.kinds.find(k=>k.key===x.kind).count--;if(TAB!=="check")return;const m=$("main"),y=m.scrollTop;ckDraw();m.scrollTop=y;}
+async function ckBack(){try{for(const x of CK.items.filter(x=>x.ok&&x.kind===CKK))await api("/api/quality/ok",{id:CK.id,kind:x.kind,key:x.key,on:false});}catch(e){toast(e.message);}renderCheck();}
 function edGoFilter(f){ED.g="";ED.q="";ED.f=f;ED.sel=null;TAB="editor";renderMain(true);}
 function buildPrompt(){const p=DET.project;return `Використай скіл ukrainizer для гри «${p.title}»: я виправив рядки в ${APP} (журнал ${p.dir}\\studio_edits.jsonl; правки вже в translation_uk.json і overrides.json). Перевір їх (QA, словник, русизми), перезбери й встанови мод.`;}
 
@@ -446,9 +493,10 @@ function renderEditor(){
   <div class="edbar"><div class="srch"><input id="edq" placeholder="Пошук англійською, українською або за ключем…" autocomplete="off" spellcheck="false" value="${esc(ED.q)}" oninput="edQ()" onkeydown="edQKey(event)">
    <button class="ghost iconly srbtn" title="Шукати" onmousedown="event.preventDefault()" onclick="$('edq').focus();edSearch()">${I.search}</button></div>
    <select id="edf" onchange="ED.f=this.value;ED.q=$('edq').value;edLoad(true,ED.sel)"></select><select id="edg" onchange="ED.g=this.value;ED.q=$('edq').value;edLoad(true,ED.sel)" style="max-width:240px"></select>
-   <span class="muted small" id="edcount"></span></div>
+   <span class="muted small" id="edcount"></span><button class="ghost" style="margin-left:auto" onclick="rpOpen()" title="Знайти й замінити в усьому перекладі (Ctrl+H)">${I.edit}Замінити…</button></div>
   <div id="edinfo"></div>
   <div class="edbody" id="edbody"><div class="edlist" id="edlist" onscroll="edScroll(this)"></div><div class="edpane" id="edpane"><div class="empty muted">Оберіть рядок зліва</div></div></div></div>`;
+ DRAFT=edDraft();if(DRAFT){ED.sel=DRAFT.k;ED.q="";$("edq").value="";}
  edLoad(true,ED.sel);}
 async function edLoad(reset,keep,quiet){if(!reset&&(ED.loading||ED.rows.length>=ED.total))return;const seq=++ED.seq;ED.loading=true;
  if(reset){ED.off=0;if(!quiet)$("edlist").innerHTML=`<div class="muted small" style="padding:12px"><span class="spin"></span> Завантажую рядки…</div>`;}
@@ -462,7 +510,7 @@ async function edLoad(reset,keep,quiet){if(!reset&&(ED.loading||ED.rows.length>=
   edInfo();
   const L=$("edlist");if(reset){L.innerHTML=ED.rows.map(edRowHTML).join("")||`<div class="muted small" style="padding:14px">Нічого не знайдено</div>`;L.scrollTop=0;}
   else L.insertAdjacentHTML("beforeend",r.rows.map(edRowHTML).join(""));
-  if(reset){const k=keep&&ED.rows.some(x=>x.id===keep)?keep:(ED.rows[0]||{}).id;
+  if(reset){const k=keep&&(ED.rows.some(x=>x.id===keep)||DRAFT&&DRAFT.k===keep)?keep:(ED.rows[0]||{}).id;
    if(k&&!edDirty())edOpen(k,true);else if(!k&&!edDirty()){ED.sel=null;ED.row=null;$("edpane").innerHTML=`<div class="empty muted">Нічого не знайдено</div>`;}
    const on=document.querySelector(".er.on");if(on)on.scrollIntoView({block:"nearest"});}
  }catch(e){if(seq===ED.seq&&$("edlist"))$("edlist").innerHTML=`<div class="bad" style="padding:12px">${esc(e.message)}</div>`;}finally{if(seq===ED.seq)ED.loading=false;}}
@@ -488,8 +536,8 @@ async function edOpen(k,auto){if(!auto&&ED.sel===k&&ED.row)return;
  if(edDirty()){if(!auto)toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни");return;}
  ED.sel=k;document.querySelectorAll(".er.on").forEach(e=>e.classList.remove("on"));const el=document.querySelector(`.er[data-k="${CSS.escape(k)}"]`);if(el)el.classList.add("on");
  if(!ED.row)$("edpane").innerHTML=`<div class="muted small" style="padding:16px"><span class="spin"></span></div>`;
- try{const r=await api(`/api/row?id=${encodeURIComponent(CUR)}&k=${encodeURIComponent(k)}`);if(ED.sel!==k||!$("edpane"))return;ED.row=r;ED.base=r.uk;ED.conflict=null;edRenderPane();}
- catch(e){if($("edpane"))$("edpane").innerHTML=`<div class="bad" style="padding:16px">${esc(e.message)}</div>`;}}
+ try{const r=await api(`/api/row?id=${encodeURIComponent(CUR)}&k=${encodeURIComponent(k)}`);if(ED.sel!==k||!$("edpane"))return;ED.row=r;ED.base=r.uk;ED.conflict=null;edRenderPane();edRestore();}
+ catch(e){if(DRAFT&&DRAFT.k===k){DRAFT=null;localStorage.removeItem("draft:"+CUR);}if($("edpane"))$("edpane").innerHTML=`<div class="bad" style="padding:16px">${esc(e.message)}</div>`;}}
 const vis=s=>esc(s).replace(/(\{[^}]*\}|&lt;[^&]*?&gt;|%(?:\d+\$)?[sdifuvx](?![A-Za-zА-Яа-яІіЇїЄєҐґ])|\[\[[^\]]*\]\]|\\n)/g,'<span class="ph">$1</span>').replace(/\n/g,'<span class="nl">↵</span>\n');
 function edRenderPane(){const r=ED.row;
  $("edpane").innerHTML=`<div class="ep">
@@ -504,13 +552,21 @@ function edRenderPane(){const r=ED.row;
    <div id="edmsg"></div>
    ${r.editable?`<div class="ep-act"><button class="primary" id="edsave" onclick="edSave(false,false)" disabled>${I.check}Зберегти<span class="kbd">Ctrl+Enter — і далі</span></button><button class="ghost" id="edcancel" onclick="edCancel()" disabled>Скасувати<span class="kbd">Esc</span></button><span class="muted small" style="margin-left:auto">Alt+↑/↓ — сусідні рядки</span></div>`:""}
    <div id="edchecks" class="ep-checks"></div></div>
-  ${r.hints.length?`<div><div class="ep-lbl">Глосарій і персонажі</div>${r.hints.map(h=>`<div class="hint ${h.kind}"><span class="tag">${h.kind==="char"?"персонаж":"термін"}</span><span>${esc(h.text)}</span></div>`).join("")}</div>`:""}
-  ${r.history.length?`<div><div class="ep-lbl">Історія рядка</div>${r.history.map(h=>`<div class="hist"><div class="small"><b>${esc(h.stage)}</b>${h.t?` · <span class="muted">${esc(h.t)}</span>`:""}</div><div>${esc(h.uk)}</div>${h.why?`<div class="small muted">${esc(h.why)}</div>`:""}</div>`).join("")}</div>`:""}
+  ${r.hints.length?`<div><div class="ep-lbl">Глосарій, персонажі, словник</div>${r.hints.map(h=>`<div class="hint ${h.kind}"><span class="tag">${h.kind==="char"?"персонаж":h.kind==="dict"?"словник":"термін"}</span><span>${esc(h.text)}</span></div>`).join("")}</div>`:""}
+  ${r.history.length?`<div><div class="ep-lbl">Історія рядка</div>${r.history.map((h,i)=>`<div class="hist"><div class="small rowflex"><b>${esc(h.stage)}</b>${h.t?` · <span class="muted">${esc(h.t)}</span>`:""}${r.editable&&h.uk&&h.uk!==r.uk?`<button class="ghost mini" style="margin-left:auto" onclick="edPut(ED.row.history[${i}].uk)" title="Поставити цей варіант у поле перекладу (ще не зберігає)">Узяти цей</button>`:""}${r.editable&&h.old&&h.old!==r.uk?`<button class="ghost mini" ${h.uk!==r.uk?"":`style="margin-left:auto"`} onclick="edPut(ED.row.history[${i}].old)" title="Поставити в поле текст, який був до цієї правки (ще не зберігає)">Повернути попередній</button>`:""}</div><div>${esc(h.uk)}</div>${h.why?`<div class="small muted">${esc(h.why)}</div>`:""}</div>`).join("")}</div>`:""}
  </div>`;
  edAutosize();edInput(true);
  if(r.editable&&document.activeElement!==$("edq")){const t=$("eduk");t.focus({preventScroll:true});t.setSelectionRange(t.value.length,t.value.length);}}
+/* The text being typed survives a crash or an accidental close: one unsaved line per project in localStorage. */
+let DRAFT=null;  // the draft found when the editor opened
+function edDraft(){try{return JSON.parse(localStorage["draft:"+CUR]||"null");}catch(e){return null;}}
+function edKeep(){try{if(edDirty())localStorage["draft:"+CUR]=JSON.stringify({k:ED.row.id,base:ED.base,text:$("eduk").value});
+ else{const d=edDraft();if(d&&ED.row&&d.k===ED.row.id)localStorage.removeItem("draft:"+CUR);}}catch(e){}}
+function edRestore(){const d=DRAFT;if(!d||!ED.row||d.k!==ED.row.id)return;DRAFT=null;
+ if(!ED.row.editable)return;if(d.base!==ED.base){toast("Рядок тим часом змінився — незбережену чернетку відкинуто");return;}
+ $("eduk").value=d.text;edInput();toast("Відновлено незбережений текст цього рядка (Esc — скасувати)");}
 function edAutosize(){const t=$("eduk");if(!t)return;t.style.height="auto";t.style.height=Math.min(420,Math.max(72,t.scrollHeight+2))+"px";}
-function edInput(first){const t=$("eduk");if(!t||!ED.row)return;edAutosize();const d=edDirty();
+function edInput(first){const t=$("eduk");if(!t||!ED.row)return;edAutosize();const d=edDirty();edKeep();
  if($("edsave")){$("edsave").disabled=!d;$("edcancel").disabled=!d;}
  const en=ED.row.en||"",n=t.value.length,ratio=en.length?n/en.length:0,long=en.length&&en.length<60&&ratio>1.5;
  $("edlen").innerHTML=`<span class="${long?"warn":"muted"}">${n} / ${en.length} симв.${long?` · довший за оригінал на ${Math.round((ratio-1)*100)}% — чи влізе в кнопку?`:""}</span>`;
@@ -543,6 +599,7 @@ async function edSave(force,next){const t=$("eduk");if(!t||!ED.row||!ED.row.edit
  if(ED.info&&j.unbuilt!=null){ED.info.unbuilt=j.unbuilt;edInfo();}
  toast(j.unchanged?"Без змін":"Збережено");edInput(true);if(next)edStep(1);}
 function edCancel(){const t=$("eduk");if(!t)return;t.value=ED.base;$("edmsg").innerHTML="";edInput(true);}
+function edPut(s){const t=$("eduk");if(!t)return;t.value=s;edInput();t.focus();}
 function edTake(){const t=$("eduk");ED.base=ED.conflict;ED.row.uk=ED.conflict;t.value=ED.conflict;$("edmsg").innerHTML="";
  const lr=ED.rows.find(x=>x.id===ED.row.id);if(lr){lr.uk=ED.conflict;const el=document.querySelector(`.er[data-k="${CSS.escape(lr.id)}"]`);if(el)el.outerHTML=edRowHTML(lr);}edInput(true);}
 async function edStep(dir){if(edDirty())return toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни");
@@ -652,6 +709,7 @@ document.addEventListener("keydown",e=>{const modal=document.querySelector(".mod
  if((e.key==="Enter"||e.key===" ")&&e.target.matches('[role="button"]')){e.preventDefault();e.target.click();return;}
  if(TAB==="editor"&&!modal&&$("eduk")){
   if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();edSave(false,true);return;}
+  if((e.ctrlKey||e.metaKey)&&e.code==="KeyH"){e.preventDefault();rpOpen();return;}
   if((e.ctrlKey||e.metaKey)&&e.code==="KeyS"){e.preventDefault();edSave(false,false);return;}
   if(e.altKey&&(e.key==="ArrowDown"||e.key==="ArrowUp")){e.preventDefault();edStep(e.key==="ArrowDown"?1:-1);return;}
   if(e.key==="Escape"&&edDirty()){e.preventDefault();edCancel();return;}}
@@ -706,12 +764,14 @@ async function renderClaude(){const pid=CUR;$("page").innerHTML=`<div class="cl-
  if(CL.claude&&!CL.running){const s=a==="last"&&CL.sessions[0];clStart(s?s.id:"",a.prompt);}
  else if(a.prompt)navigator.clipboard.writeText(a.prompt).then(()=>toast(CL.claude?"Claude уже працює в цьому проєкті. Запит скопійовано: вставте його, коли Claude звільниться":"Claude Code не встановлено. Запит скопійовано"));}
 function clBar(){const b=$("clbar");if(!b||!CL)return;const t=TERMS[CUR],run=!!(t&&t.running),h=DET&&DET.activity&&DET.activity.claude,last=CL.sessions[0];
+ const ctx=last&&last.ctx||0,heavy=ctx>2e5,kt=Math.round(ctx/1e3);
  const st=h?`<span class="dotst ${h.state}"></span>${esc(h.text)} · ${ago(h.age)} тому`:run?`<span class="dotst working"></span>Claude запущено тут`
   :CL.sessions.length?`Сесій Claude для цього проєкту: ${CL.sessions.length}`:"Сесій Claude для цього проєкту ще немає";
- b.innerHTML=`<div class="st">${st}</div>`+(!CL.claude?`<span class="bad small">Claude Code не встановлено (немає команди claude)</span>`:run
+ const cx=ctx?` · <span class="${heavy?"warn":"muted"}" title="Стільки Claude перечитує з кожним запитом — це найбільша частина витрат. Нова сесія починає майже з нуля й отримує від Studio стан проєкту.">контекст ${fmt(kt)} тис.${heavy?" — після завершення етапу дешевше почати нову сесію":""}</span>`:"";
+ b.innerHTML=`<div class="st">${st}${cx}</div>`+(!CL.claude?`<span class="bad small">Claude Code не встановлено (немає команди claude)</span>`:run
   ?`<span class="small muted">Ctrl+C перериває Claude, із виділеним текстом копіює</span><button class="ghost" onclick="clStop(this)">${I.stop}Зупинити</button>`
-  :(last?`<button class="primary" onclick="clStart('${last.id}')">${I.play}Продовжити останню сесію</button>`:"")
-   +`<button class="${last?"ghost":"primary"}" onclick="clStart('')">${I.plus}Нова сесія</button>`
+  :(last?`<button class="${heavy?"ghost":"primary"}" onclick="clStart('${last.id}')">${I.play}Продовжити останню сесію</button>`:"")
+   +`<button class="${last&&!heavy?"ghost":"primary"}" onclick="clStart('')">${I.plus}Нова сесія</button>`
    +(CL.wt?`<button class="ghost" onclick="clWT('${last?last.id:""}',this)" title="${last?"Остання сесія":"Нова сесія"} у вкладці Windows Terminal">${I.ext}У Windows Terminal</button>`:""));}
 function clSessions(){const b=$("clbody");if(!b)return;
  if(!CL.sessions.length){b.innerHTML=`<div class="card"><div style="margin-bottom:6px">Нова сесія почнеться із запиту:</div><div class="muted">${esc(DET.claude)}</div>

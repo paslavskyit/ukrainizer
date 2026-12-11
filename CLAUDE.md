@@ -15,7 +15,7 @@ venv_uk\Scripts\python -I studio\studio.py --no-window --port 8799   # Studio д
 venv_uk\Scripts\python -I tools\selftest.py   # тест: save_row, pipeline merge/apply/split, хук Claude, ConPTY
 ```
 
-Єдиний тест — `tools/selftest.py` (лише стандартна бібліотека; запускати після змін у `save_row` чи `pipeline.py`). Лінтера немає, Python-помилки показує плагін pyright-lsp (`.claude/settings.json`). Правки Studio перевіряйте на живій сторінці у вікні шириною 1024 і 1440 px. Скрипти скіла мають CLI; як ними користуватися, написано в docstring на початку кожного.
+Тести: `tools/selftest.py` (запускати після змін у `save_row` чи `pipeline.py`) і `tools/uitest.py` (сторінка в Edge без вікна, на вигаданому проєкті; запускати після змін у `index.html` чи `studio.py`; `--shots ТЕКА` зберігає знімки). Обидва — лише стандартна бібліотека. Лінтера немає, Python-помилки показує плагін pyright-lsp (`.claude/settings.json`). Правки Studio перевіряйте на живій сторінці у вікні шириною 1024 і 1440 px. Скрипти скіла мають CLI; як ними користуватися, написано в docstring на початку кожного.
 
 ## Як усе пов'язано
 

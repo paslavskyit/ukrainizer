@@ -243,6 +243,9 @@ def quota():
 
 def role_of(first):
     t = (first or '').lower()
+    ref = re.search(r'[a-z]:[\\/]\S+?\.(?:txt|md)', t)  # "your full task is in <file>": the role is written in that file
+    if 'full task is in' in t and ref and os.path.exists(ref.group(0)):
+        t += open(ref.group(0), encoding='utf-8', errors='replace').read(4000).lower()
     for k, pat in [('tr', r'you are translating'), ('ed', r'literary editor'), ('au', r'auditor'),
                    ('pr', r'proofreader'), ('ge', r'grammatical gender')]:
         if re.search(pat, t): return k

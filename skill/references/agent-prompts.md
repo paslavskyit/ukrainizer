@@ -3,6 +3,10 @@
 Загальні правила для всіх: кожен агент працює лише зі своїм файлом і має **власну scratch-теку** (`<scratchpad>/<pass><N>/`), бо паралельні агенти перезаписували чужі `build.py`. Вихід — JSON лише змінених/перекладених рядків. Python — `python -I` (+ `sys.stdout.reconfigure(encoding='utf-8')` перед виводом кирилиці: `-I` ігнорує PYTHONIOENCODING). `json.dump(..., ensure_ascii=False)`. Перевірка скриптом: id існують, `<...>`/`{0}` теги байт-у-байт, кількість `\n`/`\r\n` і крайових пробілів збігається. Ніяких зовнішніх сервісів перекладу.
 
 **Модель і тип агента** — з `references/models.json` для ролі шаблону (1 → `tr`, 2 → `ed`, 3 → `pr`, 4 → `ge`, 5 → `au`): передавати `model` в Agent tool; Fable — лише якщо пройшов захист ліміту (SKILL.md, «Моделі за ролями»), інакше `fallback`. Текст завдання для різних моделей однаковий.
+**Економія (обов'язково вписувати в кожне завдання для шаблонів 1–4):**
+```
+Cost discipline: read your input ONCE, in order. Do not write your own validation or dictionary scripts: the ready check is D:\UKRAINIZER\venv_uk\Scripts\python.exe -I <SKILL>/scripts/pipeline.py check <WORK> <your output file> — it reports lost ids, tags, newlines, Russianisms and words unknown to the dictionaries; fix its errors, look at the rest by eye. Write the output file directly as JSON (in several parts if long, then join them); never retype lines you did not change. Put the full report in <WORK>/reports/<your file name>.md; your final message is at most 10 lines: counts + only what needs the coordinator's decision.
+```
 Розмір і кількість — за таблицею в SKILL.md (ділити за словами: `pipeline.py batches/split`). Орієнтир: ~3 000 англ. слів на перекладача, ~6 000 на редактора/коректора; перевірка роду — лише рядки `--gendered`.
 Звіти агентів одразу записувати в `work/coord_notes.md` (сумнівне, нові терміни) — потім розібрати.
 
@@ -10,13 +14,14 @@
 ```
 You are translating the video game "<GAME>" (<жанр/сеттинг, сюжет 1–2 речення>) from English into Ukrainian for a fan localization. The user is a Ukrainian speaker; quality Ukrainian is the whole point.
 First read and follow strictly: <WORK>/glossary.md, <WORK>/characters.md, and «Русизми і кальки» in <SKILL>/references/style-uk.md.
-Input: <WORK>/batches/bNN.json — JSON array of {"id","en","pl"[,"cs"][,"ru"]} in game-file order (neighbours = context). <що переважає в цій частині: UI / записки / діалоги …>
-Translate "en". "pl" (official Polish localization) is the MAIN reference — ONLY for meaning, speaker/addressee gender and ти/ви: ty → «ти», Pan/Pani (+3rd-person verb) → «ви», wy = addressing a group. "ru"/"cs", if present, are secondary cross-checks. Never calque any reference; they are sometimes wrong — if pl and ru disagree on gender or ти/ви, follow pl + context and list the id in your report.
+Input: <WORK>/batches/bNN.json — JSON array of {"id","en", one reference: "pl" or "cs" or "ru" (the best the game has)[,"mem"]} in game-file order ("mem" = our usual Ukrainian variants of this UI label: pick the one that fits the context) (neighbours = context). <що переважає в цій частині: UI / записки / діалоги …>
+Also read <WORK>/batches/bNN.terms.txt — the Ukrainian video-game terminology dictionary, only the terms in your lines ("term — translations"). Prefer its words for game terms when the meaning fits; the project glossary.md wins over it.
+Translate "en". "pl" (official Polish localization) is the MAIN reference — ONLY for meaning, speaker/addressee gender and ти/ви: ty → «ти», Pan/Pani (+3rd-person verb) → «ви», wy = addressing a group. "ru"/"cs", if present, are secondary cross-checks. Never calque any reference; they are sometimes wrong — if pl and ru disagree on gender or ти/ви, follow pl + context and list the id in your report (usually you get only one reference).
 Character gender comes ONLY from 1st/2nd-person forms (pl zrobiłem/zrobiłam, zrobiłeś/zrobiłaś, gotowy/gotowa, sam/sama; ru сделал/сделала) and pronouns that clearly refer to the character — NEVER from the grammatical gender of a noun (pl «dziecko» neuter, ru «ребёнок» masc.; uk «дитина» always takes feminine agreement: «дитина сказала»; uk «собака» is masc.).
 Output <WORK>/out/bNN.json: [{"id","uk"}] for EVERY id, same order.
 Hard rules: keep tags/{N} byte-identical, same \n count, leading/trailing spaces; punctuation-only strings unchanged; Latin phrases stay Latin; «ялинки», apostrophe ', "..."; UPPERCASE stays; system → player «ви», characters → «ти» (per glossary); glossary item/term names exactly; no notes inside text.
-Work in chunks of 50–100 lines (scratch parts in <SCRATCH>/trNN/), merge with a script, verify ids/tags/newlines/edge spaces/Russian-only letters (ыэъё).
-Dictionary self-check (mandatory): run D:\UKRAINIZER\venv_uk\Scripts\python.exe -I with pymorphy3.MorphAnalyzer(lang='uk') over every Cyrillic word of your output; look at each lowercase word it does not know (typo? Russian form? wrong plural?) and fix it; names/coined terms may stay unknown.
+Work in chunks of 50–100 lines (scratch parts in <SCRATCH>/trNN/) and join them.
+Self-check (mandatory): run the ready check (see Cost discipline); fix every error, and look at each lowercase word the dictionaries do not know (typo? Russian form? wrong plural?); names/coined terms may stay unknown.
 Report: counts + lines you were unsure about (id + why) + any NEW terms/item names you coined (en → uk) so the coordinator can unify them.
 ```
 
@@ -34,7 +39,7 @@ Output <WORK>/review_out/reviewN.json — ONLY changed: {"id","uk","why"}. Repor
 You are a strict Ukrainian proofreader (коректор). Style is approved; ONLY linguistic purity: Russianisms, calques (Russian AND English), surzhyk, grammar, cases, agreement, vocative, prepositions, 2019 orthography, euphony (у/в, і/й, з/із/зі; vowel–consonant alternation at word junctions: «Оберіть вигляд», not «Виберіть вигляд» — see style-uk.md «Милозвучність — чергування»), typos, punctuation («», ').
 Read <SKILL>/references/style-uk.md «Русизми і кальки». Key: «самий кращий» → «найкращий»; -учий/-ючий participles are calques (but колючий, гарячий, блискучий are adjectives — fine).
 The glossary decides WHICH word to use, NOT its spelling: glossary terms, names and item names are NOT exempt — if an approved term looks misspelled or wrongly inflected (e.g. a wrong plural), fix it consistently and list it separately in the report.
-Dictionaries (mandatory): D:\UKRAINIZER\venv_uk\Scripts\python.exe -I — pymorphy3.MorphAnalyzer(lang='uk') (VESUM, strict) + spylls Hunspell D:/UKRAINIZER/dicts/uk_UA/uk_UA (laxer); check every lowercase word unknown to VESUM.
+Dictionaries: the coordinator gives you the spellcheck_uk.py report for your lines: check every lowercase word in it; run the ready check on your output.
 Read EVERY line. Keep tone/slang/profanity. Output only changed {"id","uk","why"}; report count, breakdown by error type, examples, suspected glossary errors, and what you deliberately left unchanged (with ids).
 ```
 Після коректорів — `spellcheck_uk.py` і **власний прохід координатора** по списку «залишено навмисно»: коректори часто пропускають «прямо», «стараюся», «пушка», «у кращому разі», «знать не знаю», «Срань!», «за замовчуванням», «койка», «шальна».
@@ -53,6 +58,7 @@ Output only changed {"id","uk","why"}; report breakdown + note authors with gend
 ## 5. Аудит глосарія (ДО перекладу; і повторно — перед релізом)
 ```
 You are an independent, strict Ukrainian language auditor (орфографія, морфологія, Правопис-2019, СУМ). Do not assume the glossary is right — errors in it get copied into every line and bypass proofreading.
+For game terms also compare with the video-game terminology dictionary (`terms.py find "<term>"`): a different word is not an error, but list it under «спірне».
 Inputs: <WORK>/glossary.md, <WORK>/characters.md (and, if it exists, <WORK>/translation_uk.json + units.json to see real inflected uses).
 Check every Ukrainian form the glossary prescribes: spelling, plural and case forms (noun endings after ц/ш/ж/ч — фриц → фрици), gender of borrowed nouns, names per Правопис-2019 §§128–139 (ck → к, doubled vowels, г/ґ, і/и) BUT established traditional forms win (Фердинанд, not Фердінанд) — mark such cases as «усталене», euphony in item/room names (Ключ із ромбом), capitalisation, hyphenation.
 Dictionaries (use them for every prescribed form): D:\UKRAINIZER\venv_uk\Scripts\python.exe -I with `pymorphy3.MorphAnalyzer(lang='uk')` (VESUM; `word_is_known`, `parse(w)[0].lexeme` for paradigms) and `spylls.hunspell.Dictionary.from_files('D:/UKRAINIZER/dicts/uk_UA/uk_UA').lookup(w)` (Hunspell is laxer; VESUM is the stricter reference). Unknown ≠ wrong for coined names, but say so.

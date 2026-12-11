@@ -9,7 +9,7 @@ overrides.json next to it (dict {key: uk} or list [{id, uk, why}] — whatever t
 `pipeline.py apply` keeps it; every edit is also logged in <project>/studio_edits.jsonl. Dictionary checks run in
 a long-lived helper (spell_worker.py) inside venv_uk.
 """
-import ast, fnmatch, glob, html, json, os, re, secrets, shutil, subprocess, sys, threading, time, webbrowser, zipfile
+import ast, fnmatch, glob, html, json, os, re, secrets, shutil, subprocess, sys, threading, time, traceback, webbrowser, zipfile, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -55,6 +55,7 @@ if sys.stderr is None: sys.stderr = open(os.path.join(HERE, 'studio.log'), 'a', 
 sys.path.insert(0, os.path.join(SKILL, 'scripts'))
 if HERE not in sys.path: sys.path.insert(0, HERE)  # python -I does not add the script's folder (conpty.py lives here)
 import pipeline as PL  # noqa: E402  the skill's pipeline: one atomic JSON writer and one placeholder rule for both
+import terms as GTERMS  # noqa: E402  the skill's dictionary of video-game terms
 import conpty  # noqa: E402  built-in terminal (Windows pseudo console)
 _cache, _last_ping = {}, [time.time(), False]
 _clients, _clients_lock = {}, threading.Lock()  # open Studio windows: client id -> last ping time
@@ -74,8 +75,22 @@ def client_bye(cid):
     def later():
         time.sleep(4)
         with _clients_lock: alive = [c for c, t in _clients.items() if time.time() - t < CLIENT_ALIVE]
-        if not alive: os._exit(0)
+        if not alive: stop_now()
     threading.Thread(target=later, daemon=True).start()
+
+
+def stop_now():
+    """End the process, but never in the middle of saving a line."""
+    SAVE_LOCK.acquire(timeout=10); os._exit(0)
+
+
+def log_error(where):
+    """Unexpected errors go to studio/studio.log (the pythonw server has no console), so they can be looked into later."""
+    p = os.path.join(HERE, 'studio.log')
+    try:
+        if os.path.exists(p) and os.path.getsize(p) > 1 << 20: os.replace(p, p[:-4] + '.old.log')
+        with open(p, 'a', encoding='utf-8') as f: f.write(f'{time.strftime("%Y-%m-%d %H:%M:%S")} {where}\n{traceback.format_exc()}\n')
+    except OSError: pass
 
 
 # ---------------------------------------------------------------- helpers
@@ -84,6 +99,16 @@ def jload(p, default=None):
         return json.load(open(p, encoding='utf-8-sig'))
     except Exception:
         return default
+
+
+_good = {}
+
+
+def jload_good(p):
+    """Like jload, but a file caught half-written (or broken) gives its last readable content instead of nothing."""
+    data = jload(p)
+    if data is not None: _good[p] = data
+    return _good.get(p)
 
 
 def cached(key, mt, fn):
@@ -282,7 +307,7 @@ def project_data(d):
     """All strings of a project in game order: [{id, en, uk, unit}] + where/how the translation is stored."""
     tp, up, outs, key = pdata_src(d)
     def run():
-        tr = jload(tp) if tp else None; un = jload(up) if up else None
+        tr = jload_good(tp) if tp else None; un = jload_good(up) if up else None
         uk, en_tr, order, kind = {}, {}, [], None
         if isinstance(tr, dict):
             kind = 'dict'; uk = {str(k): v or '' for k, v in tr.items()}; order = list(uk)
@@ -646,7 +671,7 @@ def hints(d, key, en, uk):
         hit = hit or any(rx.search(en or '') for rx in h['en']) or any(rx.search(uk or '') for rx in h['uk'])
         if hit: out.append({'kind': h['kind'], 'text': h['text']})
     out.sort(key=lambda h: h['kind'] != 'char')
-    return out[:14]
+    return out[:14] + [{'kind': 'dict', 'text': GTERMS.line(e)} for e in GTERMS.find(en)[:6]]  # the project's own terms go first
 
 
 def row_flags(r, ov, notes, mine, base):
@@ -693,7 +718,7 @@ def row_details(pid, key):
     ov, mine = overrides_map(d).get(key), edits_log(d).get(key, [])
     if ov and not any(e.get('new') == ov['uk'] for e in mine):  # own edits are listed below, once
         hist.append({'stage': 'Ручне виправлення (overrides.json)', 'uk': ov['uk'], 'why': ov['why']})
-    hist += [{'stage': 'Ваша правка в ' + APP, 'uk': e.get('new', ''), 'why': 'було: ' + (e.get('old') or '—'), 't': e.get('t', '')}
+    hist += [{'stage': 'Ваша правка в ' + APP, 'uk': e.get('new', ''), 'why': 'було: ' + (e.get('old') or '—'), 'old': e.get('old') or '', 't': e.get('t', '')}
              for e in mine]
     return {'id': key, 'en': r['en'], 'uk': r['uk'], 'group': row_group(r),
             'refs': [{'lang': l, 'label': REF_LABEL[l], 'text': u[l]} for l in REF_ORDER if u.get(l)],
@@ -701,51 +726,114 @@ def row_details(pid, key):
             'editable': bool(pd['tr_path']), 'draft': pd['draft'] and not pd['tr_path']}
 
 
-def save_row(body):
-    """-> (http_code, payload). 409 = the line changed on disk meanwhile; 422 = checks failed (send force=true)."""
-    p = load_project(body['id']); d = p['dir']; key = str(body['k']); new = body.get('uk', '')
+def backup(d, *files):
+    """Before the day's first edit: a copy of the translation files in <project>/studio_backup/<date>/ (the last 10 days kept)."""
+    root = os.path.join(d, 'studio_backup'); day = os.path.join(root, time.strftime('%Y-%m-%d'))
+    if os.path.isdir(day): return
+    try:
+        os.makedirs(day)
+        for f in files:
+            if os.path.exists(f): shutil.copy2(f, day)
+        for old in sorted(x for x in os.listdir(root) if re.fullmatch(r'\d{4}-\d\d-\d\d', x))[:-10]:
+            shutil.rmtree(os.path.join(root, old), ignore_errors=True)
+    except OSError: log_error('backup')  # no room, no rights: the edit itself still goes on
+
+
+def save_lines(d, changes):
+    """Writes the user's edits: overrides.json, translation_uk.json, the log — all the lines in one go.
+    changes: [{k, uk[, base][, force]}]. -> (http_code, payload): {'saved': [{id, old, new}], 'conflicts': {key: text now in the
+    file}, 'problems': {key: [...]}}; the lines that could not be saved are skipped, the others are written."""
     tp = tr_path(d)
     if not tp: return 400, {'error': 'Переклад ще не зібрано (немає translation_uk.json) — редагувати можна після першого перекладу.'}
     op = overrides_path(d)
     with SAVE_LOCK:
         for _ in range(5):  # Claude's pipeline may rewrite translation_uk.json while we work: then start over
-            mt = os.path.getmtime(tp)
-            with open(tp, encoding='utf-8-sig') as f: tr = json.load(f)
-            item = None
-            if isinstance(tr, dict): cur = tr.get(key, '') or ''
-            else:
-                item = next((x for x in tr if kid(x) == key), None)
-                cur = (item or {}).get('uk', '') or ''
-            if body.get('base') is not None and cur != body['base']: return 409, {'conflict': cur}
-            pd = project_data(d); i = pd['index'].get(key); en = pd['rows'][i]['en'] if i is not None else ''
-            pr = problems(en, new)
-            if pr and not body.get('force'): return 422, {'problems': pr}
-            if new == cur: return 200, {'ok': True, 'unchanged': True}
+            mt = os.path.getmtime(tp); saved, conflicts, bad = [], {}, {}
+            try:
+                with open(tp, encoding='utf-8-sig') as f: tr = json.load(f)
+            except ValueError:  # half-written by the pipeline, or broken
+                time.sleep(0.3); tr = None; continue
             try:
                 with open(op, encoding='utf-8-sig') as f: ov = json.load(f)
             except FileNotFoundError: ov = {}
             except ValueError:  # never treat a broken file as empty: rewriting it would drop every manual fix in it
                 return 500, {'error': f'{os.path.basename(op)} пошкоджений — правку не збережено. Попросіть Claude виправити цей файл.'}
-            oid = item.get('id', item.get('key')) if item else key
-            if isinstance(tr, dict): tr[key] = new
-            elif item is not None: item['uk'] = new
-            else: tr.append({'id': key, 'en': en, 'uk': new})
-            why = f'правка користувача в {APP}, {time.strftime("%Y-%m-%d")}'
-            if isinstance(ov, list):
-                hit = next((x for x in ov if kid(x) == key), None)
-                if hit: hit['uk'] = new; hit['why'] = why
-                else: ov.append({'id': oid, 'uk': new, 'why': why})
-            else:
-                ov = ov if isinstance(ov, dict) else {}; ov[key] = new
+            if not isinstance(ov, list): ov = ov if isinstance(ov, dict) else {}
+            pd = project_data(d); why = f'правка користувача в {APP}, {time.strftime("%Y-%m-%d")}'
+            tr_by = {kid(x): x for x in tr} if isinstance(tr, list) else {}
+            ov_by = {kid(x): x for x in ov} if isinstance(ov, list) else {}
+            for c in changes:
+                key, new = str(c['k']), c.get('uk', ''); item = tr_by.get(key)
+                cur = (tr.get(key, '') if isinstance(tr, dict) else (item or {}).get('uk', '')) or ''
+                if c.get('base') is not None and cur != c['base']: conflicts[key] = cur; continue
+                i = pd['index'].get(key); en = pd['rows'][i]['en'] if i is not None else ''
+                pr = problems(en, new)
+                if pr and not c.get('force'): bad[key] = pr; continue
+                if new == cur: continue
+                if isinstance(tr, dict): tr[key] = new
+                elif item is not None: item['uk'] = new
+                else: tr_by[key] = {'id': key, 'en': en, 'uk': new}; tr.append(tr_by[key])
+                if isinstance(ov, dict): ov[key] = new
+                elif key in ov_by: ov_by[key].update(uk=new, why=why)
+                else: ov_by[key] = {'id': item.get('id', item.get('key')) if item else key, 'uk': new, 'why': why}; ov.append(ov_by[key])
+                saved.append({'id': key, 'old': cur, 'new': new})
             if os.path.getmtime(tp) == mt: break
         else:
+            if tr is None: return 500, {'error': 'translation_uk.json пошкоджений — правку не збережено. Попросіть Claude виправити цей файл.'}
             return 500, {'error': 'translation_uk.json постійно змінюється (мабуть, Claude саме збирає переклад) — спробуйте за хвилину.'}
-        PL.save(op, ov)  # overrides first: a retry after a failed write must not see the line as "unchanged" and skip them
-        PL.save(tp, tr)
-        with open(os.path.join(d, EDITS_LOG), 'a', encoding='utf-8') as f:
-            f.write(json.dumps({'t': time.strftime('%Y-%m-%d %H:%M:%S'), 'ts': time.time(), 'id': key, 'old': cur, 'new': new},
-                               ensure_ascii=False) + '\n')
+        if saved:
+            backup(d, tp, op)
+            PL.save(op, ov)  # overrides first: a retry after a failed write must not see the line as "unchanged" and skip them
+            PL.save(tp, tr)
+            with open(os.path.join(d, EDITS_LOG), 'a', encoding='utf-8') as f:
+                f.writelines(json.dumps({'t': time.strftime('%Y-%m-%d %H:%M:%S'), 'ts': time.time(), **x}, ensure_ascii=False) + '\n' for x in saved)
+    return 200, {'saved': saved, 'conflicts': conflicts, 'problems': bad}
+
+
+def save_row(body):
+    """-> (http_code, payload). 409 = the line changed on disk meanwhile; 422 = checks failed (send force=true)."""
+    d = load_project(body['id'])['dir']; key = str(body['k'])
+    code, r = save_lines(d, [body])
+    if code != 200: return code, r
+    if key in r['conflicts']: return 409, {'conflict': r['conflicts'][key]}
+    if key in r['problems']: return 422, {'problems': r['problems'][key]}
+    if not r['saved']: return 200, {'ok': True, 'unchanged': True}
     return 200, {'ok': True, 'unbuilt': unbuilt_edits(d)}
+
+
+REPLACE_MAX = 500
+
+
+def replace_find(body):
+    """Find and replace, the preview: [{id, en, old, new, bad}] — bad = problems the replacement would add to the line."""
+    pd = project_data(load_project(body['id'])['dir']); find, repl, same_case = body.get('find') or '', body.get('repl') or '', bool(body.get('case'))
+    if not find: raise ValueError('Що шукати?')
+    rx = re.escape(find)
+    if body.get('word'): rx = r"(?<![\w'’ʼ])" + rx + r"(?![\w'’ʼ])"
+    rx = re.compile(rx, 0 if same_case else re.I)
+    def sub(m):
+        t = m.group(0); letters = [c for c in t if c.isalpha()]
+        if same_case or not repl or not letters: return repl
+        if len(letters) > 1 and all(c.isupper() for c in letters): return repl.upper()
+        return repl[0].upper() + repl[1:] if letters[0].isupper() and find[0].islower() else repl
+    out, total = [], 0
+    for r in pd['rows']:
+        new = rx.sub(sub, r['uk'])
+        if new == r['uk']: continue
+        total += 1
+        if len(out) < REPLACE_MAX:
+            was = problems(r['en'], r['uk'])
+            out.append({'id': r['id'], 'en': r['en'][:300], 'old': r['uk'], 'new': new, 'bad': [x for x in problems(r['en'], new) if x not in was]
+                        + ([] if new.strip() else ['Рядок стане порожнім'])})
+    return {'items': out, 'total': total}
+
+
+def replace_apply(body):
+    """items: [{k, base, uk}] — exactly what the user saw and ticked in the preview."""
+    d = load_project(body['id'])['dir']
+    code, r = save_lines(d, [{'k': x['k'], 'uk': str(x['uk']), 'base': str(x['base']), 'force': True} for x in body['items'][:REPLACE_MAX]])
+    if code != 200: raise ValueError(r['error'])
+    return {'saved': r['saved'], 'conflicts': len(r['conflicts']), 'unbuilt': unbuilt_edits(d)}
 
 
 class Speller:
@@ -775,6 +863,78 @@ class Speller:
 
 
 SPELL = Speller()
+
+
+# ---- «Перевірка»: everything suspicious in the whole translation, grouped; what the user marked as fine is remembered
+CHECK_OK = 'check_ok.json'  # {"kind|key": checksum of the text it was said about ('' for words)}
+CHECKS = (('tags', 'Змінні, теги, переноси'), ('spell', 'Немає у словнику'), ('rus', 'Можливі русизми'),
+          ('same', 'Різний переклад того самого'), ('long', 'Задовгі написи'))
+UK_WORD = re.compile(r"[А-Яа-яІіЇїЄєҐґ'’ʼ]+(?:-[А-Яа-яІіЇїЄєҐґ'’ʼ]+)*")
+
+
+def crc(s): return format(zlib.crc32(s.encode('utf-8')), 'x')
+
+
+def quality_items(d):
+    """([{kind, key, sum, label, note, ids}], is the dictionary there) — all findings; recounted only when the translation changes."""
+    def run():
+        rows = [r for r in project_data(d)['rows'] if r['uk'].strip()]; out, spell, rus, same = [], {}, {}, {}
+        clean = lambda w: w.strip("'’ʼ").replace('’', "'").replace('ʼ', "'")
+        unknown, ok = set(), True
+        for i in range(0, len(rows), 300):
+            res = SPELL.check('\n'.join(r['uk'] for r in rows[i:i + 300]))
+            if res is None: ok = False; break
+            unknown |= {w for w in res['unknown'] if w[0].islower()}  # capitalised ones are mostly names
+        for r in rows:
+            k, en, uk = r['id'], r['en'], r['uk']
+            for pr in problems(en, uk): out.append({'kind': 'tags', 'key': f'{k}|{pr}', 'sum': crc(uk), 'label': pr, 'note': '', 'ids': [k]})
+            if unknown:
+                for w in {clean(x) for x in UK_WORD.findall(uk)} & unknown: spell.setdefault(w, []).append(k)
+            for x in rusisms(uk): rus.setdefault((x['name'], x['match'].lower()), {})[k] = 1
+            e = en.strip()
+            if has_letters(e) and words(e) <= 6: same.setdefault(e.lower().rstrip('.:!'), []).append((uk.strip().rstrip('.:!'), k))
+            if e and len(e) <= 40 and words(e) <= 4 and e[-1] not in '.!?…' and '\n' not in e and len(uk) > 1.5 * len(e) and len(uk) - len(e) >= 8:
+                out.append({'kind': 'long', 'key': k, 'sum': crc(uk), 'label': f'довший на {round((len(uk) / len(e) - 1) * 100)}%', 'note': '', 'ids': [k]})
+        out += [{'kind': 'spell', 'key': w, 'sum': '', 'label': w, 'note': '', 'ids': ks} for w, ks in spell.items()]
+        out += [{'kind': 'rus', 'key': f'{n}|{m}', 'sum': '', 'label': m, 'note': n, 'ids': list(ks)} for (n, m), ks in rus.items()]
+        for e, vs in same.items():
+            forms = {}
+            for uk, k in vs: forms.setdefault(uk.lower(), k)
+            if len(forms) > 1:
+                out.append({'kind': 'same', 'key': e, 'sum': crc('|'.join(sorted(forms))), 'label': e, 'note': '', 'ids': list(forms.values())})
+        return out, ok
+    key = pdata_src(d)[3]; res = cached('quality:' + d, key, run)
+    if not res[1]: _cache.pop('quality:' + d, None)  # no dictionary this time: try again next time
+    return res
+
+
+def quality(pid):
+    d = load_project(pid)['dir']; pd = project_data(d)
+    items, dict_ok = quality_items(d); seen = jload(os.path.join(d, CHECK_OK), {}) or {}
+    res, counts = [], {k: 0 for k, _ in CHECKS}; shown = dict(counts)
+    for x in sorted(items, key=lambda x: -len(x['ids'])):
+        ok = seen.get(f'{x["kind"]}|{x["key"]}') == x['sum']
+        counts[x['kind']] += not ok
+        if not ok and shown[x['kind']] >= 300: continue  # one page is enough: the next ones come as these are dealt with
+        shown[x['kind']] += not ok
+        rows = [pd['rows'][pd['index'][k]] for k in x['ids'][:4] if k in pd['index']]
+        if rows: res.append({**{k: x[k] for k in ('kind', 'key', 'sum', 'label', 'note')}, 'n': len(x['ids']), 'ok': ok,
+                             'rows': [{'id': r['id'], 'en': r['en'][:300], 'uk': r['uk'][:300]} for r in rows]})
+    return {'kinds': [{'key': k, 'name': n, 'count': counts[k]} for k, n in CHECKS], 'items': res, 'dict': dict_ok}
+
+
+def quality_ok(body):
+    """«Це нормально» (on) or back (off)."""
+    d = load_project(body['id'])['dir']; p = os.path.join(d, CHECK_OK); key = f'{body["kind"]}|{body["key"]}'
+    if body['kind'] not in dict(CHECKS): raise ValueError('Невідома перевірка')
+    with SAVE_LOCK:
+        seen = {}
+        if os.path.exists(p):
+            with open(p, encoding='utf-8-sig') as f: seen = json.load(f)  # broken -> an error, never overwritten
+        if body.get('on', True): seen[key] = str(body.get('sum', ''))
+        else: seen.pop(key, None)
+        PL.save(p, seen)
+    return {'ok': True}
 
 
 def check_text(body):
@@ -1297,6 +1457,24 @@ def session_cwd(f):
     return None
 
 
+def context_size(f):
+    """Tokens in the session's context at its last answer: every further request reads them all again (the main cost)."""
+    def run():
+        try:
+            with open(f, 'rb') as fh:
+                fh.seek(max(0, os.path.getsize(f) - 400_000)); tail = fh.read().decode('utf-8', 'replace')
+        except OSError: return None
+        for line in reversed(tail.splitlines()):
+            if '"usage"' not in line: continue
+            try: d = json.loads(line)
+            except ValueError: continue
+            m = d.get('message'); u = m.get('usage') if isinstance(m, dict) else None
+            if d.get('type') == 'assistant' and u and not d.get('isSidechain') and str(m.get('model', '')).startswith('claude'):
+                return sum(u.get(k) or 0 for k in ('input_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens'))
+        return None
+    return cached('ctx:' + f, mtime(f), run)
+
+
 def sessions(p, n=8):
     """Claude Code sessions of the project, newest first."""
     fs = list(project_sessions(p))
@@ -1306,7 +1484,7 @@ def sessions(p, n=8):
     for f in fs:
         sid = os.path.splitext(os.path.basename(f))[0]
         if SESSION_ID.fullmatch(sid): by_id.setdefault(sid, f)
-    return [{'id': sid, 't': os.path.getmtime(f), 'cwd': session_cwd(f) or '', 'prompt': first_prompt(f)[:180]}
+    return [{'id': sid, 't': os.path.getmtime(f), 'cwd': session_cwd(f) or '', 'prompt': first_prompt(f)[:180], 'ctx': context_size(f)}
             for sid, f in sorted(by_id.items(), key=lambda x: os.path.getmtime(x[1]), reverse=True)][:n]
 
 
@@ -1353,6 +1531,10 @@ def brief(pid):
         out.append(f'Останній реліз: {pk[0]["name"]}' + (f' v{pk[0]["version"]}' if pk[0]['version'] else '')
                    + (f', збірка гри {pk[0]["build"]}' if pk[0]['build'] else '') + (f'; зараз установлено збірку {d["build"]}' if d['build'] else '')
                    + (f'. Наступний хотфікс: v{hf["next"]}' if hf.get('next') else '') + '.')
+    notes = first(p['dir'], 'work/coord_notes.md', 'coord_notes.md')
+    if notes: out.append(f'Нотатки й рішення з попередніх сесій: {notes} — прочитати перед початком.')
+    if os.path.exists(os.path.join(p['dir'], CHECK_OK)):
+        out.append(f'Що користувач уже переглянув у Studio і визнав нормальним: {CHECK_OK} — цього не виправляти й удруге не питати.')
     return '\n'.join(out) + '\n'
 
 
@@ -1451,6 +1633,7 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/project': return self.send(200, details(a('id')))
             if u.path == '/api/rows':
                 return self.send(200, rows_query(a('id'), a('q'), a('f', 'all'), a('g'), int(a('o', '0') or 0), min(int(a('n', '100') or 100), 500)))
+            if u.path == '/api/quality': return self.send(200, quality(a('id')))
             if u.path == '/api/row': return self.send(200, row_details(a('id'), a('k')))
             if u.path == '/api/games':
                 have = {os.path.normcase(load_project(os.path.basename(d)).get('game_path', '')) for d in project_dirs()}
@@ -1478,16 +1661,20 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/ping': client_ping(a('cid')); return self.send(200, {'ok': True})
             self.send(404, {'error': 'not found'})
         except KeyError as e: self.send(404, {'error': f'проєкт {e} не знайдено'})
-        except Exception as e: self.send(500, {'error': f'{type(e).__name__}: {e}'})
+        except (ConnectionError, TimeoutError): pass  # the page went away
+        except Exception as e: log_error('GET ' + u.path); self.send(500, {'error': f'{type(e).__name__}: {e}'})
 
     def do_POST(self):
         u = urlparse(self.path); q = parse_qs(u.query)
         if not self.guard(q): return
-        n = int(self.headers.get('Content-Length') or 0); body = json.loads(self.rfile.read(n) or b'{}')
         try:
+            n = int(self.headers.get('Content-Length') or 0); body = json.loads(self.rfile.read(n) or b'{}')
             if u.path == '/api/bye': client_bye(q.get('cid', [''])[0] or body.get('cid', '')); return self.send(200, {'ok': True})
             if u.path == '/api/create': return self.send(200, {'id': create(body)})
             if u.path == '/api/save': return self.send(*save_row(body))
+            if u.path == '/api/quality/ok': return self.send(200, quality_ok(body))
+            if u.path == '/api/replace/find': return self.send(200, replace_find(body))
+            if u.path == '/api/replace': return self.send(200, replace_apply(body))
             if u.path == '/api/check': return self.send(200, check_text(body))
             if u.path == '/api/trash': return self.send(200, trash_project(body))
             if u.path == '/api/claude/wt': return self.send(200, open_wt(body))
@@ -1507,9 +1694,11 @@ class H(BaseHTTPRequestHandler):
                 if target and os.path.exists(target): os.startfile(target); return self.send(200, {'ok': True})
                 return self.send(404, {'error': 'Такого файлу чи теки немає'})
             if u.path == '/api/quit':  # no button any more (the window's X does it); kept for scripts and updates
-                self.send(200, {'ok': True}); threading.Thread(target=lambda: (time.sleep(0.3), os._exit(0))).start(); return
+                self.send(200, {'ok': True}); threading.Thread(target=lambda: (time.sleep(0.3), stop_now())).start(); return
             self.send(404, {'error': 'not found'})
-        except Exception as e: self.send(400, {'error': str(e)})
+        except (ConnectionError, TimeoutError): pass
+        except ValueError as e: self.send(400, {'error': str(e)})
+        except Exception as e: log_error('POST ' + u.path); self.send(400, {'error': f'{type(e).__name__}: {e}'})
 
 
 def watchdog():
@@ -1519,7 +1708,7 @@ def watchdog():
         now = time.time()
         if now - t > 60: _last_ping[0] = now  # the PC slept: give the window time to ping again instead of quitting
         t = now
-        if _last_ping[1] and now - _last_ping[0] > 120: os._exit(0)
+        if _last_ping[1] and now - _last_ping[0] > 120: stop_now()
 
 
 SHELL = os.path.join(HERE, 'shell', 'bin', 'StudioShell.exe')  # built by setup.ps1 (studio/shell/build.ps1)

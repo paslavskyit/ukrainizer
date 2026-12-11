@@ -58,6 +58,7 @@
 |---|---|
 | `studio/` | ЇҐЄ Studio: `studio.py` (лише стандартна бібліотека Python), `conpty.py` (вбудований термінал), `shell/` (вікно з акрилом, C#), `vendor/` (xterm.js, MIT), `index.html`, `spell_worker.py` (словник ВЕСУМ для редактора, працює у `venv_uk`) |
 | `skill/` | Скіл `ukrainizer`: `SKILL.md` (процес і незмінні рішення), `references/` (рушії, стиль, шаблони для помічників, моделі за ролями, шаблон опису Nexus), `scripts/` (конвеєр, імпорт чужого перекладу, QA, русизми, словники, шрифти, Unreal/GameMaker, обкладинки, оцінка витрат, сліпий тест моделей) |
+| `dicts/videogame_terms/` | Словник відеоігрової термінології 3.0 ([джерело](https://docs.google.com/spreadsheets/d/1p0H6dFzah3INkemHXGju_tjvbXzpYnbOyNzJLzCWGrQ/edit?gid=1976147977)) |
 | `dicts/uk_UA/` | Словник Hunspell uk_UA (LibreOffice, на основі [brown-uk/dict_uk](https://github.com/brown-uk/dict_uk)) |
 | `tools/check_env.py`, `tools/selftest.py`, `tools/claude_hook.py` | Перевірка середовища; тест запису правок, імпорту, хука й терміналу; хук Claude Code для сесій зі Studio |
 | `CHANGELOG.md` | Версії й «Що нового» (звідси Studio бере свій номер версії) |
@@ -101,6 +102,7 @@ setup.bat
 
 ## Ліцензії
 
+- Словник `dicts/videogame_terms` — CC BY-NC-SA (див. `dicts/videogame_terms/README.md`).
 - Словник `dicts/uk_UA` — MPL 1.1 (автори — див. `dicts/uk_UA/README_uk_UA.txt`).
 - Python-пакети — за їхніми ліцензіями (ставляться з PyPI, у репо не входять).
 - Переклади ігор — неофіційні фанатські; ігри та їхні ресурси належать правовласникам.

@@ -64,6 +64,24 @@ with tempfile.TemporaryDirectory() as tmp:
     for sub in ('review_out', 'proof_out'): shutil.rmtree(os.path.join(d, sub))
     put(ov, [{'id': 'b', 'uk': 'Причинити', 'why': ''}])
     pipe('merge', d)
+    # shared UI memory: labels are filled without a translator, a translator's own text still wins; compact files; self-check
+    md = os.path.join(tmp, 'M_UA')
+    os.makedirs(md); put(os.path.join(md, 'units.json'), [{'key': 's', 'en': 'SETTINGS:', 'ru': 'x'}, {'key': 'o', 'en': 'Medium', 'pl': 'P', 'ru': 'R'},
+                                                          {'key': 'h', 'en': 'Hello {0}', 'ru': 'R'}])
+    pipe('batches', md, '1')
+    assert get(os.path.join(md, 'mem.json')) == {'s': 'НАЛАШТУВАННЯ:'}, "пам'ять заповнює відомий напис у регістрі оригіналу"
+    b = get(os.path.join(md, 'batches', 'b01.json'))
+    assert [x['id'] for x in b] == ['o', 'h'] and b[0]['mem'] and 'ru' not in b[0] and b[1]['ru'] == 'R', 'перекладач: варіанти й одна довідка'
+    put(os.path.join(md, 'out', 'b01.json'), [{'id': 'o', 'uk': 'Середній'}, {'id': 'h', 'uk': 'Привіт'}])
+    r = subprocess.run([sys.executable, '-I', PIPE, 'check', md, os.path.join(md, 'out', 'b01.json')], capture_output=True, encoding='utf-8', errors='replace')
+    assert r.returncode == 1 and 'BAD h' in r.stdout, 'check знаходить втрачену змінну'
+    pipe('merge', md)
+    assert get(os.path.join(md, 'translation_uk.json'))['s'] == 'НАЛАШТУВАННЯ:', "merge бере напис із пам'яті"
+    put(os.path.join(md, 'units.json'), get(os.path.join(md, 'units.json')) + [{'key': 'q', 'en': 'New text'}])
+    pipe('batches', md, '1', '--missing')
+    assert 's' in get(os.path.join(md, 'mem.json')), "--missing не губить заповненого з пам'яті"
+    assert [e['uk'][0] for e in S.GTERMS.find('Last Checkpoints and <b>AI</b>')][:1] == ['контрольна точка'], 'словник знаходить термін у множині'
+    shutil.rmtree(md)
     pipe('split', d, 'review', '1')  # рядок 'c' без перекладу не валить split
 
     put(tr, [{'id': 'a', 'en': 'Open {0}', 'uk': 'Відкрити {0}'}, {'id': 'b', 'en': 'Close', 'uk': 'Причинити'}])
