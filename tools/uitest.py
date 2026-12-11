@@ -97,7 +97,9 @@ def test(pg, d):
         assert x[0] <= x[1] or x[2] <= x[3], f'{w}px: вкладки не налазять на кнопки {x}'
     pg.js('CKK="tags";ckDraw();ckOk(CK.items.findIndex(x=>x.kind==="tags"),document.querySelector("#page table button:last-child"))')
     pg.wait('CK.kinds.find(k=>k.key==="tags").count===0', '«Це нормально»')
+    time.sleep(2.6); assert not pg.js('$("toast").classList.contains("on")'), 'сповіщення зникає'
     pg.js('CK=null;renderCheck()'); pg.wait('CK&&CK.items', 'повторна перевірка'); assert count('tags') == 0, 'рішення запам\'ятано'
+    assert S.rows_query('T_UA')['counts']['warn'] == 0, '«З попередженнями» теж зважає на «Це нормально»'
     pg.js('CKK="same";ckDraw();ckOpen(CK.items.findIndex(x=>x.kind==="same"))')
     pg.wait("TAB==='editor'&&ED.row&&['b','c'].includes(ED.row.id)", '«Виправити» відкриває рядок')
 
@@ -114,6 +116,19 @@ def test(pg, d):
     pg.js("closeM('m-rep');ED.q='';edOpen('b',true)"); pg.wait("ED.row.id==='b'&&ED.row.history.some(h=>h.old==='Убити усіх')", 'історія')
     pg.js("edPut('Убити усіх')"); assert pg.js('edDirty()'), 'варіант з історії в полі'
     pg.key('Escape', 27); assert pg.js('!edDirty()'), 'Esc'
+
+    # problems of a project's files are shown on the overview
+    pj = os.path.join(d, 'project.json'); put(pj, {'format': 1, 'game_path': d, 'title': 'Тестова гра', 'build': 'tools/нема.py'})
+    pg.js("setTab('overview')"); pg.wait("$('page').textContent.includes('скрипту збірки «tools/нема.py»')", 'проблеми з файлами проєкту'); pg.shot('health')
+    put(pj, {'game_path': d, 'title': 'Тестова гра'})
+
+    # «Передати проєкт» -> «Отриманий проєкт»
+    pg.js("setTab('overview')"); r = S.export_project({'id': 'T_UA', 'show': False}); S._picked.add(os.path.normcase(r['path']))
+    item = {'path': r['path'], 'name': 'a.zip', 'size': r['size'], 'dir': False, 'auto': False, 'project': S.project_zip(r['path'])}
+    pg.js(f'openImport();IMP=[{json.dumps(item)}];renderImp()'); pg.shot('receive')
+    assert pg.js('$("imp-go").textContent.includes("Відкрити проєкт")&&!$("imp-go").disabled'), 'архів проєкту розпізнано'
+    pg.js('impGo($("imp-go"))'); pg.wait("CUR==='T2_UA'&&DET&&DET.received&&$('page').textContent.includes('передав інший перекладач')", 'отриманий проєкт відкрито')
+    pg.shot('received'); pg.js("select('T_UA')"); pg.wait("DET&&DET.project.id==='T_UA'", 'назад')
 
     for t in ('overview', 'strings', 'check', 'cost', 'release', 'claude', 'editor'):
         pg.js(f"setTab('{t}')"); time.sleep(0.6); pg.shot(t)

@@ -93,6 +93,50 @@ with tempfile.TemporaryDirectory() as tmp:
     code, _ = S.save_row({'id': 'T_UA', 'k': 'b', 'uk': 'Зачинити'})
     assert code == 200 and get(tr)[1]['uk'] == 'Зачинити' and get(ov)[0]['uk'] == 'Зачинити', 'правка Studio (list)'
 
+    # the format of new games: a good project passes, every kind of mistake is named, an older project is left alone
+    import project as PJ
+    gid = S.create({'game_path': tmp, 'name': 'Fresh', 'title': 'Нова'}); gd = os.path.join(tmp, gid)
+    assert get(os.path.join(gd, 'project.json'))['format'] == 1 and S.PROJ.check(gd) == [], 'новий проєкт — формат 1'
+    put(os.path.join(gd, 'units.json'), [{'key': 'a', 'en': 'Open {0}'}, {'key': 'b', 'en': 'Close'}]); os.makedirs(os.path.join(gd, 'out'))
+    pipe('batches', gd, '1'); put(os.path.join(gd, 'out', 'b01.json'), [{'id': 'a', 'uk': 'Відкрити {0}'}, {'id': 'b', 'uk': 'Закрити'}]); pipe('merge', gd)
+    assert S.save_row({'id': gid, 'k': 'b', 'uk': 'Зачинити'})[0] == 200 and S.PROJ.check(gd) == [], 'конвеєр і Studio лишають формат 1'
+    os.makedirs(os.path.join(gd, 'tools')); os.makedirs(os.path.join(gd, 'work'))
+    with open(os.path.join(gd, 'tools', 'build.py'), 'w') as f: f.write("# 'D:/ok in a comment'\nM = 'D:/Steam/Game'\n")
+    put(os.path.join(gd, 'overrides.json'), [{'id': 'b', 'uk': 'x'}]); put(os.path.join(gd, 'translation_uk.json'), {'a': 'x', 'zzz': 'y'})
+    put(os.path.join(gd, 'work', 'units.json'), []); open(os.path.join(gd, 'out', 'b02.json'), 'w').write('[{')
+    bad = ' | '.join(S.health(gd))
+    for part in ('overrides.json: має бути таблиця', 'zzz', 'work/units.json', 'out/b02.json пошкоджений', 'D:/Steam/Game'): assert part in bad, (part, bad)
+    r = subprocess.run([sys.executable, '-I', PIPE, 'merge', gd], capture_output=True, encoding='utf-8', errors='replace')
+    assert r.returncode and 'Traceback' not in r.stderr, 'пошкоджений файл зупиняє merge зрозумілим повідомленням'
+    p_ = get(os.path.join(gd, 'project.json')); p_.update(game_path='C:/G', mod_dir='Mods/ua'); put(os.path.join(gd, 'project.json'), p_)
+    assert PJ.load(gd)['mod_dir'] == os.path.normpath('C:/G/Mods/ua'), 'повний шлях мода'
+    assert PJ.check(d) == [], 'старий проєкт не перевіряється'
+    shutil.rmtree(gd)
+
+    # a project handed over: the archive has the translation but no programs, game files or local settings; unpacking never
+    # trusts the archive and never touches a project that is already there
+    import zipfile
+    pd_ = os.path.join(tmp, 'P_UA')
+    for sub in ('extract', '.claude', 'tools', 'release'): os.makedirs(os.path.join(pd_, sub))
+    put(os.path.join(pd_, 'project.json'), {'title': 'Гра', 'game_path': 'Z:/чужий/шлях'}); put(os.path.join(pd_, 'translation_uk.json'), {'a': 'Так'})
+    for f in ('extract/game.json', '.claude/settings.json', 'tools/x.exe', 'tools/build.py', 'studio_hooks.json', 'release/m.zip', 'CLAUDE.md'):
+        open(os.path.join(pd_, f), 'w').write('x')
+    ex = S.export_project({'id': 'P_UA', 'show': False})['path']
+    names = {n.split('/', 1)[1] for n in zipfile.ZipFile(ex).namelist()}
+    assert names == {'studio_export.json', 'project.json', 'translation_uk.json', 'tools/build.py', 'release/m.zip'}, names
+    with zipfile.ZipFile(ex, 'a') as z:
+        for n in ('P_UA/../../evil.json', 'P_UA/.claude/settings.json', 'P_UA/run.bat', 'P_UA/CLAUDE.md', 'P_UA/a/C:/x.json', 'P_UA/nul.json'): z.writestr(n, 'x')
+    try: S.receive_project({'path': ex}); raise AssertionError('архів, якого не обирали')
+    except ValueError: pass
+    S._picked.add(os.path.normcase(os.path.abspath(ex)))
+    r = S.receive_project({'path': ex}); rd = os.path.join(tmp, r['id'])
+    assert r['id'] == 'P2_UA' and r['renamed'] and get(os.path.join(rd, 'translation_uk.json')) == {'a': 'Так'}, 'отриманий проєкт поруч із наявним'
+    assert 'game_path' not in get(os.path.join(rd, 'project.json')), 'чужий шлях до гри прибрано'
+    got = {os.path.relpath(os.path.join(b, f), rd).replace(os.sep, '/') for b, _, fs in os.walk(rd) for f in fs}
+    assert got == {'received.json', 'project.json', 'translation_uk.json', 'tools/build.py', 'release/m.zip'}, got
+    assert not [x for x in os.listdir(tmp) if x.startswith('.receive')] and not os.path.exists(os.path.join(os.path.dirname(tmp), 'evil.json')), 'нічого зайвого'
+    assert S.project_zip(os.path.join(tmp, 'нема.zip')) is None
+
     # Claude: the hook hands Claude the project state and tells Studio what the session does
     hd = os.path.join(tmp, 'H_UA'); os.makedirs(hd)
     open(os.path.join(hd, 'studio_brief.md'), 'w', encoding='utf-8').write('стан проєкту')

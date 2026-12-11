@@ -63,7 +63,10 @@ def flag(name):
 
 
 def load(p, default=None):
-    return json.load(open(p, encoding='utf-8')) if os.path.exists(p) else default
+    if not os.path.exists(p): return default
+    try:
+        with open(p, encoding='utf-8-sig') as f: return json.load(f)
+    except ValueError as e: sys.exit(f'Пошкоджений JSON: {p}: {e}')  # say which file, instead of a traceback
 
 
 def save(p, data):
@@ -215,6 +218,13 @@ def main():
         print(__doc__); return
     cmd, work = sys.argv[1], sys.argv[2]
     U = os.path.join(work, 'units.json'); TR = os.path.join(work, 'translation_uk.json')
+    if HERE not in sys.path: sys.path.insert(0, HERE)
+    import project as PJ
+    up = os.path.dirname(os.path.abspath(work))
+    if not PJ.is_new(work) and PJ.is_new(up): sys.exit(f'Новий формат: файли мають лежати в корені проєкту ({up}), а не в «{os.path.basename(work)}»')
+    if PJ.is_new(work) and cmd in ('batches', 'merge', 'apply') and (bad := PJ.check(work)):  # a wrong file is caught before it spoils the work
+        print('project.py check:\n' + '\n'.join('  ! ' + x for x in bad))
+        if any(x.startswith('units.json') or 'пошкоджений' in x for x in bad): sys.exit('Спершу виправте це.')
     if cmd == 'check': sys.exit(check(work, sys.argv[3]))
     units = load(U); rf = ref_langs(units)
     if cmd == 'batches':

@@ -201,18 +201,19 @@ html.acrylic button.cltab:not(.on){background:rgba(74,141,255,.11)}html.acrylic 
 <div class="modal" id="m-new"><div class="dlg"><div class="hd"><h2>Новий проєкт</h2><input id="g-q" placeholder="Пошук гри…" oninput="renderGames()" style="width:240px"><button class="ghost iconly" onclick="closeM('m-new')" title="Закрити"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="bd"><div id="games" class="games"></div></div>
 <div class="ft"><span class="muted small" id="g-sel" style="margin-right:auto">Оберіть встановлену гру або теку вручну</span>
-<button class="ghost" onclick="pickFolder(this)">Обрати теку вручну…</button><input id="g-name" placeholder="Назва проєкту (латиницею)" style="width:220px"><button class="primary" id="g-create" onclick="createProject()" disabled>Створити</button></div></div></div>
+<button class="ghost" onclick="closeM('m-new');openImport()">Отримали проєкт чи готовий переклад?</button><button class="ghost" onclick="pickFolder(this)">Обрати теку вручну…</button><input id="g-name" placeholder="Назва проєкту (латиницею)" style="width:220px"><button class="primary" id="g-create" onclick="createProject()" disabled>Створити</button></div></div></div>
 
 <div class="modal" id="m-text"><div class="dlg"><div class="hd"><h2 id="t-title"></h2><button onclick="copy(document.getElementById('t-body').textContent)"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>Скопіювати</button><button class="ghost iconly" onclick="closeM('m-text')" title="Закрити"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="bd"><pre id="t-body" style="white-space:pre-wrap"></pre></div></div></div>
 <div class="modal" id="m-close"><div class="dlg" style="width:min(460px,94vw)"><div class="hd"><h2>Закрити ЇҐЄ Studio?</h2></div><div class="bd" id="c-body"></div><div class="ft"><button id="c-stay" onclick="closeM('m-close')">Залишитися</button><button class="danger" onclick="studioClose()">Закрити Studio</button></div></div></div>
-<div class="modal" id="m-imp"><div class="dlg" style="width:min(660px,94vw)"><div class="hd"><h2>Чужа готова локалізація</h2><button class="ghost iconly" onclick="closeM('m-imp')" title="Закрити"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-<div class="bd"><p style="margin:0 0 6px">Маєте український переклад цієї гри від іншого автора? Додайте його файли: мод (.pak з .utoc/.ucas), архів (.zip, .7z, .rar) чи тексти (.locres, .json, .csv, .po, .txt…).</p>
-<p class="muted" style="margin:0 0 12px">Studio скопіює їх у проєкт, а Claude витягне рядки, зіставить з оригіналом гри й проведе через наш конвеєр: змінні й теги, словник, русизми, редактура, коректура, рід. У «Редакторі» буде видно, що змінено відносно чужого перекладу.</p>
+<div class="modal" id="m-imp"><div class="dlg" style="width:min(660px,94vw)"><div class="hd"><h2>Готовий переклад або проєкт</h2><button class="ghost iconly" onclick="closeM('m-imp')" title="Закрити"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="bd"><p style="margin:0 0 6px"><b>Проєкт Studio</b> від іншого перекладача (архів <span style="font-family:Consolas,monospace">…_UA_дата.zip</span>) відкриється як новий проєкт, і ви продовжите роботу своїм Claude.</p>
+<p style="margin:0 0 6px"><b>Готовий переклад</b> іншого автора: мод (.pak з .utoc/.ucas), архів (.zip, .7z, .rar) чи тексти (.locres, .json, .csv, .po, .txt…). Що саме ви обрали, Studio розпізнає сама.</p>
+<p class="muted" style="margin:0 0 12px">Готовий переклад Studio скопіює в поточний проєкт, а Claude витягне рядки, зіставить з оригіналом гри й проведе через наш конвеєр: змінні й теги, словник, русизми, редактура, коректура, рід. У «Редакторі» буде видно, що змінено відносно готового перекладу.</p>
 <div class="rowflex"><button onclick="impPick('files',this)"><svg class="ic" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>Обрати файли…</button><button class="ghost" onclick="impPick('folder',this)"><svg class="ic" viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.2h7.5A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>Обрати теку…</button></div>
 <div id="imp-list" class="small muted" style="margin-top:8px"></div>
-<div class="imgrid"><label>Автор перекладу<input id="imp-author" placeholder="необов'язково"></label><label>Звідки (посилання)<input id="imp-url" placeholder="необов'язково"></label></div>
-<div class="banner warn" style="margin:0"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg><span>Переклад чужий: перш ніж викладати виправлену версію, домовтеся з автором і вкажіть його в описі.</span></div></div>
+<div id="imp-own"><div class="imgrid"><label>Автор перекладу<input id="imp-author" placeholder="необов'язково"></label><label>Звідки (посилання)<input id="imp-url" placeholder="необов'язково"></label></div>
+<div class="banner warn" style="margin:0"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg><span>Переклад зробив інший автор: перш ніж викладати виправлену версію, домовтеся з автором і вкажіть його в описі.</span></div></div></div>
 <div class="ft"><button class="ghost" onclick="closeM('m-imp')">Скасувати</button><button class="primary" id="imp-go" onclick="impGo(this)" disabled><svg class="ic" viewBox="0 0 24 24"><path d="M5 8l4 4-4 4M11 17h8"/></svg>Додати й перевірити з Claude</button></div></div></div>
 <div class="modal" id="m-rep"><div class="dlg"><div class="hd"><h2>Знайти й замінити</h2><button class="ghost iconly" onclick="closeM('m-rep')" title="Закрити"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="bd"><div class="rowflex" style="flex-wrap:wrap;margin-bottom:8px"><input id="rp-f" placeholder="Що знайти в перекладі" style="flex:1;min-width:180px" spellcheck="false" autocomplete="off" oninput="rpStale()" onkeydown="if(event.key==='Enter')rpFind()"><input id="rp-r" placeholder="На що замінити" style="flex:1;min-width:180px" spellcheck="false" autocomplete="off" oninput="rpStale()" onkeydown="if(event.key==='Enter')rpFind()"><button id="rp-go" onclick="rpFind()">Знайти</button></div>
@@ -368,8 +369,9 @@ function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats,ov=d.over
  const line=(label,val,js,cls="")=>`<div class="kv ${js?"click":""}" ${js?`onclick="${js}"`:""}><span>${label}</span><b class="${cls}">${val}</b></div>`;
  /* next step: one suggestion with one action */
  let nx;const im=d.import&&!d.import.error?d.import:null;
- if(im&&!im.lines&&trp<.999)nx=[`Додано чужу локалізацію «${esc((im.sources.at(-1)||{}).name||"")}». Claude витягне з неї рядки, зіставить з оригіналом гри й перевірить.`,act("claudeTask(DET.import.prompt)",I.term+"Витягнути й перевірити з Claude","primary")];
- else if(!started)nx=[`Почніть з аналізу гри: Claude знайде тексти, порахує обсяг і витрати. Або візьміть за основу чужий готовий переклад.`,act("claudeGo(false)",I.term+"Запустити Claude","primary"),act("openImport()",I.plus+"Чужа локалізація…")];
+ if(d.received)nx=[`Цей проєкт вам передав інший перекладач. Claude перевірить його скрипти, підлаштує шляхи під ваш комп'ютер і скаже, що лишилося.`,act("claudeTask(DET.received)",I.term+"Перевірити й продовжити з Claude","primary")];
+ else if(im&&!im.lines&&trp<.999)nx=[`Додано готовий переклад «${esc((im.sources.at(-1)||{}).name||"")}». Claude витягне з неї рядки, зіставить з оригіналом гри й перевірить.`,act("claudeTask(DET.import.prompt)",I.term+"Витягнути й перевірити з Claude","primary")];
+ else if(!started)nx=[`Почніть з аналізу гри: Claude знайде тексти, порахує обсяг і витрати. Або візьміть за основу готовий переклад іншого автора.`,act("claudeGo(false)",I.term+"Запустити Claude","primary"),act("openImport()",I.plus+"Готовий переклад…")];
  else if(!ov.editable&&trp<.999)nx=[`Переклад ще не зібрано${ov.draft?" — є чернетки перекладачів":""}. Продовжіть роботу з Claude.`,act("claudeGo(true)",I.term+"Продовжити з Claude","primary")];
  else if(c.todo)nx=[`Неперекладених рядків: ${fmt(c.todo)}.`,act("edGoFilter('todo')",I.edit+"Відкрити в редакторі","primary")];
  else if(ov.unbuilt)nx=[`${ov.unbuilt} ${plural(ov.unbuilt,"ваша правка ще не в грі","ваші правки ще не в грі","ваших правок ще не в грі")} — мод треба перезібрати.`,act("claudeTask(buildPrompt())",I.term+"Перезібрати мод з Claude","primary")];
@@ -402,24 +404,25 @@ function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats,ov=d.over
  const glos=`<div class="card"><h3>Глосарій і персонажі</h3>${line("Термінів",fmt(ov.terms||0))}${line("Персонажів",fmt(ov.chars||0))}
    <div class="rowflex" style="margin-top:8px">${ov.glossary?act("openDir('glossary',this)",I.book+"glossary.md"):""}${ov.characters?act("openDir('characters',this)",I.book+"characters.md"):""}${!ov.glossary&&!ov.characters?'<span class="muted small">Глосарій Claude складе перед перекладом.</span>':""}</div></div>`;
  const files=`<div class="card"><h3>Файли проєкту</h3>${(ov.files||[]).map(f=>`<div class="check"><span class="lbl"><span style="font-family:Consolas,monospace;font-size:12px">${esc(f.name)}</span><span class="note">${esc(f.note)}${f.note?" · ":""}змінено ${date(f.mtime)}</span></span></div>`).join("")||'<span class="muted small">Файлів перекладу ще немає.</span>'}
-   <div class="rowflex" style="margin-top:8px">${act("openDir('project',this)",I.folder+"Робоча тека")}<span class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="${esc(p.dir)}">${esc(p.dir)}</span>
+   <div class="rowflex" style="margin-top:8px">${act("openDir('project',this)",I.folder+"Робоча тека")}${act("exportGo(this)",I.ext+"Передати проєкт")}<span class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="${esc(p.dir)}">${esc(p.dir)}</span>
     <button class="ghost" style="margin-left:auto" onclick="trashProject(this)" title="Робоча тека проєкту піде в кошик Windows (звідти її можна відновити). Гра не зачіпається.">${I.trash}Видалити проєкт</button></div>
-   ${im?"":`<div class="rowflex" style="margin-top:4px">${act("openImport()",I.plus+"Додати чужу готову локалізацію")}<span class="small muted">щоб перевірити й покращити її</span></div>`}</div>`;
+   ${im?"":`<div class="rowflex" style="margin-top:4px">${act("openImport()",I.plus+"Додати готовий переклад")}<span class="small muted">щоб перевірити й покращити його</span></div>`}</div>`;
  const mb=n=>n>=1048576?(n/1048576).toFixed(1)+" МБ":Math.max(1,Math.round((n||0)/1024))+" КБ",rp=im&&im.report;
- const impCard=im?`<div class="card"><h3>Чужа локалізація</h3>${im.sources.map(x=>`<div class="check"><span class="lbl"><b style="font-weight:600">${esc(x.name)}</b>
+ const impCard=im?`<div class="card"><h3>Готовий переклад</h3>${im.sources.map(x=>`<div class="check"><span class="lbl"><b style="font-weight:600">${esc(x.name)}</b>
     <span class="note">${esc([x.author?"автор: "+x.author:"",x.files.length+" "+plural(x.files.length,"файл","файли","файлів"),mb(x.size),"додано "+x.added].filter(Boolean).join(" · "))}${x.url?` · <span title="${esc(x.url)}">${esc(x.url.replace(/^https?:\/\//,"").slice(0,40))}</span>`:""}</span></span></div>`).join("")}
-   <div style="margin-top:6px">${im.lines?line("Рядків з чужого перекладу",fmt(im.lines)+(rp&&rp.text_units?" з "+fmt(rp.text_units):""))
+   <div style="margin-top:6px">${im.lines?line("Рядків з готового перекладу",fmt(im.lines)+(rp&&rp.text_units?" з "+fmt(rp.text_units):""))
     +line("Змінено нашим конвеєром",fmt(im.changed),im.changed?"edGoFilter('imp')":"",im.changed?"warn":"")
-    +(rp?line("Не було в чужому перекладі",fmt(rp.missing),"",rp.missing?"warn":"ok")+line("Лишилися англійською",fmt(rp.same_as_en),"",rp.same_as_en?"warn":"ok")
+    +(rp?line("Не було в готовому перекладі",fmt(rp.missing),"",rp.missing?"warn":"ok")+line("Лишилися англійською",fmt(rp.same_as_en),"",rp.same_as_en?"warn":"ok")
      +line("Змінні, теги чи переноси не збігалися",fmt(rp.problems),"",rp.problems?"warn":"ok"):"")
-    :`<div class="muted small">Рядки з неї ще не витягнуто — це зробить Claude.</div>`}</div>
+    :`<div class="muted small">Рядки з нього ще не витягнуто — це зробить Claude.</div>`}</div>
    <div class="rowflex" style="margin-top:8px">${act("claudeTask(DET.import.prompt)",I.term+(im.lines?"Продовжити перевірку з Claude":"Витягнути й перевірити з Claude"),im.lines?"ghost":"primary")}${act("openImport()",I.plus+"Додати ще файли")}</div></div>`:"";
  const cover=d.images.ua_cover?`<div class="card"><h3>Українська обкладинка</h3><img class="cover fade" style="max-height:190px;object-fit:cover" onload="this.classList.add('in')" src="${img(d.images.ua_small||d.images.ua_cover)}" onclick="big('${esc(d.images.ua_cover).replace(/\\/g,"\\\\")}')" title="Клік — у повному розмірі"></div>`:"";
  setPage(`<div class="nextstep">${I.info}<div style="flex:1"><div class="small muted" style="text-transform:uppercase;letter-spacing:.06em;font-weight:600;font-size:10.5px">Наступний крок</div><div>${nx[0]}</div></div>${nx[2]||""}${nx[1]||""}</div>
+  ${d.health?`<div class="banner warn" style="align-items:flex-start">${I.warn}<span><b>Проблеми з файлами проєкту</b>${d.health.bad.slice(0,6).map(x=>`<div>${esc(x)}</div>`).join("")}${d.health.bad.length>6?`<div class="muted">і ще ${d.health.bad.length-6}</div>`:""}</span><button onclick="claudeTask(DET.health.prompt)">${I.term}Виправити з Claude</button></div>`:""}
   ${ov.error?`<div class="banner warn">${I.warn}<span>Частину даних не вдалося прочитати: ${esc(ov.error)}</span></div>`:""}
   <div class="ovgrid4">${tTr}${tQ}${tR}${tE}</div>
   <div class="ovgrid2">${game}${glos}</div>
-  ${d.import&&d.import.error?`<div class="banner warn">${I.warn}<span>Чужу локалізацію не вдалося прочитати: ${esc(d.import.error)}</span></div>`:""}
+  ${d.import&&d.import.error?`<div class="banner warn">${I.warn}<span>Готовий переклад не вдалося прочитати: ${esc(d.import.error)}</span></div>`:""}
   <div class="ovgrid2">${impCard}${files}${cover}</div>`);}
 /* find and replace: nothing is written before the user has seen every line and pressed «Замінити»; one click takes it back */
 let RP=[],RPUNDO=[],rpSeq=0;
@@ -680,14 +683,23 @@ async function trashProject(btn){const t=DET.project.title;
  if(!btn.dataset.armed){btn.dataset.armed=1;btn.classList.add("danger");btn.innerHTML=`${I.warn}Натисніть ще раз — «${esc(t)}» піде в кошик`;
   setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.classList.remove("danger");btn.innerHTML=`${I.trash}Видалити проєкт`;}},5000);return;}
  try{await busy(btn,()=>api("/api/trash",{id:CUR}));CUR=null;DET=null;await loadProjects();toast(`«${t}» — у кошику Windows, відновити можна звідти`);}catch(e){toast(e.message);}}
+async function exportGo(btn){try{const r=await busy(btn,()=>api("/api/export",{id:CUR})),mb=(r.size/1048576).toFixed(1);
+ showText("Архів проєкту готовий",`${r.path}\n${mb} МБ, файлів: ${r.files}. Теку з архівом уже відкрито.\n\nНадішліть його іншому перекладачеві (наприклад, через Google Drive). Він відкриє архів у своїй Studio:\n«Новий проєкт» → «Отримали проєкт чи готовий переклад?».\n\n${r.notes?"":"Розмови з Claude в архів не потрапляють. Якщо робота не завершена, спершу попросіть Claude записати рішення й залишок роботи у work/coord_notes.md і зберіть архів ще раз.\n\n"}Файлів гри й програм в архіві немає: грі треба стояти й на тому комп'ютері. Працюйте по черзі, щоб не довелося зводити зміни вручну.`);}catch(e){toast(e.message);}}
 let IMP=[];  // files chosen in the «Чужа готова локалізація» dialog
-function openImport(){IMP=[];renderImp();const last=(DET.import&&DET.import.sources||[]).at(-1)||{};$("imp-author").value=last.author||"";$("imp-url").value=last.url||"";$("m-imp").classList.add("on");}
+function openImport(){IMP=[];renderImp();const last=(DET&&DET.import&&DET.import.sources||[]).at(-1)||{};$("imp-author").value=last.author||"";$("imp-url").value=last.url||"";$("m-imp").classList.add("on");}
 function renderImp(){const mb=n=>n>=1048576?(n/1048576).toFixed(1)+" МБ":Math.max(1,Math.round((n||0)/1024))+" КБ";
  $("imp-list").innerHTML=IMP.length?IMP.map(x=>`<div class="check"><span>${x.dir?I.folder:I.file}</span><span class="lbl">${esc(x.name)}<span class="note">${esc(x.path)} · ${mb(x.size)}${x.auto?" · додано самостійно: частина того самого мода":""}</span></span></div>`).join("")
-  :"Нічого не обрано";$("imp-go").disabled=!IMP.length;}
+  :"Нічого не обрано";
+ const pr=IMP.length===1&&IMP[0].project,go=$("imp-go");$("imp-own").style.display=pr?"none":"";
+ if(pr)$("imp-list").innerHTML+=`<div class="banner blue" style="margin:8px 0 0">${I.check}<span>Це проєкт Studio: <b>${esc(pr.title||pr.id)}</b>${+pr.lines?`, перекладено ${fmt(+pr.tr_lines)} з ${fmt(+pr.lines)} рядків`:""}${pr.date?`, зібрано ${esc(pr.date)}`:""}.</span></div><div class="banner warn" style="margin:6px 0 0">${I.warn}<span>У проєкті є скрипти, які Claude запускатиме на вашому комп'ютері. Відкривайте лише від людини, якій довіряєте.</span></div>`;
+ else if(IMP.length)$("imp-list").innerHTML+=DET&&CUR?`<div style="margin-top:6px">Буде додано до проєкту «${esc(DET.project.title)}».</div>`:`<div class="warn" style="margin-top:6px">Спершу створіть проєкт цієї гри.</div>`;
+ go.lastChild.textContent=pr?"Відкрити проєкт":"Додати й перевірити з Claude";go.disabled=!IMP.length||!pr&&!(DET&&CUR);}
 async function impPick(kind,btn){toast(kind==="folder"?"Відкриваю вікно вибору теки…":"Відкриваю вікно вибору файлів…");
  try{const r=await busy(btn,()=>api("/api/import/pick",{kind}));if(r.items.length){IMP=r.items;renderImp();}}catch(e){toast(e.message);}}
 async function impGo(btn){if(!IMP.length)return;
+ if(IMP.length===1&&IMP[0].project){if(edDirty())return toast("Спершу збережіть або скасуйте зміни в редакторі");
+  try{const r=await busy(btn,()=>api("/api/receive",{path:IMP[0].path}));closeM("m-imp");termDetach();CUR=r.id;DET=null;ED=edNew();TAB="overview";await loadProjects(true);
+   toast(r.renamed?`Такий проєкт у вас уже є, тож отриманий додано окремо: ${r.id}`:"Проєкт додано");}catch(e){toast(e.message);}return;}
  try{const r=await busy(btn,()=>api("/api/import/add",{id:CUR,paths:IMP.map(x=>x.path),author:$("imp-author").value,url:$("imp-url").value}));
   closeM("m-imp");toast("Скопійовано в "+r.dir);claudeTask(r.prompt);refreshDetails();}catch(e){toast(e.message);}}
 async function openDir(what,btn){try{await busy(btn,()=>api("/api/open",{id:CUR,what}));}catch(e){toast(e.message);}}
