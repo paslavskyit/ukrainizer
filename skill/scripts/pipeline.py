@@ -114,15 +114,28 @@ def check(work, path):
         pr = ['empty'] if not isinstance(v, str) or (not v.strip() and en[k].strip()) else problems(en[k], v)
         if pr: print('BAD', k, ', '.join(pr), '|', repr(en[k][:60]), '->', repr(str(v)[:60])); bad += 1
         if isinstance(v, str): ok.append({'id': k, 'uk': v})
-    print(f'{len(rows)} lines, {bad} errors (fix them all)\n--- to review by eye:')
+    print(f'{len(rows)} lines, {bad} errors (fix them all)\n--- to review by eye:\n{lint(work, ok)}')
+    return 1 if bad else 0
+
+
+def lint(work, rows):
+    """Russianisms + dictionary report for [{id, uk}], without what the user has already called fine in ЇҐЄ Studio (check_ok.json)."""
+    fine = {}
+    for d in (work, os.path.dirname(os.path.abspath(work))):  # units.json may live in <project>/work
+        if os.path.exists(os.path.join(d, 'check_ok.json')): fine = load(os.path.join(d, 'check_ok.json'), {}); break
+    words = {k.split('|', 1)[1] for k in fine if k.startswith('spell|')}; rus = {k.rsplit('|', 1)[1] for k in fine if k.startswith('rus|')}
+    def keep(line):
+        m = re.match(r'\s+\S.*?\[([^\]]+)\]', line)
+        return not (m and m.group(1).lower() in rus) and line.split('\t')[0] not in words
+    res = []
     with tempfile.TemporaryDirectory() as t:
-        p = os.path.join(t, 'x.json'); save(p, ok); hun = os.path.join(HERE, '..', '..', 'dicts', 'uk_UA', 'uk_UA')
+        p = os.path.join(t, 'x.json'); save(p, rows); hun = os.path.join(HERE, '..', '..', 'dicts', 'uk_UA', 'uk_UA')
         for title, args in (('Russianisms (many false hits)', ['rusisms.py', p, '4']),
                             ('Dictionary', ['spellcheck_uk.py', p] + (['--hunspell', hun] if os.path.exists(hun + '.dic') else []))):
             r = subprocess.run([sys.executable, '-I', os.path.join(HERE, args[0]), *args[1:]], capture_output=True, encoding='utf-8', errors='replace')
             out = r.stdout if r.returncode == 0 else f'FAILED (run with venv_uk): {r.stderr.strip().splitlines()[-1:]}'
-            print(f'## {title}\n' + out.split('\n## MARKED')[0].strip()[:6000])
-    return 1 if bad else 0
+            res.append(f'# {title}\n' + '\n'.join(x for x in out.split('\n## MARKED')[0].strip().splitlines() if keep(x))[:6000])
+    return '\n'.join(res)
 
 
 def overrides(work):
@@ -274,6 +287,8 @@ def main():
             items.append({f: row[f] for f in fields or row if f in row})
         for i, b in enumerate(chunks(items, n), 1):
             save_rows(os.path.join(work, pre, f'{pre}{i}.json'), b)
+            if pre == 'proof':  # the proofreader starts from a ready report instead of checking every word anew
+                with open(os.path.join(work, pre, f'{pre}{i}.report.txt'), 'w', encoding='utf-8') as f: f.write(lint(work, b) + '\n')
             print(f'{pre}{i}', len(b), 'lines', b[0]['id'], '->', b[-1]['id'])
         os.makedirs(os.path.join(work, pre + '_out'), exist_ok=True)
     else:

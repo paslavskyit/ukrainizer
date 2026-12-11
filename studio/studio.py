@@ -683,13 +683,14 @@ def row_flags(r, ov, notes, mine, base):
 def rows_query(pid, q='', flt='all', grp='', off=0, n=100):
     p = load_project(pid); d = p['dir']; pd = project_data(d)
     ov, notes, mine, base = overrides_map(d), stage_notes(d), edits_log(d), imported_map(d)
-    ql = q.strip().lower(); flt = flt if flt in FILTERS else 'all'
+    norm = lambda s: s.lower().replace('’', "'").replace('ʼ', "'")
+    ql = norm(q.strip()); qw = ql.split(); flt = flt if flt in FILTERS else 'all'
     groups, counts, out, total = {}, dict.fromkeys(FILTERS, 0), [], 0
     for r in pd['rows']:
         if pd['has_en'] and not has_letters(r['en']): continue  # empty / numbers / symbols: nothing to translate (as in stats)
         g = row_group(r); groups[g] = groups.get(g, 0) + 1
         if grp and g != grp: continue
-        if ql and ql not in r['en'].lower() and ql not in r['uk'].lower() and ql not in r['id'].lower(): continue
+        if ql and not any(all(w in s for w in qw) for s in (norm(r['en']), norm(r['uk']), r['id'].lower())): continue  # every word, any order
         f = row_flags(r, ov, notes, mine, base)
         match = {'todo': f['todo'], 'done': not f['todo'], 'reviewed': f['rev'], 'overrides': f['ov'],
                  'mine': f['mine'], 'warn': f['warn'], 'imp': f['imp']}
@@ -921,6 +922,29 @@ def quality(pid):
         if rows: res.append({**{k: x[k] for k in ('kind', 'key', 'sum', 'label', 'note')}, 'n': len(x['ids']), 'ok': ok,
                              'rows': [{'id': r['id'], 'en': r['en'][:300], 'uk': r['uk'][:300]} for r in rows]})
     return {'kinds': [{'key': k, 'name': n, 'count': counts[k]} for k, n in CHECKS], 'items': res, 'dict': dict_ok}
+
+
+def tags_left(d):
+    """Lines with broken variables / tags / line breaks nobody called fine: the release checklist."""
+    seen = jload(os.path.join(d, CHECK_OK), {}) or {}
+    return sum(1 for r in project_data(d)['rows'] if r['uk'].strip()
+               and any(seen.get(f'tags|{r["id"]}|{x}') != crc(r['uk']) for x in problems(r['en'], r['uk'])))
+
+
+def quality_prompt(body):
+    """«Розібрати з Claude»: what is left of one check -> check_todo.json + the request (Claude reads only these lines)."""
+    p = load_project(body['id']); d = p['dir']; kind = body.get('kind')
+    if kind not in dict(CHECKS): raise ValueError('Невідома перевірка')
+    pd = project_data(d); seen = jload(os.path.join(d, CHECK_OK), {}) or {}
+    todo = [{'what': x['label'], **({'why': x['note']} if x['note'] else {}),
+             'lines': [{'id': k, 'en': pd['rows'][pd['index'][k]]['en'], 'uk': pd['rows'][pd['index'][k]]['uk']} for k in x['ids'][:6] if k in pd['index']],
+             'lines_total': len(x['ids'])}
+            for x in quality_items(d)[0] if x['kind'] == kind and seen.get(f'{kind}|{x["key"]}') != x['sum']]
+    if not todo: raise ValueError('Тут уже немає зауважень')
+    PL.save(os.path.join(d, 'check_todo.json'), todo)
+    return {'prompt': f'Використай скіл ukrainizer для гри «{p["title"]}» (робоча тека {d}). У файлі check_todo.json — зауваження автоматичної перевірки '
+                      f'«{dict(CHECKS)[kind]}» ({len(todo)}); багато з них хибні. Перечитай лише ці рядки (весь переклад не читай), звір з глосарієм і склади короткий список справжніх помилок: '
+                      f'було → стане, чому. Нічого не змінюй, доки я не погоджу; погоджене запиши в overrides.json і виконай pipeline.py apply.'}
 
 
 def quality_ok(body):
@@ -1340,7 +1364,7 @@ def details(pid):
     except Exception as e: imp = {'error': f'{type(e).__name__}: {e}', 'sources': [], 'lines': 0, 'changed': 0, 'report': None, 'prompt': ''}
     return {'project': {k: v for k, v in p.items()}, 'stats': st, 'scan': scan, 'pipeline': pipeline(p, st, pr, act), 'images': images(p),
             'release': rel, 'build': build, 'source_words': src_words, 'activity': act, 'hotfix': hf, 'versions': vers, 'overview': ovw,
-            'import': imp, 'claude': start_prompt(p), 'ver': ver}
+            'tags_left': tags_left(p['dir']), 'import': imp, 'claude': start_prompt(p), 'ver': ver}
 
 
 def start_prompt(p):
@@ -1672,6 +1696,7 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/bye': client_bye(q.get('cid', [''])[0] or body.get('cid', '')); return self.send(200, {'ok': True})
             if u.path == '/api/create': return self.send(200, {'id': create(body)})
             if u.path == '/api/save': return self.send(*save_row(body))
+            if u.path == '/api/quality/claude': return self.send(200, quality_prompt(body))
             if u.path == '/api/quality/ok': return self.send(200, quality_ok(body))
             if u.path == '/api/replace/find': return self.send(200, replace_find(body))
             if u.path == '/api/replace': return self.send(200, replace_apply(body))

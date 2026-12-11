@@ -81,6 +81,11 @@ with tempfile.TemporaryDirectory() as tmp:
     pipe('batches', md, '1', '--missing')
     assert 's' in get(os.path.join(md, 'mem.json')), "--missing не губить заповненого з пам'яті"
     assert [e['uk'][0] for e in S.GTERMS.find('Last Checkpoints and <b>AI</b>')][:1] == ['контрольна точка'], 'словник знаходить термін у множині'
+    put(os.path.join(md, 'translation_uk.json'), {'h': 'Превіт {0}', 'q': 'Хибнеслово тут'})
+    put(os.path.join(md, 'check_ok.json'), {'spell|хибнеслово': ''}); pipe('split', md, 'proof', '1', '--fields', 'id,en,uk')
+    assert os.path.exists(os.path.join(md, 'proof', 'proof1.report.txt')), 'звіт для коректора'
+    q = S.rows_query('M_UA', 'тут хибнеслово')
+    assert [x['id'] for x in q['rows']] == ['q'], 'пошук знаходить слова в будь-якому порядку'
     shutil.rmtree(md)
     pipe('split', d, 'review', '1')  # рядок 'c' без перекладу не валить split
 

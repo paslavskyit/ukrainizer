@@ -452,11 +452,12 @@ function ckDraw(){const K=CK.kinds;if(!K.some(k=>k.key===CKK))CKK=(K.find(k=>k.c
   <td style="width:1%;white-space:nowrap"><button class="ghost" onclick="ckOpen(${i})">${I.edit}Виправити</button><button class="ghost" onclick="ckOk(${i},this)" title="Більше не показувати${x.sum?", поки текст не зміниться":""}">${I.check}Це нормально</button></td></tr>`;};
  $("page").innerHTML=`<div class="rowflex" style="margin-bottom:12px;flex-wrap:wrap">${K.map(k=>`<button class="${k.key===CKK?"primary":"ghost"}" onclick="CKK='${k.key}';ckDraw()">${esc(k.name)} · ${k.key==="spell"&&!CK.dict?"—":fmt(k.count)}</button>`).join("")}</div>
  ${!tot&&CK.dict?`<div class="banner">${I.check}<span>Усе переглянуто, нових зауважень немає.</span></div>`:""}${CKK==="spell"&&!CK.dict?`<div class="banner warn">${I.warn}<span>Словник недоступний — запустіть setup.bat.</span></div>`:""}
- <div class="card"><div class="muted small" style="margin-bottom:8px">${CKH[CKK]}${hid?` Позначено нормальним: ${fmt(hid)} <a href="#" onclick="ckBack();return false" style="color:inherit">повернути</a>.`:""}${n>L.length?` Показано перші ${fmt(L.length)} з ${fmt(n)}.`:""}</div>
+ <div class="card"><div class="muted small" style="margin-bottom:8px">${L.length?`<button class="ghost mini" style="float:right" onclick="ckClaude(this)" title="Claude перечитає лише ці рядки й запропонує, що справді варто виправити">${I.term}Розібрати з Claude</button>`:""}${CKH[CKK]}${hid?` Позначено нормальним: ${fmt(hid)} <a href="#" onclick="ckBack();return false" style="color:inherit">повернути</a>.`:""}${n>L.length?` Показано перші ${fmt(L.length)} з ${fmt(n)}.`:""}</div>
   ${L.length?`<table>${L.map(row).join("")}</table>`:n?"":`<span class="ok">✓ Тут усе гаразд</span>`}</div>`;}
 function ckOpen(i){const x=CK.items[i],r=x.rows[0];ED.g="";ED.f="all";ED.q=x.kind==="spell"||x.kind==="rus"?x.label:x.kind==="same"?r.en:r.id;ED.sel=r.id;TAB="editor";renderMain(true);}
 async function ckOk(i,btn){const x=CK.items[i];try{await busy(btn,()=>api("/api/quality/ok",{id:CK.id,kind:x.kind,key:x.key,sum:x.sum}));}catch(e){toast(e.message);return;}
  x.ok=true;CK.kinds.find(k=>k.key===x.kind).count--;if(TAB!=="check")return;const m=$("main"),y=m.scrollTop;ckDraw();m.scrollTop=y;}
+async function ckClaude(btn){try{const r=await busy(btn,()=>api("/api/quality/claude",{id:CK.id,kind:CKK}));claudeTask(r.prompt);}catch(e){toast(e.message);}}
 async function ckBack(){try{for(const x of CK.items.filter(x=>x.ok&&x.kind===CKK))await api("/api/quality/ok",{id:CK.id,kind:x.kind,key:x.key,on:false});}catch(e){toast(e.message);}renderCheck();}
 function edGoFilter(f){ED.g="";ED.q="";ED.f=f;ED.sel=null;TAB="editor";renderMain(true);}
 function buildPrompt(){const p=DET.project;return `Використай скіл ukrainizer для гри «${p.title}»: я виправив рядки в ${APP} (журнал ${p.dir}\\studio_edits.jsonl; правки вже в translation_uk.json і overrides.json). Перевір їх (QA, словник, русизми), перезбери й встанови мод.`;}
@@ -521,7 +522,7 @@ function edQ(){clearTimeout(sTimer);sTimer=setTimeout(()=>{const inp=$("edq");if
 function edSearch(){clearTimeout(sTimer);const inp=$("edq");if(!inp)return;ED.q=inp.value;edLoad(true,ED.sel,true);}
 function edQKey(e){if(e.key==="Enter"){e.preventDefault();e.stopPropagation();edSearch();}
  else if(e.key==="Escape")e.stopPropagation();}  // never let Esc here cancel the translation being edited
-function hlq(s,q=ED.q){q=q.trim();s=esc(s);if(q.length<2)return s;const re=new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"gi");return s.replace(re,m=>`<mark>${m}</mark>`);}
+function hlq(s,q=ED.q){q=q.trim();s=esc(s);if(q.length<2)return s;const rx=x=>esc(x).replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/['’ʼ]/g,"['’ʼ]"),re=new RegExp([q,...q.split(/\s+/).filter(w=>w.length>2)].map(rx).join("|"),"gi");return s.replace(re,m=>`<mark>${m}</mark>`);}
 function edRowHTML(r){const st=r.todo?"todo":r.warn?"warn":r.mine?"mine":"done";
  return `<div class="er ${st} ${ED.sel===r.id?"on":""}" data-k="${esc(r.id)}" onclick="edOpen(this.dataset.k)">
   <div class="er-en">${r.en?hlq(r.en):'<span class="muted">—</span>'}</div>
@@ -635,6 +636,7 @@ function renderRelease(){const r=DET.release,p=DET.project,pk=r.packages[0];
  <div style="display:grid;grid-template-columns:3fr 2fr;gap:14px;margin-bottom:14px"><div class="card"><h3>Перевірка перед публікацією</h3>${pk?[
    ck(pk.ok,"Архів відкривається без помилок",pk.files+" файлів"),
    ck(!pk.forbidden.length,"Немає файлів, які Nexus кладе на карантин",pk.forbidden.length?pk.forbidden.slice(0,3).join(", "):".bat .exe .ps1 … відсутні"),
+   ck(!DET.tags_left,"Змінні, теги й переноси в рядках цілі",DET.tags_left?`рядків із зауваженнями: ${DET.tags_left} — вкладка «Перевірка»`:""),
    ck(pk.readme,"README_UA_EN.txt в архіві"),
    ck(pk.build?(!pk.outdated):null,"Версія гри збігається з установленою",pk.build?`реліз: ${pk.build} · зараз: ${DET.build||"?"}`:"у README немає номера збірки"),
    ck(r.covers.length>=2,"Обкладинки 1920×1080 і 616×353",r.covers.length+" з 2"),
