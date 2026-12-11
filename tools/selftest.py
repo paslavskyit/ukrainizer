@@ -86,6 +86,15 @@ with tempfile.TemporaryDirectory() as tmp:
     assert os.path.exists(os.path.join(md, 'proof', 'proof1.report.txt')), 'звіт для коректора'
     q = S.rows_query('M_UA', 'тут хибнеслово')
     assert [x['id'] for x in q['rows']] == ['q'], 'пошук знаходить слова в будь-якому порядку'
+    # the same English, another meaning: the translator is told, the memory keeps out, one translation for both is noticed
+    import units as UN
+    ul, places = UN.group([{'en': 'Green', 'pl': 'Green', 'place': 1}, {'en': 'Green', 'pl': 'Zielony', 'place': 2}, {'en': 'Green', 'pl': 'zielony.', 'place': 3},
+                           {'en': 'Back', 'pl': 'Wstecz', 'place': 4}, {'en': 'Back', 'pl': 'Plecy', 'ctx': 'Body', 'place': 5}])
+    assert len(ul) == 4 and sorted(map(len, places.values())) == [1, 1, 1, 2], 'однаковий англійський текст із різною довідкою — різні рядки'
+    for f in ('mem.json', 'translation_uk.json'): os.remove(os.path.join(md, f))
+    put(os.path.join(md, 'units.json'), ul); pipe('batches', md, '1'); b = get(os.path.join(md, 'batches', 'b01.json'))
+    assert len(b) == 4 and [x['not'] for x in b[:2]] == [['Zielony'], ['Green']] and b[3]['ctx'] == 'Body', ("перекладач бачить контекст, пам'ять не заповнює", b)
+    assert len(UN.suspects(ul, {u['key']: 'Грін' for u in ul[:2]})) == 1 and not UN.suspects(ul, {ul[0]['key']: 'Грін', ul[1]['key']: 'Зелений'}), 'один переклад на різний зміст'
     shutil.rmtree(md)
     pipe('split', d, 'review', '1')  # рядок 'c' без перекладу не валить split
 
@@ -112,6 +121,22 @@ with tempfile.TemporaryDirectory() as tmp:
     assert PJ.load(gd)['mod_dir'] == os.path.normpath('C:/G/Mods/ua'), 'повний шлях мода'
     assert PJ.check(d) == [], 'старий проєкт не перевіряється'
     shutil.rmtree(gd)
+
+    # one stage — one session: it does not end while something would be lost, then the next one is handed over to Studio
+    import session as SE
+    sd = os.path.join(tmp, 'S_UA'); os.makedirs(os.path.join(sd, 'proof')); os.makedirs(os.path.join(sd, 'proof_out'))
+    put(os.path.join(sd, 'project.json'), {'title': 'Гра', 'game_path': tmp}); put(os.path.join(sd, 'units.json'), [{'key': 'a', 'en': 'Yes'}])
+    ses = lambda *a: subprocess.run([sys.executable, '-I', SE.__file__, *a], capture_output=True, encoding='utf-8', errors='replace')
+    assert SE.guess(sd) == 'translate' and ses('start', sd, 'review').returncode == 0 and SE.following(sd) is None, 'початок сесії'
+    put(os.path.join(sd, 'proof', 'proof1.json'), []); put(os.path.join(sd, 'translation_uk.json'), {'a': ''})
+    r = ses('end', sd, 'review', '--done', 'x')
+    assert r.returncode and all(x in r.stderr for x in ('coord_notes', 'proof1.json', 'не перекладено рядків: 1')), ('незавершену сесію не закрити', r.stderr)
+    open(os.path.join(sd, 'coord_notes.md'), 'w').write('x'); put(os.path.join(sd, 'proof_out', 'proof1.json'), []); put(os.path.join(sd, 'translation_uk.json'), {'a': 'Так'})
+    r = ses('end', sd, 'review', '--done', 'Вичитано.', '--open', 'ти чи ви'); n = S.next_session(S.load_project('S_UA'))
+    assert r.returncode == 0 and n['stage'] == 'release' and 'stages/4-release.md' in n['prompt'] and 'ти чи ви' in S.brief('S_UA'), (r.stderr, n)
+    assert all(os.path.isfile(os.path.join(ROOT, 'skill', f)) for _, f, _ in SE.STAGES.values()), 'інструкції всіх етапів'
+    ses('start', sd, 'release'); assert S.next_session(S.load_project('S_UA')) is None, 'кнопка зникає'
+    shutil.rmtree(sd)
 
     # a project handed over: the archive has the translation but no programs, game files or local settings; unpacking never
     # trusts the archive and never touches a project that is already there

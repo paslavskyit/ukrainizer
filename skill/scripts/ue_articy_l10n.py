@@ -1,9 +1,13 @@
-"""Nobody Wants to Die: Russian -> Ukrainian text replacement for legacy (retoc to-legacy) assets.
+"""Nobody Wants to Die: English -> Ukrainian text replacement for legacy (retoc to-legacy) assets.
 
-extract <asset.uasset> <out.json>   - collect all Cyrillic FStrings (with English context)
-apply   <asset.uasset> <uk.json> <outdir> - write patched .uasset/.uexp with Ukrainian strings
+units <asset.uasset> <units.json>                    - every English line with its Polish and Russian (units.py: never joined by
+                                                       the English text alone, "Green" is both a colour and a surname)
+apply <asset.uasset> <uk.json {key: uk}> <outdir>    - write patched .uasset/.uexp, each place by its own key
+test  <asset.uasset> <outdir>                        - the [ЇҐЄ] marker
 """
 import json, os, re, struct, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I does not add it
+import units as UN
 
 sys.stdout.reconfigure(encoding="utf-8")
 CYR = re.compile('[А-Яа-яЁё]')
@@ -60,23 +64,6 @@ def runs(b):
             p += 1
 
 
-def targets(b):
-    """All Cyrillic strings inside multi-language runs, with English context guess."""
-    out = []
-    for run in runs(b):
-        if len(run) < 7:
-            continue
-        cyr = [x for x in run if CYR.search(x[2])]
-        if not cyr:
-            continue
-        # English candidates: ASCII strings at the run start (en is first in every observed class)
-        en = [x[2] for x in run if LAT.match(x[2])]
-        for i, x in enumerate(cyr):
-            ctx = en[i] if i < len(en) else (en[0] if en else '')
-            out.append((x[0], x[1], x[2], ctx))
-    return out
-
-
 # English slot positions per run layout: (run length, Cyrillic indices) -> English indices.
 # Empty languages are omitted from the data, so layouts with missing English map to ().
 EN_LAYOUT = {
@@ -85,12 +72,17 @@ EN_LAYOUT = {
     (21, (15, 16)): (0,),
     (11, (7,)): (), (10, (7,)): (), (9, (6,)): (), (7, (4,)): (),
 }
+# Polish slots for the same layouts (the line's main reference)
+PL_LAYOUT = {
+    (12, (9,)): (8,), (13, (9,)): (8,), (13, (10,)): (8,), (11, (8,)): (7,), (24, (18, 19)): (8, 14), (24, (18,)): (8, 14),
+    (24, (19,)): (8, 14), (23, (17, 18)): (8,), (21, (15, 16)): (8,),
+}
 # (22, (16, 17)) differs per record: decide by checking that slot 8 isn't German
 GERMAN_MARK = re.compile('[äöüßÄÖÜ]|^\\[(Schie|Ign)')
 
 
 def en_targets(b):
-    """English strings of every multi-language record: [(pos, end, en, ru)]."""
+    """English strings of every multi-language record: [(pos, end, en, pl, ru)]."""
     out, unknown = [], []
     for run in runs(b):
         if len(run) < 7:
@@ -106,10 +98,11 @@ def en_targets(b):
         else:
             unknown.append(key)
             continue
-        rus = [run[i][2] for i in cy]
+        rus = [run[i][2] for i in cy]; pls = PL_LAYOUT.get(key, ())
         for f, i in enumerate(idx):
             ru = rus[f] if f < len(rus) else ''
-            out.append((run[i][0], run[i][1], run[i][2], ru))
+            pl = run[pls[f]][2] if f < len(pls) else ''
+            out.append((run[i][0], run[i][1], run[i][2], pl, ru))
     if unknown:
         print('WARNING unknown layouts:', sorted(set(unknown)))
     return out
@@ -123,15 +116,15 @@ def fstr_bytes(t):
     return struct.pack('<i', -(len(raw) // 2)) + raw
 
 
-def cmd_extract(asset, out):
+def lines(asset):
     b = open(asset[:-6] + 'uexp', 'rb').read()
-    units = {}
-    for _, _, ru, en in targets(b):
-        u = units.setdefault(ru, {'ru': ru, 'en': en, 'n': 0})
-        u['n'] += 1
-    lst = [dict(id=i, **u) for i, u in enumerate(units.values())]
-    json.dump(lst, open(out, 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
-    print('unique', len(lst), 'occurrences', sum(u['n'] for u in lst))
+    return UN.group({'en': en, 'pl': pl, 'ru': ru, 'place': s} for s, _, en, pl, ru in en_targets(b))
+
+
+def cmd_units(asset, out):
+    units, places = lines(asset)
+    json.dump(units, open(out, 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
+    print('lines', len(units), 'places', sum(map(len, places.values())))
 
 
 # --- legacy package header (UE5.3, unversioned, written by retoc) ---
@@ -148,20 +141,21 @@ def header_info(h):
 
 
 def cmd_apply(asset, ukjson, outdir):
-    tr = {u['en']: u['uk'] for u in json.load(open(ukjson, encoding='utf-8')) if u.get('uk')}
-    write_patched(asset, outdir, lambda en: tr.get(en))
+    tr = json.load(open(ukjson, encoding='utf-8'))
+    at = {pos: tr[k] for k, ps in lines(asset)[1].items() for pos in ps if tr.get(k)}
+    write_patched(asset, outdir, lambda en, pos: at.get(pos))
 
 
 def cmd_test(asset, outdir):
-    write_patched(asset, outdir, lambda en: '[ЇҐЄ] ' + en)
+    write_patched(asset, outdir, lambda en, pos: '[ЇҐЄ] ' + en)
 
 
 def write_patched(asset, outdir, translate):
     h = bytearray(open(asset, 'rb').read())
     b = open(asset[:-6] + 'uexp', 'rb').read()
     edits = []
-    for s, e, en, _ in en_targets(b):
-        uk = translate(en)
+    for s, e, en, _, _ in en_targets(b):
+        uk = translate(en, s)
         if uk:
             edits.append((s, e, fstr_bytes(uk)))
     edits.sort()
@@ -204,8 +198,8 @@ def write_patched(asset, outdir, translate):
 
 if __name__ == '__main__':
     c = sys.argv[1]
-    if c == 'extract':
-        cmd_extract(sys.argv[2], sys.argv[3])
+    if c == 'units':
+        cmd_units(sys.argv[2], sys.argv[3])
     elif c == 'apply':
         cmd_apply(sys.argv[2], sys.argv[3], sys.argv[4])
     elif c == 'test':

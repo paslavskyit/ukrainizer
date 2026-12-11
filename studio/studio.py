@@ -57,6 +57,7 @@ sys.path.insert(0, os.path.join(SKILL, 'scripts'))
 if HERE not in sys.path: sys.path.insert(0, HERE)  # python -I does not add the script's folder (conpty.py lives here)
 import pipeline as PL  # noqa: E402  the skill's pipeline: one atomic JSON writer and one placeholder rule for both
 import project as PROJ  # noqa: E402  the project passport and the file format of new games
+import session as SESS  # noqa: E402  one stage — one Claude session: session.json of a project
 import terms as GTERMS  # noqa: E402  the skill's dictionary of video-game terms
 import conpty  # noqa: E402  built-in terminal (Windows pseudo console)
 _cache, _last_ping = {}, [time.time(), False]
@@ -517,13 +518,13 @@ def import_prompt(p):
     where = f'тека гри {p.get("game_path") or "не вказано"}, робоча тека {d}'
     if imported_map(d):
         return (f'Використай скіл ukrainizer для гри «{p["title"]}» ({where}): чужу готову українську локалізацію вже імпортовано '
-                f'(imported_uk.json, import_report.json). Продовж її перевірку нашим конвеєром — розділ «Чужа готова локалізація» в SKILL.md.')
+                f'(imported_uk.json, import_report.json). Продовж її перевірку нашим конвеєром — інструкція stages/import.md скіла.')
     files = ', '.join(last.get('files', [])[:8]) + (' …' if len(last.get('files', [])) > 8 else '')
     extra = '; '.join(x for x in (f'автор: {last["author"]}' if last.get('author') else '',
                                   f'звідки: {last["url"]}' if last.get('url') else '') if x)
     return (f'Використай скіл ukrainizer для гри «{p["title"]}» ({where}): я додав чужу готову українську локалізацію — '
             f'{os.path.join(d, IMPORT_DIR, last.get("name", ""))} (файли: {files}{"; " + extra if extra else ""}). '
-            f'Витягни з неї рядки, зістав з оригіналом гри й проведи через наш конвеєр перевірки — розділ «Чужа готова локалізація» в SKILL.md.')
+            f'Витягни з неї рядки, зістав з оригіналом гри й проведи через наш конвеєр перевірки — інструкція stages/import.md скіла.')
 
 
 def import_info(p):
@@ -1270,7 +1271,7 @@ def activity(pid):
 
 def activity_full(pid):
     a, pr, p = activity(pid)
-    return {'activity': a, 'pipeline': pipeline(p, stats(p), pr, a), 'ver': data_version(p['dir'])}
+    return {'activity': a, 'pipeline': pipeline(p, stats(p), pr, a), 'next': next_session(p), 'ver': data_version(p['dir'])}
 
 
 def activity_all():
@@ -1486,7 +1487,7 @@ def project_status(p):
 def data_version(d):
     """Changes whenever a file behind «Огляд», «Прогрес» or «Реліз» changes: the page re-reads the project then."""
     files = [tr_path(d), units_path(d), overrides_path(d), os.path.join(d, EDITS_LOG), os.path.join(d, CHECK_OK), os.path.join(d, RECEIVED), os.path.join(d, 'project.json'),
-             first(d, 'imported_uk.json', 'work/imported_uk.json'), first(d, 'import_report.json', 'work/import_report.json'),
+             os.path.join(d, 'session.json'), first(d, 'imported_uk.json', 'work/imported_uk.json'), first(d, 'import_report.json', 'work/import_report.json'),
              os.path.join(d, IMPORT_DIR, 'import.json'), first(d, 'glossary.md', 'work/glossary.md'),
              first(d, 'characters.md', 'work/characters.md')]
     dirs = [pre + x for x in ('out', 'review_out', 'proof_out', 'gender_out') for pre in ('', 'work/')]
@@ -1528,12 +1529,19 @@ def details(pid):
     return {'project': {k: v for k, v in p.items()}, 'stats': st, 'scan': scan, 'pipeline': pipeline(p, st, pr, act), 'images': images(p),
             'release': rel, 'build': build, 'source_words': src_words, 'activity': act, 'hotfix': hf, 'versions': vers, 'overview': ovw,
             'tags_left': tags_left(p['dir']), 'import': imp, 'health': {'bad': bad, 'prompt': health_prompt(p, bad)} if bad else None, 'received': received_prompt(p) if os.path.exists(os.path.join(p['dir'], RECEIVED)) else None,
-            'claude': start_prompt(p), 'ver': ver}
+            'claude': start_prompt(p), 'next': next_session(p), 'ver': ver}
 
 
 def start_prompt(p):
     return (f'Використай скіл ukrainizer для гри «{p["title"]}» ({p.get("game_path", "шлях не вказано")}). '
             f'Робоча тека проєкту: {p["dir"]}.')
+
+
+def next_session(p):
+    """The next stage waits for its own Claude session (the skill's session.py wrote session.json): its name and request, or None."""
+    n = SESS.following(p['dir'])
+    return n and {'stage': n['stage'], 'name': n['name'], 'done': n['done'], 'open': n['open'],
+                  'prompt': start_prompt(p) + f' Почни сесію «{n["name"]}» (етап {n["stage"]}): інструкція {n["file"]} скіла.'}
 
 
 def create(body):
@@ -1709,7 +1717,7 @@ def brief(pid):
         out.append('Чужа готова локалізація: ' + (', '.join(f'{IMPORT_DIR}/{s["name"]}' + (f' (автор {s["author"]})' if s.get('author') else '')
                                                         for s in im.get('sources', [])) or 'imported_uk.json')
                    + (f'; імпортовано рядків: {im["lines"]}, з них уже змінено нашим конвеєром: {im["changed"]}' if im.get('lines')
-                      else '; рядки з неї ще не витягнуто') + '. Як працювати з нею — розділ «Чужа готова локалізація» в SKILL.md.')
+                      else '; рядки з неї ще не витягнуто') + '. Як працювати з нею — інструкція stages/import.md скіла.')
     if ov.get('edits'):
         out.append(f'Рядків, які користувач виправив у Studio: {ov["edited_lines"]} ({EDITS_LOG}; правки вже в translation_uk.json '
                    f'і overrides.json), з них ще не в збірці мода: {ov["unbuilt"]}. Ці правки не переписувати без питання.')
@@ -1720,6 +1728,12 @@ def brief(pid):
                    + (f', збірка гри {pk[0]["build"]}' if pk[0]['build'] else '') + (f'; зараз установлено збірку {d["build"]}' if d['build'] else '')
                    + (f'. Наступний хотфікс: v{hf["next"]}' if hf.get('next') else '') + '.')
     if d.get('health'): out.append('Проблеми з файлами проєкту (project.py check): ' + '; '.join(d['health']['bad'][:8]) + '.')
+    n = SESS.following(p['dir'])
+    if n:
+        out.append(f'Наступна сесія: «{n["name"]}» (етап {n["stage"]}, інструкція {n["file"]} скіла). Попередня сесія зробила: {n["done"] or "—"}.'
+                   + (f' Лишилося вирішити: {n["open"]}.' if n['open'] else ''))
+    elif (now := (SESS.state(p['dir']).get('now') or {}).get('stage')) in SESS.STAGES:
+        out.append(f'Незавершена сесія: «{SESS.STAGES[now][0]}» (етап {now}, інструкція {SESS.STAGES[now][1]} скіла).')
     notes = first(p['dir'], 'work/coord_notes.md', 'coord_notes.md')
     if notes: out.append(f'Нотатки й рішення з попередніх сесій: {notes} — прочитати перед початком.')
     if os.path.exists(os.path.join(p['dir'], CHECK_OK)):

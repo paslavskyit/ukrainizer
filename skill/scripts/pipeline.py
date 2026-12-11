@@ -1,5 +1,8 @@
 """Translation pipeline for any engine once texts are in units.json = [{"key","en", <ref langs>}] (game-file order).
 
+Context travels with the line: "cat" / "ctx" / "file" of units.json (short lines) and "not" — references of OTHER lines with
+the same English text ("Green": pl "Zielony", not ["Green"]) — reach translators, editors and gender checkers (units.py).
+
 Reference localizations (only for speaker/addressee gender, ти/ви, meaning — never calqued), priority order:
   "pl" (Polish, MAIN) > "cs" (Czech) > "ru" (Russian, only a fallback / second cross-check).
 Put every one the game has into units.json; the pipeline passes along whichever are present.
@@ -231,17 +234,19 @@ def main():
         print('reference localizations:', ', '.join(rf) or 'NONE', '' if 'pl' in rf or not rf else '(no Polish — fallback)')
         missing = flag('--missing'); use_mem = not flag('--no-memory'); n = int(sys.argv[3]); auto, todo = {}, []
         have = {k for k, v in (load(TR, {}) or {}).items() if str(v).strip()} if missing else set()
+        import units as UN; many = UN.senses(units)
         M, mem = memory(); import terms as T; MEM = os.path.join(work, 'mem.json')
         known = load(MEM, {}) if missing else {}  # a later --missing run keeps what the memory filled before
         for x in units:
             if not re.search(r'[A-Za-zÀ-ÿ]{2,}', x['en']): auto[x['key']] = x['en']
             elif x['key'] in have: pass
-            elif use_mem and M.auto(mem, x['en']): known[x['key']] = M.auto(mem, x['en'])
+            elif use_mem and M.auto(mem, x['en']) and 'not' not in UN.context(x, many): known[x['key']] = M.auto(mem, x['en'])
             else: todo.append(x)  # already translated (imported) lines go to review, not to translators
         if missing: print('already translated, skipped:', len(have))
         for i, b in enumerate(chunks(todo, n), 1):
             save_rows(os.path.join(work, 'batches', f'b{i:02d}.json'),
-                      [{'id': x['key'], 'en': x['en'], **main_ref(x), 'mem': use_mem and M.hint(mem, x['en']) or None} for x in b])
+                      [{'id': x['key'], 'en': x['en'], **main_ref(x), **UN.context(x, many),
+                        'mem': use_mem and (M.hint(mem, x['en']) or M.auto(mem, x['en'])) or None} for x in b])
             with open(os.path.join(work, 'batches', f'b{i:02d}.terms.txt'), 'w', encoding='utf-8') as f:
                 f.write('\n'.join(T.report(b)) + '\n')  # only the dictionary terms this batch has
             print(f'b{i:02d}', len(b), 'lines', sum(len(x['en'].split()) for x in b), 'words')
@@ -262,6 +267,8 @@ def main():
         if os.path.exists(TR): shutil.copyfile(TR, TR.replace('.json', '.before_merge.json'))
         save(TR, tr); write_qa(work, units, tr)
         miss = [u['key'] for u in units if u['key'] not in tr]
+        import units as UN
+        if found := UN.suspects(units, tr): print(f'CONTEXT: {len(found)} English lines with different references share one translation — look at them: units.py check')
         print('translated', len(tr), 'of', len(units), '| missing', len(miss), miss[:15], '| reviewer edits re-applied', rv)
     elif cmd == 'apply':
         rev = opt('--reviews'); bk = opt('--backup'); tr = load(TR); en = {u['key']: u['en'] for u in units}
@@ -287,13 +294,13 @@ def main():
         pre, n = sys.argv[3], int(sys.argv[4])
         fields = opt('--fields'); minw = int(opt('--min-words', '0')); gend = flag('--gendered')
         fields = fields and fields.split(',')
-        tr = load(TR); auto = load(os.path.join(work, 'auto.json'), {})
+        tr = load(TR); auto = load(os.path.join(work, 'auto.json'), {}); import units as UN; many = UN.senses(units)
         items = []
         for u in units:
             if u['key'] in auto or len(u['en'].split()) < minw: continue
-            row = {'id': u['key'], 'en': u['en'], **{l: u.get(l, '') for l in rf}, 'uk': tr.get(u['key'], '')}
+            row = {'id': u['key'], 'en': u['en'], **{l: u.get(l, '') for l in rf}, **UN.context(u, many), 'uk': tr.get(u['key'], '')}
             if gend and not any(gendered(row[f]) for f in ('uk',) + rf): continue
-            if not fields and not gend: row = {'id': row['id'], 'en': row['en'], **main_ref(u), 'uk': row['uk']}
+            if not fields and not gend: row = {'id': row['id'], 'en': row['en'], **main_ref(u), **UN.context(u, many), 'uk': row['uk']}
             items.append({f: row[f] for f in fields or row if f in row})
         for i, b in enumerate(chunks(items, n), 1):
             save_rows(os.path.join(work, pre, f'{pre}{i}.json'), b)

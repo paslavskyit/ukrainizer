@@ -303,7 +303,7 @@ async function poll1(){if(document.hidden){if(ACRYLIC)try{ACT=await api("/api/ac
   if(Object.keys(ACT).some(id=>!PROJECTS.some(p=>p.id===id))&&Date.now()-PLIST_AT>30e3){PLIST_AT=Date.now();PROJECTS=await api("/api/projects");renderSide();}  // a new project folder
   PROJECTS.forEach(p=>{const x=ACT[p.id];if(x&&x.status)p.status=x.status;const e=$("pill-"+p.id);if(e)e.outerHTML=pillHTML(p).replace('<span class="pill','<span id="pill-'+p.id+'" class="pill');});
   if(CUR&&DET){const id=CUR,r=await api("/api/activity?id="+encodeURIComponent(id));if(id!==CUR||!DET)return;
-   DET.activity=r.activity;DET.pipeline=r.pipeline;renderLive();
+   DET.activity=r.activity;DET.pipeline=r.pipeline;DET.next=r.next;renderLive();
    const sig=JSON.stringify([r.activity.live,r.activity.stage,r.activity.done,r.activity.total,r.pipeline.map(x=>x.state)]);
    const typing=document.activeElement&&["INPUT","SELECT","TEXTAREA"].includes(document.activeElement.tagName);
    if(TAB==="editor")edInfo();  // the editor is never re-rendered by polling — it would lose what is being typed
@@ -371,6 +371,7 @@ function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats,ov=d.over
  let nx;const im=d.import&&!d.import.error?d.import:null;
  if(d.received)nx=[`Цей проєкт вам передав інший перекладач. Claude перевірить його скрипти, підлаштує шляхи під ваш комп'ютер і скаже, що лишилося.`,act("claudeTask(DET.received)",I.term+"Перевірити й продовжити з Claude","primary")];
  else if(im&&!im.lines&&trp<.999)nx=[`Додано готовий переклад «${esc((im.sources.at(-1)||{}).name||"")}». Claude витягне з неї рядки, зіставить з оригіналом гри й перевірить.`,act("claudeTask(DET.import.prompt)",I.term+"Витягнути й перевірити з Claude","primary")];
+ else if(d.next)nx=[`${d.next.done?esc(d.next.done)+" ":""}Далі — «${esc(d.next.name)}».${d.next.open?` <span class="muted">Лишилося вирішити: ${esc(d.next.open)}</span>`:""}`,act("clNext()",I.term+`Почати сесію «${esc(d.next.name)}»`,"primary")];
  else if(!started)nx=[`Почніть з аналізу гри: Claude знайде тексти, порахує обсяг і витрати. Або візьміть за основу готовий переклад іншого автора.`,act("claudeGo(false)",I.term+"Запустити Claude","primary"),act("openImport()",I.plus+"Готовий переклад…")];
  else if(!ov.editable&&trp<.999)nx=[`Переклад ще не зібрано${ov.draft?" — є чернетки перекладачів":""}. Продовжіть роботу з Claude.`,act("claudeGo(true)",I.term+"Продовжити з Claude","primary")];
  else if(c.todo)nx=[`Неперекладених рядків: ${fmt(c.todo)}.`,act("edGoFilter('todo')",I.edit+"Відкрити в редакторі","primary")];
@@ -782,10 +783,12 @@ function clBar(){const b=$("clbar");if(!b||!CL)return;const t=TERMS[CUR],run=!!(
  const st=h?`<span class="dotst ${h.state}"></span>${esc(h.text)} · ${ago(h.age)} тому`:run?`<span class="dotst working"></span>Claude запущено тут`
   :CL.sessions.length?`Сесій Claude для цього проєкту: ${CL.sessions.length}`:"Сесій Claude для цього проєкту ще немає";
  const cx=ctx?` · <span class="${heavy?"warn":"muted"}" title="Стільки Claude перечитує з кожним запитом — це найбільша частина витрат. Нова сесія починає майже з нуля й отримує від Studio стан проєкту.">контекст ${fmt(kt)} тис.${heavy?" — після завершення етапу дешевше почати нову сесію":""}</span>`:"";
- b.innerHTML=`<div class="st">${st}${cx}</div>`+(!CL.claude?`<span class="bad small">Claude Code не встановлено (немає команди claude)</span>`:run
+ const nx=DET&&DET.next,busyCl=h&&h.state==="working"||DET&&DET.activity&&DET.activity.agents_active;  // the next stage has its own session; never offered while Claude works
+ const nb=nx&&CL.claude&&!(run&&busyCl)?`<button class="primary" onclick="clNext(this)" title="Нова сесія дешевша: вона не перечитує всієї попередньої розмови">${I.play}Почати сесію «${esc(nx.name)}»</button>`:"";
+ b.innerHTML=`<div class="st">${st}${cx}</div>${nb}`+(!CL.claude?`<span class="bad small">Claude Code не встановлено (немає команди claude)</span>`:run
   ?`<span class="small muted">Ctrl+C перериває Claude, із виділеним текстом копіює</span><button class="ghost" onclick="clStop(this)">${I.stop}Зупинити</button>`
-  :(last?`<button class="${heavy?"ghost":"primary"}" onclick="clStart('${last.id}')">${I.play}Продовжити останню сесію</button>`:"")
-   +`<button class="${last&&!heavy?"ghost":"primary"}" onclick="clStart('')">${I.plus}Нова сесія</button>`
+  :(last?`<button class="${heavy||nb?"ghost":"primary"}" onclick="clStart('${last.id}')">${I.play}Продовжити останню сесію</button>`:"")
+   +`<button class="${last&&!heavy||nb?"ghost":"primary"}" onclick="clStart('')">${I.plus}Нова сесія</button>`
    +(CL.wt?`<button class="ghost" onclick="clWT('${last?last.id:""}',this)" title="${last?"Остання сесія":"Нова сесія"} у вкладці Windows Terminal">${I.ext}У Windows Terminal</button>`:""));}
 function clSessions(){const b=$("clbody");if(!b)return;
  if(!CL.sessions.length){b.innerHTML=`<div class="card"><div style="margin-bottom:6px">Нова сесія почнеться із запиту:</div><div class="muted">${esc(DET.claude)}</div>
@@ -799,6 +802,13 @@ async function clStart(sid,prompt){const pid=CUR;try{await loadXterm();}catch(e)
  t.running=true;clBar();termStream(pid);t.term.focus();}
 async function clStop(btn){try{await busy(btn,()=>api("/api/term/stop",{id:CUR}));}catch(e){toast(e.message);}}
 async function clWT(sid,btn){try{await busy(btn,()=>api("/api/claude/wt",{id:CUR,session:sid||null}));toast("Відкрито у Windows Terminal");}catch(e){toast(e.message);}}
+async function clNext(btn){const n=DET&&DET.next,pid=CUR;if(!n)return;  // the finished session is closed first: one terminal per project
+ const x=DET.activity||{};if(TERMS[pid]&&TERMS[pid].running&&(x.claude&&x.claude.state==="working"||x.agents_active)){toast("Claude ще працює. Почніть нову сесію, коли він закінчить");return;}
+ const run=async()=>(await api("/api/claude?id="+encodeURIComponent(pid))).running;
+ const go=async()=>{if(!await run())return;await api("/api/term/stop",{id:pid});
+  for(let i=0;i<40;i++){await new Promise(r=>setTimeout(r,150));if(!await run())return;}
+  throw new Error("Попередня сесія Claude не закрилася. Натисніть «Зупинити» й спробуйте ще раз");};
+ try{await (btn?busy(btn,go):go());}catch(e){toast(e.message);return;}if(CUR===pid)claudeTask(n.prompt);}
 function claudeGo(resume){CL_AUTO=resume?"last":"new";if(TAB==="claude")renderClaude();else setTab("claude");}
 function claudeTask(prompt){CL_AUTO={prompt};if(TAB==="claude")renderClaude();else setTab("claude");}  // release, hotfix, rebuild: a new Claude session with that request
 function taskbar(){if(!ACRYLIC)return;const v=Object.values(ACT).filter(Boolean),wait=x=>x&&x.claude&&x.claude.state==="waiting",on=x=>x&&(x.live||wait(x));

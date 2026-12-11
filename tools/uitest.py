@@ -122,6 +122,18 @@ def test(pg, d):
     pg.js("setTab('overview')"); pg.wait("$('page').textContent.includes('скрипту збірки «tools/нема.py»')", 'проблеми з файлами проєкту'); pg.shot('health')
     put(pj, {'game_path': d, 'title': 'Тестова гра'})
 
+    # the next stage's session is offered on the overview and the «Claude» tab, not while Claude works
+    sj = os.path.join(d, 'session.json'); put(sj, {'now': None, 'next': {'stage': 'review', 't': 1, 'done': 'Усе перекладено.', 'open': 'ти чи ви'}})
+    pg.js("setTab('strings');setTab('overview');refreshDetails()"); pg.wait("$('page').textContent.includes('Почати сесію «Редактура')&&$('page').textContent.includes('ти чи ви')", 'наступна сесія в «Огляді»'); pg.shot('session')
+    pg.js("window.keepTask=claudeTask;claudeTask=p=>{window.task=p};TERMS[CUR]={running:true};window.keepAct=DET.activity;DET.activity={claude:{state:'working'}};clNext();delete TERMS[CUR];DET.activity=keepAct")
+    time.sleep(0.5); assert pg.js("typeof task==='undefined'"), 'працюючий Claude не обривається'
+    pg.js("window.keepTask=claudeTask;claudeTask=p=>{window.task=p};clNext()"); pg.wait("window.task&&task.includes('stages/3-review.md')", 'запит нової сесії'); pg.js('claudeTask=keepTask')
+    pg.js("setTab('claude')"); pg.wait("CL&&$('clbar')&&$('clbar').textContent", 'вкладка Claude')
+    assert pg.js("CL.claude=true;clBar();$('clbar').textContent.includes('Почати сесію')"), 'кнопка на вкладці Claude'
+    for w in (1024, 1440):
+        pg.size(w); time.sleep(0.2); pg.shot(f'session_claude_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: вкладка Claude без горизонтальної прокрутки'
+    os.remove(sj); pg.js("setTab('overview')"); pg.wait("DET.next===null", 'сесію почато')
+
     # «Передати проєкт» -> «Отриманий проєкт»
     pg.js("setTab('overview')"); r = S.export_project({'id': 'T_UA', 'show': False}); S._picked.add(os.path.normcase(r['path']))
     item = {'path': r['path'], 'name': 'a.zip', 'size': r['size'], 'dir': False, 'auto': False, 'project': S.project_zip(r['path'])}
