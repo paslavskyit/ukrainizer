@@ -78,6 +78,25 @@
    "budget_usd": 817.4,
    "clean": true,
    "note": " | user confirmed: no claude.ai chat in this window; all usage = local Claude Code (this session $40.9 + other local session $8.7)"
+  },
+  {
+   "date": "2026-12-10T16:31+02:00",
+   "plan": "max",
+   "kind": "session",
+   "pct": 58.0,
+   "other_pct": 0.0,
+   "usd": 86.35,
+   "budget_usd": 148.9,
+   "note": null
+  },
+  {
+   "date": "2026-12-10T16:31+02:00",
+   "plan": "max",
+   "kind": "week",
+   "pct": 8.0,
+   "other_pct": 0.0,
+   "usd": 86.35,
+   "budget_usd": 1079.4
   }
  ]
 }

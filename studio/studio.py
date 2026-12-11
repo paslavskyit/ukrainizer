@@ -829,6 +829,9 @@ def pipeline(p, st, pr=None, act=None):
                'translate': pr['translate']['total'] > 0 or st['tr_lines'] > 0}
     for k in ('edit', 'proof', 'gender'): started[k] = pr[k]['total'] > 0
     for i, k in enumerate(order): later_started[k] = any(started.get(x) for x in order[i + 1:])
+    # translation begins only after these stages (the skill's order), but their files are not always where we look
+    if any(v['total'] for v in pr.values()) or started['release']:
+        started.update(recon=True, test_mod=True, glossary=True)
     live_stage = act['stage'] if act and act.get('live') else None
     out = []
     for k, name in STAGES:
@@ -842,7 +845,9 @@ def pipeline(p, st, pr=None, act=None):
             finished = started.get(k, False)
         if finished or (started.get(k) and later_started[k]): item['state'] = 'done'
         elif started.get(k): item['state'] = 'partial'
-        if live_stage == k: item['state'] = 'active'
+        if live_stage == k:
+            item['state'] = 'active'
+            if act.get('total'): item['done'], item['total'] = act.get('done') or 0, act['total']  # same numbers as the live banner
         out.append(item)
     if live_stage and live_stage not in order:  # e.g. build / audit / fonts: mark the next unfinished step as active
         nxt = next((x for x in out if x['state'] != 'done'), None)

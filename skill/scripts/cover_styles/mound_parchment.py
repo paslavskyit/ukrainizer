@@ -2,7 +2,7 @@
 17th-c. explorers, UI made of torn parchment notes, palette of rust/dried blood + misty green):
 a WIDE official banner (e.g. Steam library_hero 1920x620) is placed as a sharp band and extended to 16:9 with a blurred,
 darkened copy of itself (no fake painting), light fog + grain + vignette; the game's logo TRANSLATED into Ukrainian in the original logo's style on top (user rule: no separate
-«УКРАЇНІЗАТОР» label; for The Mound see TheMoundOmenOfCthulhu_UA/tools/logo_kurhan.py). An optional --label puts
+«УКРАЇНІЗАТОР» label; for The Mound see TheMoundOmenOfCthulhu_UA/tools/logo_kurhan2.py). An optional --label puts
 text on a torn parchment strip with a blue-yellow hairline (not used any more).
 Adapt for other dark-fantasy / exploration / occult games whose UI uses paper, maps or journals.
 

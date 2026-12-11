@@ -4,6 +4,44 @@
 Текст у <…> замінити; розділи, яких у грі немає (напр. «Відомі обмеження»), можна прибрати.
 Готовий приклад: D:/Norse_UA/release/nexus_description.txt
 
+nexus_description.txt повторює порядок полів форми Nexus (з 2026-12-11, рішення користувача): крок 1 — чернетка, крок 2 — General.
+Генеративний ШІ вказувати чесно: більшість перекладу робить ШІ → Mod Content: AI-Generated.
+
+================================================================
+ NEXUS MODS: заповнюйте зверху вниз, у тому ж порядку, що й форма
+================================================================
+
+################ КРОК 1. Create your draft mod page ################
+
+=== Mod Name ===
+Ukrainian localization
+
+=== Short description (≤350) ===
+<до 350 символів: що перекладено, скільки слів, на місці якої мови>
+
+################ КРОК 2. General ################
+
+=== Mod Name ===
+Ukrainian localization
+
+=== Game ===
+<назва гри, як на Nexus>
+
+=== Category ===
+Miscellaneous
+
+=== Mod version ===
+<версія>
+
+=== Author or team name ===
+TarasAVG
+
+=== Short description ===
+той самий текст, що в кроці 1
+
+=== Full description * ===
+(копіюйте все між лініями)
+----------------------------------------------------------------
 [center][size=5][b]<НАЗВА ГРИ> — Українізатор[/b][/size]
 [i]Повний український переклад тексту гри[/i][/center]
 
@@ -58,3 +96,22 @@ Full Ukrainian translation of all in-game text (<що саме>). <Voice-over st
 [b]Uninstall:[/b] <коротко>.
 Made with AI assistance (Claude), directed and reviewed by the author.
 I stream on Twitch: [url=https://www.twitch.tv/tarasavg/]twitch.tv/tarasavg[/url] · Support my work: [url=https://send.monobank.ua/jar/3zChsCGDGg]monobank jar[/url]
+----------------------------------------------------------------
+
+=== Language ===
+Ukrainian          <- замість Any
+
+=== This is a translation of another mod ===
+НЕ ставити (це переклад гри, а не чужого мода)
+
+=== Tags ===
+Translation
+User Interface
+
+=== Adult tags ===
+жодного
+
+=== Generative AI usage * ===
+Mod Content  ->  AI-Generated   (більшість перекладу зробив ШІ)
+Media        ->  AI-Generated   (обкладинку й опис зроблено з ШІ)
+«No AI was used…»  ->  НЕ ставити
