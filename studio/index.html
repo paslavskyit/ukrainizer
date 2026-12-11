@@ -433,7 +433,12 @@ let sTimer;function renderStrings(){const st=DET.stats,stg=st.stages,trp=st.word
 const FL=[["all","Усі"],["todo","Неперекладені"],["done","Перекладені"],["warn","З попередженнями"],["reviewed","Змінені на перевірках"],["overrides","Ручні виправлення"],["mine","Мої правки"],["imp","Змінені після імпорту"]];
 const edNew=()=>({q:"",f:"all",g:"",rows:[],total:0,off:0,loading:false,sel:null,row:null,base:"",info:null,chkT:null,conflict:null,seq:0});
 let ED=edNew();
-const edDirty=()=>{const t=$("eduk");return !!(t&&ED.row&&ED.row.editable&&t.value!==ED.base);};
+/* A textarea turns every \r\n into \n, so its .value never equals a line stored with \r\n. edVal() is the text
+ with the line's own line breaks back (the original's, if the translation has none): compare and save only this. */
+const NL=/\r\n|\r|\n/g;
+function edVal(){const t=$("eduk").value,nl=ED.base.match(NL)||(ED.row.en||"").match(NL)||[];let i=0;
+ return t.replace(/\n/g,()=>nl[i++]||nl[0]||"\n");}
+const edDirty=()=>!!($("eduk")&&ED.row&&ED.row.editable&&edVal()!==ED.base);
 function plural(n,one,few,many){const a=n%10,b=n%100;return a===1&&b!==11?one:a>=2&&a<=4&&(b<12||b>14)?few:many;}
 function edGo(g){if(TAB==="editor"&&edDirty())return toast("Спершу збережіть або скасуйте зміни");ED.g=g;ED.f="all";ED.q="";ED.sel=null;TAB="editor";renderMain(true);}
 function renderEditor(){
@@ -510,9 +515,9 @@ function edInput(first){const t=$("eduk");if(!t||!ED.row)return;edAutosize();con
  const en=ED.row.en||"",n=t.value.length,ratio=en.length?n/en.length:0,long=en.length&&en.length<60&&ratio>1.5;
  $("edlen").innerHTML=`<span class="${long?"warn":"muted"}">${n} / ${en.length} симв.${long?` · довший за оригінал на ${Math.round((ratio-1)*100)}% — чи влізе в кнопку?`:""}</span>`;
  clearTimeout(ED.chkT);ED.chkT=setTimeout(edCheck,first?0:450);}
-async function edCheck(){const t=$("eduk");if(!t||!ED.row)return;const text=t.value,k=ED.row.id;let r;
+async function edCheck(){const t=$("eduk");if(!t||!ED.row)return;const text=edVal(),k=ED.row.id;let r;
  try{r=await api("/api/check",{id:CUR,k,text});}catch(e){return;}
- if(!ED.row||ED.row.id!==k||!$("eduk")||$("eduk").value!==text)return;const out=[];
+ if(!ED.row||ED.row.id!==k||!$("eduk")||edVal()!==text)return;const out=[];
  r.problems.forEach(p=>out.push(`<div class="ck bad">${I.warn}${esc(p)}</div>`));
  if(r.spell){const low=r.spell.unknown.filter(w=>w[0]===w[0].toLowerCase()),cap=r.spell.unknown.filter(w=>w[0]!==w[0].toLowerCase());
   if(low.length)out.push(`<div class="ck warn">${I.book}Немає у словнику ВЕСУМ: ${low.map(w=>`<span class="w bad">${esc(w)}</span>`).join(" ")}<span class="muted">— описка, русизм чи неправильна форма?</span></div>`);
@@ -522,7 +527,7 @@ async function edCheck(){const t=$("eduk");if(!t||!ED.row)return;const text=t.va
  if(r.rusisms.length)out.push(`<div class="ck warn">${I.warn}Можливі русизми: ${r.rusisms.map(x=>`<span class="w" title="${esc(x.name)}">${esc(x.match)}</span>`).join(" ")}<span class="muted">— перевірте очима, бувають хибні збіги</span></div>`);
  if(!out.length&&text.trim())out.push(`<div class="ck ok">${I.check}Змінні й переноси на місці, у словнику все є, русизмів не видно</div>`);
  $("edchecks").innerHTML=out.join("");}
-async function edSave(force,next){const t=$("eduk");if(!t||!ED.row||!ED.row.editable)return;const k=ED.row.id,uk=t.value;
+async function edSave(force,next){const t=$("eduk");if(!t||!ED.row||!ED.row.editable)return;const k=ED.row.id,uk=edVal();
  if(uk===ED.base){if(next)edStep(1);return;}
  const b=$("edsave");if(b)b.disabled=true;let res,j;
  try{res=await fetch(`/api/save?t=${TOKEN}`,{method:"POST",headers:{"Content-Type":"application/json","X-Token":TOKEN},body:JSON.stringify({id:CUR,k,uk,base:ED.base,force:!!force})});j=await res.json();}
