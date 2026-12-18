@@ -98,6 +98,14 @@ with tempfile.TemporaryDirectory() as tmp:
     long = 'Перше речення. ' * 40 + 'Тут стоїть саме слово-шукане поруч. ' + 'Останнє речення. ' * 40
     en, uk = S.around('First one. ' * 40 + 'Here is the word. ' + 'Last one. ' * 40, long, 'Слово-шукане')
     assert 'Тут стоїть саме слово-шукане поруч.' in uk and 'Here is the word.' in en and len(uk) < 320 and S.around('a', 'б', 'х') == ('a', 'б'), ('речення зі словом із довгого тексту', en, uk)
+    # Russianisms: calques are caught, ordinary words that only look like them are not
+    for s in ('Це самий великий меч', 'самого сильного ворога', 'сама красива зброя', 'існуючі правила', 'лякаючий звук', 'командуючий загоном', 'оточуюче середовище', 'минувший рік',
+              'бувший солдат', 'Я рахую, що це він', 'прийняти міри', 'вжити міри', 'являється ворогом', 'ведучий інженер', 'говорячий меч', 'співпадає'):
+        assert S.rusisms(s), 'русизм не знайдено: ' + s
+    for s in ('добряче, боляче, тисяча, віддача', 'користувача й глядачі', 'дитячий, гарячий, колючий, терплячих, летюча, блискуче', 'довше й дешевше, найдовший', 'саме це, саме тому, саме місце',
+              'такий самий моторний', 'у тому самому чорному плащі', 'такі самі розкішні', 'дух самого Великого Тулу', 'самі охоронці', 'у самому серці', 'Рахую до трьох', 'Дай знати', 'хитрий без міри',
+              'Ведучий шоу', 'З’являється предмет', 'вірно служив', 'самого себе', 'самим собою', 'самому твоєму', 'бувши дитиною'):
+        assert not S.rusisms(s), ('хибний русизм', s, S.rusisms(s))
     # a translator's excerpt of the glossary: all rules, only the terms of the batch; what cannot be searched for stays
     put(os.path.join(md, 'units.json'), [{'key': 'a', 'en': 'Two Raiders took {Health}'}, {'key': 'b', 'en': 'Dani waits here'}, {'key': 'c', 'en': 'Old Axe, bread and Bandage'}])
     with open(os.path.join(md, 'glossary.md'), 'w', encoding='utf-8') as f:
