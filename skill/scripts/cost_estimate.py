@@ -28,6 +28,9 @@ Calibrated on real sessions (Claude Opus 5.5, full cycle incl. release; API-equi
   Norse     53.5k words, medium, 28 agents  -> $66
   CONSCRIPT 22.3k words, complex, 20 agents -> $79   (full current process + font patching)
   The Mound 25.9k words, medium, 14 agents -> $70   (UE5.6 locres, all fonts replaced; translation 5 Fable + coordinator parts; no release yet)
+  Reshine    5.9k words, simple, 10 agents  -> $22   (UE5.8 locres, fonts OK; one stage = one session; estimate was $49:
+                                              coordinator $9 vs 14, glossary audit $1.2 vs 8.2, translation $7 vs 15.4)
+  -> since Reshine: the glossary audit scales with words, simple coordinator lowered (one stage = one session).
 Per-agent overhead (reading guides/glossary, scripts, checks) dominates; words matter less than agent count and
 technical complexity. Accuracy: roughly ±35%. Add new projects' `actual` numbers here to recalibrate.
 """
@@ -61,14 +64,14 @@ ROLES = [  # key, Ukrainian label
     ('ge', 'Перевірка роду персонажів'),
 ]
 # coordinator (1-hour cache writes): write, read, out tokens
-MAIN = {'simple': (500e3, 35e6, 160e3), 'medium': (800e3, 46e6, 205e3), 'complex': (1.45e6, 80e6, 284e3)}
+MAIN = {'simple': (400e3, 22e6, 120e3), 'medium': (800e3, 46e6, 205e3), 'complex': (1.45e6, 80e6, 284e3)}
 # subagents (5-min cache writes): per agent = base + per_word * words_per_agent  -> (write, read, out)
 AGENT = {
     'tr': ((130e3, 1.6e6, 40e3), (2, 40, 1.5)),
     'ed': ((130e3, 1.2e6, 30e3), (2, 30, 0.5)),
     'pr': ((110e3, 1.0e6, 20e3), (2, 30, 1.0)),
     'ge': ((110e3, 1.2e6, 8e3), (4, 60, 0.4)),
-    'au': ((350e3, 17e6, 100e3), (0, 0, 0)),
+    'au': ((150e3, 3e6, 30e3), (8, 550, 2.5)),   # glossary grows with the text: ≈ old flat value at 25k words
 }
 TABLE_EXTRA = 1.15              # with table counts: coordinators usually spawn a few more agents / re-runs
 RANGE = {'main': (0.75, 1.35), 'sub': (0.7, 1.35)}
@@ -131,7 +134,7 @@ def estimate():
         else:
             n = counts.get(key, 0)
             if not n: continue
-            wpa = words / n if key != 'au' else 0
+            wpa = words / n if key != 'au' else min(words, 25000)  # au: glossary grows with the text, levels off
             (b, k) = AGENT[key]; t = tuple(b[i] + k[i] * wpa for i in range(3))
             t = tuple(x * n for x in t); wk, (rl, rh), extra = 'w5', RANGE['sub'], sub_extra
         t = tuple(x * extra for x in t); c = price(t, p, wk)

@@ -18,3 +18,6 @@ numpy==2.5.5
 
 # Unreal Engine: розшифрування pak з AES-ключем.
 pycryptodome==4.6.0
+
+# Unity: читання й правка ресурсів гри (bundle, assets).
+UnityPy==1.25.4
