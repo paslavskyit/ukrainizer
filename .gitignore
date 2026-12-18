@@ -5,6 +5,7 @@
 /*
 !/.gitignore
 !/.gitattributes
+!/.gitmodules
 !/README.md
 !/requirements.txt
 !/setup.bat
@@ -24,5 +25,3 @@ __pycache__/
 /studio/shell/bin/
 *.py[cod]
 *.log
-# архів для Cloudflare Pages збирає site/build.py
-/site/*.zip
