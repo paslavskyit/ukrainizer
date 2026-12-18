@@ -95,6 +95,9 @@ with tempfile.TemporaryDirectory() as tmp:
     put(os.path.join(md, 'units.json'), ul); pipe('batches', md, '1'); b = get(os.path.join(md, 'batches', 'b01.json'))
     assert len(b) == 4 and [x['not'] for x in b[:2]] == [['Zielony'], ['Green']] and b[3]['ctx'] == 'Body', ("перекладач бачить контекст, пам'ять не заповнює", b)
     assert len(UN.suspects(ul, {u['key']: 'Грін' for u in ul[:2]})) == 1 and not UN.suspects(ul, {ul[0]['key']: 'Грін', ul[1]['key']: 'Зелений'}), 'один переклад на різний зміст'
+    long = 'Перше речення. ' * 40 + 'Тут стоїть саме слово-шукане поруч. ' + 'Останнє речення. ' * 40
+    en, uk = S.around('First one. ' * 40 + 'Here is the word. ' + 'Last one. ' * 40, long, 'Слово-шукане')
+    assert 'Тут стоїть саме слово-шукане поруч.' in uk and 'Here is the word.' in en and len(uk) < 320 and S.around('a', 'б', 'х') == ('a', 'б'), ('речення зі словом із довгого тексту', en, uk)
     # a translator's excerpt of the glossary: all rules, only the terms of the batch; what cannot be searched for stays
     put(os.path.join(md, 'units.json'), [{'key': 'a', 'en': 'Two Raiders took {Health}'}, {'key': 'b', 'en': 'Dani waits here'}, {'key': 'c', 'en': 'Old Axe, bread and Bandage'}])
     with open(os.path.join(md, 'glossary.md'), 'w', encoding='utf-8') as f:

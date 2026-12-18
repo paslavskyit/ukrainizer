@@ -216,7 +216,7 @@ button.imgbtn{display:block;width:100%;height:auto;padding:0;border:0;background
 @media (max-width:900px){.wrap{grid-template-columns:70px 1fr}.wide,.pcard>div:not(.thumb),.appver .ghost{display:none}.side-top .ic,.appver .ic{margin:0}.pcard{justify-content:center}
  .page{padding:14px 14px 24px}.toolbar,.stepsbox{padding-left:14px;padding-right:14px}.toolbar{flex-wrap:wrap}.tabs{overflow-x:auto}.tab{padding-left:8px;padding-right:8px}.relgrid{grid-template-columns:1fr}.card{overflow-x:auto}}
 .variant+.variant{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}.variant-h{font-size:13.5px;font-weight:600;margin-bottom:4px}.variant-h .muted{font-weight:400;margin-left:4px}
-.spot{margin:0 0 8px;line-height:1.5;overflow-wrap:anywhere}.spot-id{font-family:Consolas,monospace;font-size:11px;color:var(--muted);margin-left:4px}.spot .rowlink:hover b{text-decoration:underline}.variant summary{cursor:pointer;color:var(--blue-text);margin-bottom:6px}
+.spot{margin:0 0 8px;line-height:1.5;overflow-wrap:anywhere}.spot-id{font-family:Consolas,monospace;font-size:11px;color:var(--muted);margin-left:4px}.spot .rowlink:hover b{text-decoration:underline}.spot-at{font-size:11px!important;color:var(--muted)!important}.spot-at:hover{text-decoration:underline}td summary{cursor:pointer;color:var(--blue-text);margin-bottom:6px}
 .imgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.imgrid label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
 #imp-list .check{padding:5px 0}#imp-list{max-height:200px;overflow:auto}
 </style></head><body>
@@ -483,7 +483,7 @@ async function renderCheck(){const id=CUR;if(!CK||CK.id!==id){CK=null;$("page").
  try{const r=await api("/api/quality?id="+encodeURIComponent(id));if(CUR!==id||TAB!=="check")return;CK={...r,id};ckDraw();}
  catch(e){if(CUR===id&&TAB==="check")$("page").innerHTML=`<div class="banner warn">${I.warn}<span>${esc(e.message)}</span></div>`;}}
 const CKH={tags:"Гра може показати такий рядок неправильно. Варто виправити перед релізом.",spell:"Описка, русизм, неправильна форма — або вигадане слово гри. Імена з великої літери тут не показано.",
- rus:"Бувають хибні збіги: дивіться очима.",same:"Однаковий англійський напис перекладено по-різному. Часом так і треба: порівняйте, де стоїть кожен варіант. Клік по місцю відкриває цей рядок.",long:"Короткі написи, помітно довші за оригінал: чи влізуть у кнопку?"};
+ rus:"Бувають хибні збіги: дивіться речення, а не лише слово.",same:"Однаковий англійський напис перекладено по-різному. Часом так і треба: порівняйте, де стоїть кожен варіант. Клік по місцю відкриває цей рядок.",long:"Короткі написи, помітно довші за оригінал: чи влізуть у кнопку?"};
 function ckDraw(){const K=CK.kinds;if(!K.some(k=>k.key===CKK))CKK=(K.find(k=>k.count)||K[0]).key;
  const all=CK.items.filter(x=>x.kind===CKK),L=all.filter(x=>!x.ok),hid=all.length-L.length,tot=K.reduce((a,k)=>a+k.count,0),n=K.find(k=>k.key===CKK).count;
  const mark=(s,w)=>CKK==="spell"||CKK==="rus"?hlq(s,w):esc(s);
@@ -492,14 +492,16 @@ function ckDraw(){const K=CK.kinds;if(!K.some(k=>k.key===CKK))CKK=(K.find(k=>k.c
    ${p.ctx?`<div class="muted">${esc(p.ctx)}</div>`:""}${p.ref?`<div><span class="muted">${LN[p.lang]}:</span> ${esc(p.ref)}</div>`:""}${p.before?`<div><span class="muted">перед ним:</span> ${esc(p.before)}</div>`:""}${p.after?`<div><span class="muted">після нього:</span> ${esc(p.after)}</div>`:""}</div>`;
  const forms=(i,x)=>x.forms.map(f=>{const rest=f.places.slice(2),hidden=f.n-f.places.length;return `<div class="variant"><div class="variant-h">${esc(f.uk)} <span class="muted small">${fmt(f.n)} ${plural(f.n,"рядок","рядки","рядків")}</span></div>${f.places.slice(0,2).map(p=>spot(i,p)).join("")}
    ${rest.length?`<details><summary>Ще ${fmt(f.n-2)}</summary>${rest.map(p=>spot(i,p)).join("")}${hidden>0?`<div class="muted spot">і ще ${fmt(hidden)}: усі разом — кнопка «Виправити»</div>`:""}</details>`:""}</div>`;}).join("");
+ const line=(i,r,x,mark)=>`<div class="spot"><button class="rowlink spot-at" onclick="ckOpen(${i},this.dataset.k)" data-k="${esc(r.id)}" title="${esc(r.id)} — відкрити в редакторі">${esc(r.group)}</button><div>${mark(r.uk,x.label)}</div><div class="muted">${esc(r.en)}</div></div>`;
+ const lines=(i,x,mark)=>{const rest=x.rows.slice(2),hidden=x.n-x.rows.length;return x.rows.slice(0,2).map(r=>line(i,r,x,mark)).join("")+(rest.length?`<details><summary>Ще ${fmt(x.n-2)}</summary>${rest.map(r=>line(i,r,x,mark)).join("")}${hidden>0?`<div class="muted spot">і ще ${fmt(hidden)}: усі разом — кнопка «Виправити»</div>`:""}</details>`:"");};
  const row=x=>{const i=CK.items.indexOf(x);return `<tr><td style="width:22%"><b style="font-weight:600;word-break:break-word">${esc(x.label)}</b>${x.note?`<div class="small muted">${esc(x.note)}</div>`:""}${x.n>1&&CKK!=="same"?`<div class="small muted">${fmt(x.n)} ${plural(x.n,"рядок","рядки","рядків")}</div>`:""}</td>
-  <td class="small">${x.forms?forms(i,x):x.rows.slice(0,CKK==="same"?4:2).map(r=>`<div style="margin-bottom:4px"><div class="muted">${esc(r.en)}</div><div>${mark(r.uk,x.label)}</div></div>`).join("")}</td>
+  <td class="small">${x.forms?forms(i,x):lines(i,x,mark)}</td>
   <td style="width:1%;white-space:nowrap"><button class="ghost" onclick="ckOpen(${i})">${I.edit}Виправити</button><button class="ghost" onclick="ckOk(${i},this)" title="Більше не показувати${x.sum?", поки текст не зміниться":""}">${I.check}Залишити</button></td></tr>`;};
  $("page").innerHTML=`<div class="rowflex" style="margin-bottom:12px;flex-wrap:wrap">${K.map(k=>`<button class="${k.key===CKK?"primary":"ghost"}" onclick="CKK='${k.key}';ckDraw()">${esc(k.name)} · ${k.key==="spell"&&!CK.dict?"—":fmt(k.count)}</button>`).join("")}</div>
  ${!tot&&CK.dict?`<div class="banner">${I.check}<span>Усе переглянуто, нових зауважень немає.</span></div>`:""}${CKK==="spell"&&!CK.dict?`<div class="banner warn">${I.warn}<span>Словник недоступний — запустіть setup.bat.</span></div>`:""}
  <div class="card"><div class="muted small" style="margin-bottom:8px">${L.length?`<button class="ghost mini" style="float:right" onclick="ckClaude(this)" title="Claude перечитає лише ці рядки й запропонує, що справді варто виправити">${I.term}Розібрати з Claude</button>`:""}${CKH[CKK]}${hid?` Залишено як є: ${fmt(hid)} <button class="rowlink" style="text-decoration:underline" onclick="ckBack()">повернути</button>.`:""}${n>L.length?` Показано перші ${fmt(L.length)} з ${fmt(n)}.`:""}</div>
   ${L.length?`<table>${L.map(row).join("")}</table>`:n?"":`<span class="ok">${ST("check")} Тут усе гаразд</span>`}</div>`;}
-function ckOpen(i,k){const x=CK.items[i],r=k?x.forms.flatMap(f=>f.places).find(p=>p.id===k):x.rows[0];ED.g="";ED.f="all";ED.q=x.kind==="spell"||x.kind==="rus"?x.label:x.kind==="same"?r.en:r.id;ED.sel=r.id;TAB="editor";renderMain(true);}
+function ckOpen(i,k){const x=CK.items[i],r=k&&x.forms?x.forms.flatMap(f=>f.places).find(p=>p.id===k):k?{id:k}:x.rows[0];ED.g="";ED.f="all";ED.q=k&&!x.forms?k:x.kind==="spell"||x.kind==="rus"?x.label:x.kind==="same"?r.en:r.id;ED.sel=r.id;TAB="editor";renderMain(true);}
 async function ckOk(i,btn){const x=CK.items[i];try{await busy(btn,()=>api("/api/quality/ok",{id:CK.id,kind:x.kind,key:x.key,sum:x.sum}));}catch(e){toast(e.message);return;}
  x.ok=true;CK.kinds.find(k=>k.key===x.kind).count--;if(TAB!=="check")return;const m=$("main"),y=m.scrollTop;ckDraw();m.scrollTop=y;}
 async function ckClaude(btn){try{const r=await busy(btn,()=>api("/api/quality/claude",{id:CK.id,kind:CKK}));claudeTask(r.prompt);}catch(e){toast(e.message);}}
@@ -863,8 +865,13 @@ let NOTES=[],APPI=null;
 async function loadApp(start){try{APPI=await api("/api/app"+(start?"?wait=1":""));}catch(e){return;}const u=APPI.update;
  $("appver").innerHTML=(u?`<button class="primary" onclick="showUpdate()" title="Оновлення v${esc(u.version)}">${I.refresh}<span class="wide">Оновлення v${esc(u.version)}</span></button>`:"")
   +(APPI.version?`<button class="ghost mini" onclick="showText('Що нового в ${APP}',APPI.changelog)" title="Що нового">${APP} v${esc(APPI.version)}</button>`:"")
+  +(u?"":`<button class="ghost mini" onclick="checkUpdate(this)">${APPI.update_error?I.warn+"Оновлення не перевірено":I.refresh+"Перевірити оновлення"}</button>`)
   +(!ACRYLIC&&APPI.shell===false?`<button class="ghost mini" onclick="showText('Вікно без прозорості',NOSHELL())">${I.warn}Немає власного вікна</button>`:"");
  if(start&&u&&localStorage.updSeen!==u.version){localStorage.updSeen=u.version;showUpdate();}}  // once per new version, only at start (not mid-edit)
+const UPERR={offline:"Немає зв'язку з GitHub. Studio спробує ще раз за 10 хвилин.",noaccess:"GitHub не дав доступу до репозиторію. Якщо він приватний, автор має додати вас до нього, а ви — один раз увійти: у PowerShell виконайте git pull у теці Studio.",
+ noclone:"Цю копію завантажено архівом, а не через git, тому нових версій вона не бачить. Завантажте Studio командою git clone, як написано в README, і перенесіть туди теку games.",nogit:"Не знайдено програму git. Встановіть її з git-scm.com і запустіть Studio знову."};
+async function checkUpdate(btn){try{APPI=await busy(btn,()=>api("/api/app?check=1"));}catch(e){toast(e.message);return;}
+ await loadApp();if(APPI.update)showUpdate();else if(APPI.update_error)showText("Не вдалося перевірити оновлення",UPERR[APPI.update_error]||APPI.update_error);else toast(`У вас найновіша версія ${APPI.version}`);}
 const NOSHELL=()=>`${APP} відкрилася в Edge, бо її власного вікна (studio\\shell\\bin\\StudioShell.exe) немає. Тому немає прозорості й прогресу на панелі завдань.\n\nЯк повернути: закрийте ${APP}, у PowerShell виконайте\n  cd "${APPI.root}"; .\\setup.bat\nі запустіть ${APP} знову.`;
 function showUpdate(){const u=APPI.update;showText(`Оновлення ${APP} до v${u.version}`,u.notes+`\n\nЯк оновити: закрийте ${APP}, у PowerShell виконайте\n  cd "${APPI.root}"; git pull; .\\setup.bat\nі запустіть ${APP} знову.`);}
 loadApp();loadApp(true);setInterval(loadApp,3600e3);  // version right away, then again after the start-up git check

@@ -1085,6 +1085,36 @@ def place(pd, key):
             'ref': str(u[ref])[:200] if ref else '', 'lang': ref or '', 'before': near(i - 1), 'after': near(i + 1)}
 
 
+SENTENCE = re.compile(r'(?<=[.!?…])[»"”)]*\s+|\s*(?:\\n|\n)+\s*')
+
+
+def sentences(s):
+    """[(start, end)] of the sentences of a text."""
+    out, a = [], 0
+    for m in SENTENCE.finditer(s):
+        if s[a:m.start()].strip(): out.append((a, m.start()))
+        a = m.end()
+    return out + ([(a, len(s))] if s[a:].strip() else [])
+
+
+def around(en, uk, word, size=300):
+    """(English, Ukrainian) of a long line cut down to the sentence with the word and its neighbours; a short line stays whole."""
+    if len(uk) <= size and len(en) <= size: return en, uk
+    at = uk.replace('’', "'").replace('ʼ', "'").lower().find(word.replace('’', "'").lower()); su, se = sentences(uk), sentences(en)
+    n = next((i for i, (a, b) in enumerate(su) if at < b), 0) if at >= 0 else 0
+    def cut(s, parts, i, hit=None):
+        if not parts: return s[:size]
+        lo = hi = i; length = lambda a, b: parts[b][1] - parts[a][0]
+        if hi + 1 < len(parts) and length(lo, hi + 1) <= size: hi += 1
+        if lo and length(lo - 1, hi) <= size: lo -= 1
+        a, b = parts[lo][0], parts[hi][1]
+        if b - a > size:  # one very long sentence
+            a = max(a, (hit if hit is not None else a) - size // 2); b = min(b, a + size)
+        return ('… ' if a > parts[0][0] else '') + s[a:b].strip() + (' …' if b < parts[-1][1] else '')
+    m = n if len(se) == len(su) else min(len(se) - 1, n * len(se) // max(1, len(su)))  # the English sentence at about the same place
+    return cut(en, se, max(0, m)), cut(uk, su, n, at if at >= 0 else None)
+
+
 def variants(pd, forms, limit=8):
     """[{uk, n, places}] of one English text, the most used translation first; places of different sections go first."""
     out = []
@@ -1105,9 +1135,10 @@ def quality(pid):
         counts[x['kind']] += not ok
         if not ok and shown[x['kind']] >= 300: continue  # one page is enough: the next ones come as these are dealt with
         shown[x['kind']] += not ok
-        rows = [pd['rows'][pd['index'][k]] for k in x['ids'][:4] if k in pd['index']]
+        word = x['label'] if x['kind'] in ('spell', 'rus') else ''
+        rows = [pd['rows'][pd['index'][k]] for k in x['ids'][:6 if word else 4] if k in pd['index']]
         if rows: res.append({**{k: x[k] for k in ('kind', 'key', 'sum', 'label', 'note')}, 'n': len(x['ids']), 'ok': ok,
-                             'rows': [{'id': r['id'], 'en': r['en'][:300], 'uk': r['uk'][:300]} for r in rows],
+                             'rows': [{'id': r['id'], 'group': row_group(r), **dict(zip(('en', 'uk'), around(r['en'], r['uk'], word) if word else (r['en'][:300], r['uk'][:300])))} for r in rows],
                              **({'forms': variants(pd, x['forms'])} if x.get('forms') and not ok else {})})
     return {'kinds': [{'key': k, 'name': n, 'count': counts[k]} for k, n in CHECKS], 'items': res, 'dict': dict_ok}
 
@@ -1377,6 +1408,8 @@ def _release_info(d):
 # ---------------------------------------------------------------- Studio's own version (CHANGELOG.md) and updates via git
 CHANGELOG = os.path.join(ROOT, 'CHANGELOG.md')
 _update = {}  # {'version', 'notes'} when origin has a newer CHANGELOG.md
+_update_state = {'error': '', 't': 0}  # why the last check failed ('' = it worked) and when it was
+_update_lock = threading.Lock()
 _update_checked = threading.Event()  # set once the first check after start is done
 
 
@@ -1388,25 +1421,39 @@ def changelog_sections(text):
 def app_info():
     text = open(CHANGELOG, encoding='utf-8').read() if os.path.exists(CHANGELOG) else ''
     secs = changelog_sections(text)
-    return {'version': secs[0][0] if secs else '', 'changelog': text, 'root': ROOT, 'update': dict(_update) or None, 'shell': os.path.exists(SHELL)}
+    return {'version': secs[0][0] if secs else '', 'changelog': text, 'root': ROOT, 'update': dict(_update) or None, 'update_error': _update_state['error'], 'shell': os.path.exists(SHELL)}
+
+
+def check_update():
+    """git fetch, then compare origin's CHANGELOG.md with ours. -> '' or why it could not be checked (shown to the user)."""
+    env = {**os.environ, 'GIT_TERMINAL_PROMPT': '0', 'GCM_INTERACTIVE': 'never', 'GIT_ASKPASS': 'echo', 'LC_ALL': 'C'}  # saved sign-ins work, no sign-in windows
+    def git(*a): return subprocess.run(['git', '-C', ROOT, *a], capture_output=True, encoding='utf-8', errors='replace',
+                                       timeout=60, creationflags=0x08000000, env=env)
+    if not os.path.exists(os.path.join(ROOT, '.git')): return 'noclone'
+    try:
+        r = git('fetch', '--quiet', '--no-recurse-submodules', 'origin')
+        if r.returncode: return 'offline' if re.search(r'resolve host|connect to|timed out|unable to access.*(?:SSL|reset)', r.stderr, re.I) else 'noaccess'
+        r = next((x for x in (git('show', f'origin/{b}:CHANGELOG.md') for b in ('HEAD', 'main')) if not x.returncode), None)
+        if not r: return 'noaccess'
+        mine = rs().vkey(app_info()['version'] or '0')
+        new = [(v, s) for v, s in changelog_sections(r.stdout) if rs().vkey(v) > mine]
+        _update.clear()
+        if new: _update.update(version=new[0][0], notes='\n\n'.join(s for _, s in new))
+        return ''
+    except FileNotFoundError: return 'nogit'
+    except subprocess.TimeoutExpired: return 'offline'
+    except (OSError, subprocess.SubprocessError): log_error('check_update'); return 'noaccess'
+
+
+def update_now():
+    with _update_lock: _update_state['error'] = check_update(); _update_state['t'] = time.time()
+    _update_checked.set()
 
 
 def check_updates():
-    """Every 6 h: git fetch, then compare origin's CHANGELOG.md with ours. Silent without git, network or a clone."""
-    def git(*a): return subprocess.run(['git', '-C', ROOT, *a], capture_output=True, encoding='utf-8', errors='replace',
-                                       timeout=60, creationflags=0x08000000)
+    """At start and every 6 h; after a failure (no network yet) again in 10 minutes."""
     while True:
-        try:
-            if git('fetch', '--quiet', 'origin').returncode == 0:
-                r = git('show', 'origin/HEAD:CHANGELOG.md')
-                if r.returncode == 0:
-                    mine = rs().vkey(app_info()['version'] or '0')
-                    new = [(v, s) for v, s in changelog_sections(r.stdout) if rs().vkey(v) > mine]
-                    _update.clear()
-                    if new: _update.update(version=new[0][0], notes='\n\n'.join(s for _, s in new))
-        except (OSError, subprocess.SubprocessError): pass
-        _update_checked.set()
-        time.sleep(6 * 3600)
+        update_now(); time.sleep(600 if _update_state['error'] == 'offline' else 6 * 3600)
 
 
 # ---------------------------------------------------------------- hotfixes (skill/scripts/release_snapshot.py)
@@ -1894,6 +1941,7 @@ class H(BaseHTTPRequestHandler):
             if u.path.startswith('/vendor/') and u.path[8:] in VENDOR:  # xterm.js for the built-in terminal
                 return self.send(200, open(os.path.join(HERE, 'vendor', u.path[8:]), 'rb').read(), VENDOR[u.path[8:]], cache=True)
             if u.path == '/api/app':
+                if a('check'): update_now()  # «Перевірити оновлення»
                 if a('wait'): _update_checked.wait(130)  # the page's first call waits for the start-up check (2 git calls, 60 s each)
                 return self.send(200, app_info())
             if u.path == '/api/claude': return self.send(200, claude_info(a('id')))
