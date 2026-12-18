@@ -14,6 +14,7 @@ Work dir layout (WORK = folder with units.json):
   python -I pipeline.py batches   <WORK> <N> [--missing] [--no-memory]  # weight-balanced (words+3/line) translator batches;
                                                              # auto-fills strings w/o words and common UI labels (memory.py);
                                                              # bNN.terms.txt = video-game dictionary terms of the batch (terms.py)
+                                                             # bNN.glossary.md = glossary.md with only the batch's terms (glossary.py)
                                                              # --missing: only lines still empty in translation_uk.json (after an import)
   python -I pipeline.py merge     <WORK>                     # auto.json + imported_uk.json + out/b*.json + reviewers' edits
                                                              # (review_out -> proof_out -> gender_out) + rules.py + overrides -> translation_uk.json
@@ -250,6 +251,7 @@ def main():
             with open(os.path.join(work, 'batches', f'b{i:02d}.terms.txt'), 'w', encoding='utf-8') as f:
                 f.write('\n'.join(T.report(b)) + '\n')  # only the dictionary terms this batch has
             print(f'b{i:02d}', len(b), 'lines', sum(len(x['en'].split()) for x in b), 'words')
+        import glossary; print(glossary.write(work))
         save(os.path.join(work, 'auto.json'), auto); save(MEM, known); os.makedirs(os.path.join(work, 'out'), exist_ok=True)
         print('auto-filled', len(auto), '| from shared memory', len(known), '| to translate', len(todo), '| words', sum(len(x['en'].split()) for x in todo))
     elif cmd == 'merge':

@@ -17,7 +17,7 @@
 - Перевірка збірки: `to-legacy` назад з теки, де лежать мод + `global.utoc/ucas`, і `cmp` з тим, що зібрали.
 - Приклад повного пайплайну для Articy (Nobody Wants to Die): `scripts/ue_articy_l10n.py` (units / test / apply; визначення слоту мови за розкладкою прогону рядків). У Articy немає ключів — рядки об'єднує `units.group()` за англійським **і** довідками: перша версія об'єднувала лише за англійським, і колір «Green» став прізвищем «Грін».
 
-## GameMaker (data.win) — приклад: CONSCRIPT (D:\CONSCRIPT_UA)
+## GameMaker (data.win) — приклад: CONSCRIPT (D:\UKRAINIZER\games\CONSCRIPT_UA)
 - **Розпізнати:** `data.win` поруч з exe. exe десятки МБ і в `data.win` немає чанка `CODE` → **YYC** (код скомпільований у машинний код exe: логіку не змінити, лише дані). Чанки `data.win`: `FORM` + [4 байти назви + u32 розмір]…; `STRG` = рядки (u32 count, u32 pointers → u32 len + utf-8); `FONT` = вбудовані растрові шрифти (у CONSCRIPT порожній); `SPRT` = спрайти (спрайтові шрифти).
 - **Тексти** часто зовні: `Localization/*.json`, `lang/*.csv`, `*.txt`. У CONSCRIPT `locale_<code>.json` = UTF-8 BOM + **base64** JSON-тексту (без `=`). `scripts/gm_locale.py` сам визначає plain/base64, міняє значення на місці (порядок, екранування, CRLF — байт-у-байт), `roundtrip` має дати OK для всіх мов.
 - **Список мов:** шукати в `STRG`/exe рядки кодів (`en`,`fr`,`ru`…), шаблон пошуку файлів (`_*.json`), ключі назв мов (`lang_en`…). Якщо коди — константи в YYC-коді, **13-ту мову додати не можна** (лише заміна слота) — сказати користувачу одразу після аналізу гри. Мова зберігається індексом у `%LOCALAPPDATA%\<game>\config.ini` (`Language="0.000000"`).

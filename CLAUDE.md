@@ -19,7 +19,7 @@ venv_uk\Scripts\python -I tools\selftest.py   # тест: save_row, pipeline mer
 
 ## Як усе пов'язано
 
-- **Репо = робоча тека.** README і скіл розраховують на `D:\UKRAINIZER`. Проєкти ігор — це сусідні теки `<Назва>_UA` у корені репо. Studio бере корінь як батьківську теку `studio/` (`ROOT`), тож працює з будь-якого шляху. `.gitignore` пропускає лише перелічене: нова тека чи файл у корені потрапить у git тільки після рядка `!/назва`.
+- **Репо = робоча тека.** README і скіл розраховують на `D:\UKRAINIZER`. Проєкти ігор — теки `games/<Назва>_UA`; проєкти в самому корені (до 0.6.4) Studio теж бачить (`project_path`), нові створює лише в `games/`. Скрипти проєктів беруть скіл із `~/.claude/skills/ukrainizer/scripts`, а не відносним шляхом. Studio бере корінь як батьківську теку `studio/` (`ROOT`), тож працює з будь-якого шляху. `.gitignore` пропускає лише перелічене: нова тека чи файл у корені потрапить у git тільки після рядка `!/назва`.
 - **Скіл** (`skill/`) — це процес українізації для Claude: аналіз гри → тестовий мод → глосарій → переклад (паралельні помічники) → редактура → коректура → рід → збірка → реліз → хотфікси. Конвеєр `skill/scripts/pipeline.py` працює з текою проєкту: `units.json` → `batches/` → `out/` → `translation_uk.json`; правки рецензентів ідуть в `overrides.json` + `rules.py`.
 - **ЇҐЄ Studio** (`studio/studio.py` + один `index.html`) — лише стандартна бібліотека Python. Studio нічого не перекладає. Вона читає теки проєктів (`project.json`, `units.json`, `translation_uk.json`, `review_out/`, `proof_out/`, `gender_out/`, `release/`, `release_history/`, `import/`, `imported_uk.json`, `status.json` від скіла) і журнали Claude Code `~/.claude/projects/*/*.jsonl` (жива активність, витрати). Свої завдання (реліз, хотфікс, перезбирання) вона віддає Claude, запускаючи його у вкладці «Claude» з готовим запитом (`claudeTask` → `/api/term/start` з `prompt`).
 - **Спільний код Studio і скіла, без копій.** Studio імпортує `skill/scripts/pipeline.py` як `PL` (атомарний запис JSON `PL.save` і шаблон міток `PL.PH`) та `release_snapshot.py` (`rs()`), бере регекси русизмів з `rusisms.py`, а `spell_worker.py` (живе у `venv_uk`, бо потребує pymorphy3) читає STOP-список з `spellcheck_uk.py`. Змінюєте ці скрипти — перевірте й Studio.
@@ -51,6 +51,9 @@ venv_uk\Scripts\python -I tools\selftest.py   # тест: save_row, pipeline mer
 - Друге вікно Studio з іншими `WEBVIEW2_*` змінними (наприклад `--remote-debugging-port`) не стартує, поки відкрите перше з тією ж текою даних WebView2, і падає в Edge. Для налагодження давайте йому свою теку: `WEBVIEW2_USER_DATA_FOLDER`.
 - Хук запускається через `python.exe`, ніколи `pythonw.exe` (у нього немає stdout, і бриф не дійшов би до Claude) — `hook_python()`.
 - `studio_brief.md`, `studio_hooks.json`, `claude_status.json` лежать у корені теки проєкту: `activity()` дивиться лише на робочі теки й файли конвеєра, тож запис цих файлів не вдає роботу Claude.
+
+- Діалоги відкривати лише через `openM(id, елемент_для_фокуса)` і закривати `closeM`: вони роблять сторінку під діалогом `inert` і повертають фокус. Усе, що клікається, має бути кнопкою або містити її (`button.rowlink` без обробника: клік спливає до рядка) — `uitest.py` (`A11Y`) падає на елементах лише для миші, без назви і на тексті, дрібнішому за 11 px.
+- Кольори в `index.html` — лише змінні з `:root`; hex поза ним не писати.
 
 ## Реліз інструментів
 

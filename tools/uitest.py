@@ -58,6 +58,15 @@ class Page:
         with open(os.path.join(SHOTS, name + '.png'), 'wb') as f: f.write(base64.b64decode(self.cmd('Page.captureScreenshot')['data']))
 
 
+A11Y = """(()=>{const F='button,a[href],select,input,textarea,summary,[tabindex]',out=[],seen=e=>e.getClientRects().length;
+for(const e of document.querySelectorAll('.wrap *')){if(!seen(e)||e.closest('svg,.xterm'))continue;const n=e.tagName+'.'+e.className;
+ if(e.hasAttribute('onclick')&&!e.matches(F)&&!e.querySelector(F)&&!e.closest('[role=listbox]'))out.push('лише миша: '+n);
+ if(e.matches('button,select,input,textarea')&&!(e.innerText.trim()||e.getAttribute('aria-label')||e.title||e.labels&&e.labels.length||e.querySelector('img[alt]:not([alt=""])')))out.push('без назви: '+n);
+ if(e.matches('img:not([alt])'))out.push('без alt: '+n);
+ if([...e.childNodes].some(c=>c.nodeType===3&&c.textContent.trim())&&parseFloat(getComputedStyle(e).fontSize)<11)out.push('дрібно: '+n);}
+return JSON.stringify(out)})()"""
+
+
 def put(p, x):
     with open(p, 'w', encoding='utf-8') as f: json.dump(x, f, ensure_ascii=False)
 
@@ -90,16 +99,19 @@ def test(pg, d):
     pg.js("setTab('check')"); pg.wait('CK&&CK.items', 'перевірка')
     assert count('tags') == 1, 'зламана змінна'
     assert count('same') == 1, 'різний переклад того самого'
+    pg.js('CKK="same";ckDraw()'); x = pg.js('$("page").innerText')
+    assert all(s in x for s in ('Убити їх', 'Убийте їх', 'перед ним:', 'після нього:')), ('варіанти показано з контекстом', x); pg.shot('same')
+    pg.js('document.querySelector(\'.spot button[data-k="c"]\').click()'); pg.wait("TAB==='editor'&&ED.row&&ED.row.id==='c'", 'клік по місцю відкриває саме цей рядок'); pg.js("setTab('check')"); pg.wait('CK&&CK.items', 'знову перевірка')
     for w in (1024, 1440):
         pg.size(w); time.sleep(0.2); pg.shot(f'check_{w}')
         assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: немає горизонтальної прокрутки'
         x = json.loads(pg.js('(()=>{const r=e=>document.querySelector(e).getBoundingClientRect(),t=r("#cltab"),o=r(".tools");return JSON.stringify([t.right,o.left,t.bottom,o.top])})()'))
         assert x[0] <= x[1] or x[2] <= x[3], f'{w}px: вкладки не налазять на кнопки {x}'
     pg.js('CKK="tags";ckDraw();ckOk(CK.items.findIndex(x=>x.kind==="tags"),document.querySelector("#page table button:last-child"))')
-    pg.wait('CK.kinds.find(k=>k.key==="tags").count===0', '«Це нормально»')
-    time.sleep(2.6); assert not pg.js('$("toast").classList.contains("on")'), 'сповіщення зникає'
+    pg.wait('CK.kinds.find(k=>k.key==="tags").count===0', '«Залишити»')
+    pg.wait('!$("toast").classList.contains("on")', 'сповіщення зникає', 8)
     pg.js('CK=null;renderCheck()'); pg.wait('CK&&CK.items', 'повторна перевірка'); assert count('tags') == 0, 'рішення запам\'ятано'
-    assert S.rows_query('T_UA')['counts']['warn'] == 0, '«З попередженнями» теж зважає на «Це нормально»'
+    assert S.rows_query('T_UA')['counts']['warn'] == 0, '«З попередженнями» теж зважає на «Залишити»'
     pg.js('CKK="same";ckDraw();ckOpen(CK.items.findIndex(x=>x.kind==="same"))')
     pg.wait("TAB==='editor'&&ED.row&&['b','c'].includes(ED.row.id)", '«Виправити» відкриває рядок')
 
@@ -141,6 +153,21 @@ def test(pg, d):
     assert pg.js('$("imp-go").textContent.includes("Відкрити проєкт")&&!$("imp-go").disabled'), 'архів проєкту розпізнано'
     pg.js('impGo($("imp-go"))'); pg.wait("CUR==='T2_UA'&&DET&&DET.received&&$('page').textContent.includes('передав інший перекладач')", 'отриманий проєкт відкрито')
     pg.shot('received'); pg.js("select('T_UA')"); pg.wait("DET&&DET.project.id==='T_UA'", 'назад')
+
+    # keyboard: the list of lines is one Tab stop, arrows move and keep the cursor there, Enter goes to the translation
+    pg.js("setTab('overview');setTab('editor')"); pg.wait("ED.row&&ED.rows.length===4&&document.activeElement===$('eduk')", 'редактор для клавіатури')
+    pg.js("$('edlist').focus()"); was = pg.js('ED.sel'); pg.key('ArrowDown', 40); pg.wait(f"ED.sel!=={json.dumps(was)}&&ED.row.id===ED.sel&&!ED.kb", 'стрілка вниз у списку')
+    assert pg.js("document.activeElement===$('edlist')&&document.getElementById($('edlist').getAttribute('aria-activedescendant')).dataset.k===ED.sel"), 'курсор лишився у списку'
+    pg.key('Enter', 13); assert pg.js("document.activeElement===$('eduk')"), 'Enter — до перекладу'
+
+    # dialogs: focus goes in, the page behind is inert, Esc closes and focus comes back
+    pg.js("setTab('overview');document.querySelector('.side-top button').focus();openNew()"); pg.wait("$('m-new').classList.contains('on')", 'діалог')
+    assert pg.js("$('m-new').contains(document.activeElement)&&document.querySelector('.wrap').inert"), 'фокус у діалозі'
+    pg.key('Escape', 27); assert pg.js("!document.querySelector('.modal.on')&&!document.querySelector('.wrap').inert&&document.activeElement===document.querySelector('.side-top button')"), 'фокус повернувся'
+
+    # everything clickable is reachable from the keyboard, has a name, and no text is smaller than 11 px
+    for t in ('overview', 'strings', 'check', 'cost', 'release', 'claude', 'editor'):
+        pg.js(f"setTab('{t}')"); time.sleep(0.4); bad = json.loads(pg.js(A11Y)); assert not bad, f'{t}: {bad}'
 
     for t in ('overview', 'strings', 'check', 'cost', 'release', 'claude', 'editor'):
         pg.js(f"setTab('{t}')"); time.sleep(0.6); pg.shot(t)

@@ -2,7 +2,8 @@
 
 Run:  pythonw studio.py      (or start_studio.bat) -> opens an app window (Edge --app) on http://127.0.0.1:8765
 Only stdlib. Listens on 127.0.0.1 only; every API call needs the per-run token embedded in the page.
-Projects = folders ROOT/*_UA (ROOT = parent of this folder) with an optional project.json.
+Projects = folders ROOT/games/*_UA (ROOT = parent of this folder) with an optional project.json; ROOT/*_UA, where they
+lived before 0.6.4, still works.
 
 String editor: a user edit is written to translation_uk.json (same format as the file: dict or list) AND to
 overrides.json next to it (dict {key: uk} or list [{id, uk, why}] — whatever the project uses), so the skill's
@@ -282,8 +283,24 @@ def quick_source_words(path):
 
 
 # ---------------------------------------------------------------- projects
+GAMES = 'games'  # ROOT/games/<Name>_UA; projects made before 0.6.4 may still lie in ROOT itself
+
+
+def project_path(pid):
+    """The folder of an existing project, or None."""
+    return next((d for d in (os.path.join(ROOT, GAMES, pid), os.path.join(ROOT, pid)) if os.path.isdir(d)), None)
+
+
+def new_project_path(name):
+    """-> (id, folder) for a new project: the first free <name>_UA, <name>2_UA, ... The folder is not created."""
+    games = os.path.join(ROOT, GAMES); os.makedirs(games, exist_ok=True); pid = name + '_UA'; n = 2
+    while any(os.path.exists(os.path.join(b, pid)) for b in (games, ROOT)): pid = f'{name}{n}_UA'; n += 1
+    return pid, os.path.join(games, pid)
+
+
 def project_dirs():
-    return sorted(d for d in glob.glob(os.path.join(ROOT, '*_UA')) if os.path.isdir(d))
+    ids = {os.path.basename(d) for b in (os.path.join(ROOT, GAMES), ROOT) for d in glob.glob(os.path.join(b, '*_UA'))}
+    return [d for d in map(project_path, sorted(ids)) if d]
 
 
 def first(d, *names):
@@ -294,8 +311,8 @@ def first(d, *names):
 
 
 def load_project(pid):
-    d = os.path.join(ROOT, pid)
-    if not pid.endswith('_UA') or not os.path.isdir(d) or os.path.dirname(os.path.abspath(d)) != os.path.abspath(ROOT): raise KeyError(pid)
+    d = project_path(pid) if pid.endswith('_UA') and not re.search(r'[\\/:]', pid) else None  # an id is a bare folder name
+    if not d: raise KeyError(pid)
     p = jload(os.path.join(d, 'project.json'), {}) or {}
     p.setdefault('name', pid[:-3]); p.setdefault('title', p['name']); p['id'] = pid; p['dir'] = d
     if not p.get('game_path'):  # infer from installed games by name
@@ -666,9 +683,7 @@ def receive_project(body):
     if os.path.normcase(os.path.abspath(path)) not in _picked: raise ValueError('Оберіть архів через кнопку «Обрати файли…»')
     mark = project_zip(path)
     if not mark: raise ValueError('Це не архів проєкту Studio')
-    name = mark['id'][:-3]; pid = mark['id']; n = 2
-    while os.path.exists(os.path.join(ROOT, pid)): pid = f'{name}{n}_UA'; n += 1
-    d = os.path.join(ROOT, pid); tmp = os.path.join(ROOT, f'.receive_{os.getpid()}_{pid}')
+    name = mark['id'][:-3]; pid, d = new_project_path(name); tmp = os.path.join(os.path.dirname(d), f'.receive_{os.getpid()}_{pid}')
     try:
         with zipfile.ZipFile(path) as z:
             infos = [(i, i.filename.split('/', 1)[1]) for i in z.infolist() if not i.is_dir()]
@@ -1050,13 +1065,35 @@ def quality_items(d):
         out += [{'kind': 'rus', 'key': f'{n}|{m}', 'sum': '', 'label': m, 'note': n, 'ids': list(ks)} for (n, m), ks in rus.items()]
         for e, vs in same.items():
             forms = {}
-            for uk, k in vs: forms.setdefault(uk.lower(), k)
+            for uk, k in vs: forms.setdefault(uk.lower(), []).append(k)
             if len(forms) > 1:
-                out.append({'kind': 'same', 'key': e, 'sum': crc('|'.join(sorted(forms))), 'label': e, 'note': '', 'ids': list(forms.values())})
+                out.append({'kind': 'same', 'key': e, 'sum': crc('|'.join(sorted(forms))), 'label': e, 'note': '', 'ids': [ks[0] for ks in forms.values()], 'forms': list(forms.values())})
         return out, ok
     key = pdata_src(d)[3]; res = cached('quality:' + d, key, run)
     if not res[1]: _cache.pop('quality:' + d, None)  # no dictionary this time: try again next time
     return res
+
+
+def place(pd, key):
+    """Where a line stands in the game — what tells two translations of the same English apart: its section, what is known
+    of the place, the best reference translation and the neighbouring lines of the same section
+    (of the file, if the game's keys have no sections)."""
+    i = pd['index'][key]; rows = pd['rows']; r = rows[i]; u = r['unit'] or {}; g = row_group(r)
+    near = lambda j: (rows[j]['uk'].strip() or rows[j]['en'].strip())[:160] if 0 <= j < len(rows) and (g == key or row_group(rows[j]) == g) else ''
+    ref = next((l for l in REF_ORDER if u.get(l)), None); ctx = str(u.get('ctx') or '')
+    return {'id': key, 'en': r['en'][:300], 'uk': r['uk'][:300], 'group': g, 'ctx': '' if ctx in key or re.fullmatch(r'[0-9a-f]{6,}', ctx) else ctx[:120],
+            'ref': str(u[ref])[:200] if ref else '', 'lang': ref or '', 'before': near(i - 1), 'after': near(i + 1)}
+
+
+def variants(pd, forms, limit=8):
+    """[{uk, n, places}] of one English text, the most used translation first; places of different sections go first."""
+    out = []
+    for ks in sorted(forms, key=len, reverse=True):
+        ks = [k for k in ks if k in pd['index']]; seen, new, more = set(), [], []
+        for k in ks:
+            g = row_group(pd['rows'][pd['index'][k]]); (more if g in seen else new).append(k); seen.add(g)
+        if ks: out.append({'uk': pd['rows'][pd['index'][ks[0]]]['uk'].strip()[:300], 'n': len(ks), 'places': [place(pd, k) for k in (new + more)[:limit]]})
+    return out
 
 
 def quality(pid):
@@ -1070,7 +1107,8 @@ def quality(pid):
         shown[x['kind']] += not ok
         rows = [pd['rows'][pd['index'][k]] for k in x['ids'][:4] if k in pd['index']]
         if rows: res.append({**{k: x[k] for k in ('kind', 'key', 'sum', 'label', 'note')}, 'n': len(x['ids']), 'ok': ok,
-                             'rows': [{'id': r['id'], 'en': r['en'][:300], 'uk': r['uk'][:300]} for r in rows]})
+                             'rows': [{'id': r['id'], 'en': r['en'][:300], 'uk': r['uk'][:300]} for r in rows],
+                             **({'forms': variants(pd, x['forms'])} if x.get('forms') and not ok else {})})
     return {'kinds': [{'key': k, 'name': n, 'count': counts[k]} for k, n in CHECKS], 'items': res, 'dict': dict_ok}
 
 
@@ -1087,7 +1125,8 @@ def quality_prompt(body):
     pd = project_data(d); seen = jload(os.path.join(d, CHECK_OK), {}) or {}
     todo = [{'what': x['label'], **({'why': x['note']} if x['note'] else {}),
              'lines': [{'id': k, 'en': pd['rows'][pd['index'][k]]['en'], 'uk': pd['rows'][pd['index'][k]]['uk']} for k in x['ids'][:6] if k in pd['index']],
-             'lines_total': len(x['ids'])}
+             **({'variants': variants(pd, x['forms'], 3)} if x.get('forms') else {}),  # with the context of each
+             'lines_total': sum(map(len, x['forms'])) if x.get('forms') else len(x['ids'])}
             for x in quality_items(d)[0] if x['kind'] == kind and seen.get(f'{kind}|{x["key"]}') != x['sum']]
     if not todo: raise ValueError('Тут уже немає зауважень')
     PL.save(os.path.join(d, 'check_todo.json'), todo)
@@ -1097,7 +1136,7 @@ def quality_prompt(body):
 
 
 def quality_ok(body):
-    """«Це нормально» (on) or back (off)."""
+    """«Залишити» (on) or back (off)."""
     d = load_project(body['id'])['dir']; p = os.path.join(d, CHECK_OK); key = f'{body["kind"]}|{body["key"]}'
     if body['kind'] not in dict(CHECKS): raise ValueError('Невідома перевірка')
     with SAVE_LOCK:
@@ -1349,7 +1388,7 @@ def changelog_sections(text):
 def app_info():
     text = open(CHANGELOG, encoding='utf-8').read() if os.path.exists(CHANGELOG) else ''
     secs = changelog_sections(text)
-    return {'version': secs[0][0] if secs else '', 'changelog': text, 'root': ROOT, 'update': dict(_update) or None}
+    return {'version': secs[0][0] if secs else '', 'changelog': text, 'root': ROOT, 'update': dict(_update) or None, 'shell': os.path.exists(SHELL)}
 
 
 def check_updates():
@@ -1549,9 +1588,7 @@ def create(body):
     if not gp or not os.path.isdir(gp): raise ValueError('Тека гри не існує')
     name = re.sub(r'[^A-Za-z0-9]', '', body.get('name') or os.path.basename(gp)) or 'Game'
     name = name[0].upper() + name[1:]
-    pid = name + '_UA'; n = 2
-    while os.path.exists(os.path.join(ROOT, pid)): pid = f'{name}{n}_UA'; n += 1
-    d = os.path.join(ROOT, pid); os.makedirs(d)
+    pid, d = new_project_path(name); os.makedirs(d)
     eng, _ = detect_engine(gp)
     PL.save(os.path.join(d, 'project.json'), {'format': PROJ.FORMAT, 'mod_dir': '', 'build': '', 'name': name, 'title': body.get('title') or name, 'game_path': gp,
           'store': body.get('store', ''), 'appid': body.get('appid', ''), 'engine': eng,
@@ -1560,7 +1597,7 @@ def create(body):
 
 
 def trash_project(body):
-    """Move a project's work folder (ROOT/<Name>_UA) to the Windows Recycle Bin. The game itself is never touched."""
+    """Move a project's work folder to the Windows Recycle Bin. The game itself is never touched."""
     p = load_project(body.get('id', ''))
     ca = claude_activity(p)
     if ca and ca['age'] < LIVE_SEC: raise ValueError('Claude зараз працює з цим проєктом — спершу завершіть сесію')

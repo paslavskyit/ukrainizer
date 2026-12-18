@@ -68,6 +68,13 @@ def claude_cli():
     raise FileNotFoundError('claude не знайдено (встановлення: irm https://claude.ai/install.ps1 | iex)')
 
 
+def shell_window():
+    p = os.path.join(ROOT, 'studio', 'shell', 'bin', 'StudioShell.exe')
+    if not os.path.isfile(p):
+        raise FileNotFoundError('не зібрано, Studio відкриється в Edge без прозорості — запустіть setup.bat')
+    return p
+
+
 def python_version():
     if sys.version_info < (3, 11):
         raise RuntimeError('потрібен Python 3.11 або новіший')
@@ -84,6 +91,7 @@ check('numpy (обкладинки)', module('numpy', 'numpy'))
 check('pycryptodome (AES pak)', module('Crypto', 'pycryptodome'))
 check('Скіл ukrainizer у Claude Code', skill_link)
 check('Claude Code', claude_cli, required=False)
+check('Вікно Studio з прозорістю', shell_window, required=False)
 
 for status, name, note in results:
     print(f'  {status}  {name:<34} {note}')

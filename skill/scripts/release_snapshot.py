@@ -3,7 +3,7 @@
 A snapshot records exactly which Ukrainian strings went into a released version, so the next hotfix can list
 every line changed since then — user edits from ЇҐЄ Studio, coordinator fixes, rule changes, anything.
 
-Layout (in the project folder, e.g. D:\\UKRAINIZER\\<Game>_UA):
+Layout (in the project folder, e.g. D:\\UKRAINIZER\\games\\<Game>_UA):
   release_history/v<version>.json   {"version", "date", "ts", "zip", "game_build", "source", "strings": {key: uk}}
   release_history/changes_v<old>_to_v<new>.json / .md   — written by `diff --write` (list + "What's new" draft)
 

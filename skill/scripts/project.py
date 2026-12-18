@@ -12,10 +12,10 @@ Format 1 — all files in the project's root, one shape each:
   translation_uk.json  {"key": "українською"}      overrides.json  {"key": "українською"}  (manual fixes)
   out/ review_out/ proof_out/ gender_out/ *.json   [{"id": key, "uk": "...", "why": "..."}]
 
-Scripts of a game never contain paths of this computer. tools/*.py of a project in <repo>/<Name>_UA/ begin with:
+Scripts of a game never contain paths of this computer. tools/*.py of a project in <repo>/games/<Name>_UA/ begin with:
   import os, sys
   W = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-  sys.path.insert(0, os.path.join(W, '..', 'skill', 'scripts'))
+  sys.path.insert(0, os.path.expanduser('~/.claude/skills/ukrainizer/scripts'))
   import project; P = project.load(W)      # P['game_path'], P['mod_dir'] are ready absolute paths
 
 Projects without "format" are older: they work as they are and are neither checked nor converted.

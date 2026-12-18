@@ -1,5 +1,5 @@
 {
- "status": "provisional: until the blind test in D:\\UKRAINIZER\\model_test\\conscript (README_test.md) is run; then set 'decided' and adjust roles",
+ "status": "provisional: until the blind test in D:\\UKRAINIZER\\drafts\\model_test\\conscript (README_test.md) is run; then set 'decided' and adjust roles",
  "decided": null,
  "roles": {
   "main": {"model": "opus", "agent": "main session", "why": "coordination, engine/font work, decisions; the session model is the user's choice (/model) — recommend Opus 5.5"},

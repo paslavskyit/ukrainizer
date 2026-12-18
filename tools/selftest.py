@@ -95,6 +95,17 @@ with tempfile.TemporaryDirectory() as tmp:
     put(os.path.join(md, 'units.json'), ul); pipe('batches', md, '1'); b = get(os.path.join(md, 'batches', 'b01.json'))
     assert len(b) == 4 and [x['not'] for x in b[:2]] == [['Zielony'], ['Green']] and b[3]['ctx'] == 'Body', ("перекладач бачить контекст, пам'ять не заповнює", b)
     assert len(UN.suspects(ul, {u['key']: 'Грін' for u in ul[:2]})) == 1 and not UN.suspects(ul, {ul[0]['key']: 'Грін', ul[1]['key']: 'Зелений'}), 'один переклад на різний зміст'
+    # a translator's excerpt of the glossary: all rules, only the terms of the batch; what cannot be searched for stays
+    put(os.path.join(md, 'units.json'), [{'key': 'a', 'en': 'Two Raiders took {Health}'}, {'key': 'b', 'en': 'Dani waits here'}, {'key': 'c', 'en': 'Old Axe, bread and Bandage'}])
+    with open(os.path.join(md, 'glossary.md'), 'w', encoding='utf-8') as f:
+        f.write('# Тон\nНа «ти».\n\n| EN | UK |\n|---|---|\n' + ''.join(f'| {a} | x |\n' for a in
+                ('raider', 'Health', 'Dani Rojas', 'Bandage / Dressing', 'Nowhere Term', '`tag`', 'лайка')) + '\n## Їжа\n| EN | UK |\n|---|---|\n| Bread | хліб |\n')
+    pipe('batches', md, '1'); ex = lambda n: open(os.path.join(md, 'batches', n), encoding='utf-8').read()
+    assert all(x in ex('b01.glossary.md') for x in ('| raider', '| Dani Rojas', '| Bandage', '| Bread')), 'терміни всіх рядків частини'
+    put(os.path.join(md, 'batches', 'b01.json'), [{'id': 'a', 'en': 'Two Raiders took {Health}'}])
+    r = subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(PIPE), 'glossary.py'), md], capture_output=True, encoding='utf-8'); t = ex('b01.glossary.md')
+    assert r.returncode == 0 and all(x in t for x in ('На «ти».', '| raider', '| Health', '| Nowhere Term', '| `tag`', '| лайка', 'цієї таблиці у вашій частині немає')), (r.stderr, t)
+    assert not any(x in t for x in ('| Dani Rojas', '| Bandage', '| Bread')), 'чужих термінів у витязі немає'
     shutil.rmtree(md)
     pipe('split', d, 'review', '1')  # рядок 'c' без перекладу не валить split
 
@@ -104,7 +115,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # the format of new games: a good project passes, every kind of mistake is named, an older project is left alone
     import project as PJ
-    gid = S.create({'game_path': tmp, 'name': 'Fresh', 'title': 'Нова'}); gd = os.path.join(tmp, gid)
+    gid = S.create({'game_path': tmp, 'name': 'Fresh', 'title': 'Нова'}); gd = os.path.join(tmp, S.GAMES, gid)
     assert get(os.path.join(gd, 'project.json'))['format'] == 1 and S.PROJ.check(gd) == [], 'новий проєкт — формат 1'
     put(os.path.join(gd, 'units.json'), [{'key': 'a', 'en': 'Open {0}'}, {'key': 'b', 'en': 'Close'}]); os.makedirs(os.path.join(gd, 'out'))
     pipe('batches', gd, '1'); put(os.path.join(gd, 'out', 'b01.json'), [{'id': 'a', 'uk': 'Відкрити {0}'}, {'id': 'b', 'uk': 'Закрити'}]); pipe('merge', gd)
@@ -154,13 +165,17 @@ with tempfile.TemporaryDirectory() as tmp:
     try: S.receive_project({'path': ex}); raise AssertionError('архів, якого не обирали')
     except ValueError: pass
     S._picked.add(os.path.normcase(os.path.abspath(ex)))
-    r = S.receive_project({'path': ex}); rd = os.path.join(tmp, r['id'])
+    r = S.receive_project({'path': ex}); rd = os.path.join(tmp, S.GAMES, r['id'])
     assert r['id'] == 'P2_UA' and r['renamed'] and get(os.path.join(rd, 'translation_uk.json')) == {'a': 'Так'}, 'отриманий проєкт поруч із наявним'
     assert 'game_path' not in get(os.path.join(rd, 'project.json')), 'чужий шлях до гри прибрано'
     got = {os.path.relpath(os.path.join(b, f), rd).replace(os.sep, '/') for b, _, fs in os.walk(rd) for f in fs}
     assert got == {'received.json', 'project.json', 'translation_uk.json', 'tools/build.py', 'release/m.zip'}, got
-    assert not [x for x in os.listdir(tmp) if x.startswith('.receive')] and not os.path.exists(os.path.join(os.path.dirname(tmp), 'evil.json')), 'нічого зайвого'
+    assert not [x for x in os.listdir(os.path.join(tmp, S.GAMES)) if x.startswith('.receive')] and not os.path.exists(os.path.join(os.path.dirname(tmp), 'evil.json')), 'нічого зайвого'
     assert S.project_zip(os.path.join(tmp, 'нема.zip')) is None
+    assert {'P_UA', 'P2_UA'} <= {os.path.basename(x) for x in S.project_dirs()}, 'видно проєкти і в games, і в корені'
+    for bad in ('../P_UA', 'games/P2_UA', 'C:P_UA', 'нема_UA'):
+        try: S.load_project(bad); raise AssertionError('чужий шлях замість назви проєкту: ' + bad)
+        except KeyError: pass
 
     # Claude: the hook hands Claude the project state and tells Studio what the session does
     hd = os.path.join(tmp, 'H_UA'); os.makedirs(hd)
