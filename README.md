@@ -58,6 +58,7 @@
 |---|---|
 | `studio/` | ЇҐЄ Studio: `studio.py` (лише стандартна бібліотека Python), `conpty.py` (вбудований термінал), `shell/` (вікно з акрилом, C#), `vendor/` (xterm.js, MIT), `index.html`, `spell_worker.py` (словник ВЕСУМ для редактора, працює у `venv_uk`) |
 | `skill/` | Скіл `ukrainizer`: `SKILL.md` (незмінні рішення й поділ на сесії), `stages/` (інструкція кожного етапу), `references/` (рушії, стиль, шаблони для помічників, моделі за ролями, шаблон опису Nexus), `scripts/` (конвеєр, імпорт чужого перекладу, QA, русизми, словники, шрифти, Unreal/GameMaker, обкладинки, оцінка витрат, сліпий тест моделей) |
+| `site/` | Лендинг: `build.py` (тексти, ігри, посилання) + `template.html` (вигляд) → `public/` — готовий сайт для Cloudflare Pages |
 | `dicts/videogame_terms/` | Словник відеоігрової термінології 3.0 ([джерело](https://docs.google.com/spreadsheets/d/1p0H6dFzah3INkemHXGju_tjvbXzpYnbOyNzJLzCWGrQ/edit?gid=1976147977)) |
 | `dicts/uk_UA/` | Словник Hunspell uk_UA (LibreOffice, на основі [brown-uk/dict_uk](https://github.com/brown-uk/dict_uk)) |
 | `tools/check_env.py`, `tools/selftest.py`, `tools/claude_hook.py` | Перевірка середовища; тест запису правок, імпорту, хука й терміналу; хук Claude Code для сесій зі Studio |

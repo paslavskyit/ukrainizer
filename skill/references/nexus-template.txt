@@ -73,7 +73,7 @@ TarasAVG
 Перевірено на версії гри [b]<версія> (<магазин>)[/b]. Якщо гра оновиться, може знадобитися нова версія мода.
 
 [size=4][b]Про переклад[/b][/size]
-Перекладено [b]за допомогою ШІ (Claude)[/b] з моєю редактурою. Після цього текст окремо вичитано: стиль і жарти, русизми, кальки й граматика, рід персонажів. Помітили помилку чи невдалу фразу? Напишіть у коментарях або в розділі Bugs, бажано зі скриншотом, і я виправлю.
+Перекладено в [b]ЇҐЄ Studio[/b] — моєму інструментарії для українізаторів, який працює на ШІ (Claude). Головна в ньому людина: рішення ухвалюю я. Текст окремо вичитано: стиль і жарти, русизми, кальки й граматика, рід персонажів. Помітили помилку чи невдалу фразу? Напишіть у коментарях або в розділі Bugs, бажано зі скриншотом, і я виправлю.
 
 [size=4][b]Відомі обмеження[/b][/size]
 [list]
@@ -94,7 +94,7 @@ TarasAVG
 Full Ukrainian translation of all in-game text (<що саме>). <Voice-over stays English.>
 [b]Install:[/b] <коротко>, then pick [b]English[/b] in the language menu. The translation intentionally replaces English so Ukrainian players aren't counted as Russian-speaking in developer statistics; Russian is untouched.
 [b]Uninstall:[/b] <коротко>.
-Made with AI assistance (Claude), directed and reviewed by the author.
+Translated in YiGeYe Studio, the author's AI-powered (Claude) toolkit with a human in charge.
 I stream on Twitch: [url=https://www.twitch.tv/tarasavg/]twitch.tv/tarasavg[/url] · Support my work: [url=https://send.monobank.ua/jar/3zChsCGDGg]monobank jar[/url]
 ----------------------------------------------------------------
 

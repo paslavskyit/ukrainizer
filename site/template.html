@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ЇҐЄ Studio: ігри українською</title>
+<meta name="description" content="Шість ігор, понад 313 тисяч слів, дев'ять етапів. Як створюється українізатор: від порожнього квадрата замість «Ї» до релізу.">
+<meta name="theme-color" content="#0f1115"><meta property="og:title" content="ЇҐЄ Studio: ігри українською"><meta property="og:description" content="Шість ігор, понад 313 тисяч слів, дев'ять етапів. Як створюється українізатор."><meta property="og:type" content="website"><meta property="og:locale" content="uk_UA">{{OG}}
+<link rel="icon" href="img/logo.png"><link rel="preload" as="image" href="img/a_norse.webp">
+<style>
+:root{--bg:#0f1115;--panel:#1c2028;--line:#323946;--text:#e6e8ed;--muted:#b4bbc8;--blue:#1d5fd1;--yellow:#ffd500;--red:#ff6b6b;--pad:clamp(20px,5vw,72px)}
+*{box-sizing:border-box}
+html{color-scheme:dark;scroll-behavior:smooth;scroll-padding-top:32px}
+body{margin:0;background:var(--bg);color:var(--text);font:18px/1.6 "Segoe UI",system-ui,-apple-system,Roboto,"Noto Sans",sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul,ol,figure,blockquote,pre{margin:0;padding:0}
+ul,ol{list-style:none}
+img,video{display:block;max-width:100%;height:auto}
+a{color:var(--yellow);text-underline-offset:.2em}
+h1,h2,h3{letter-spacing:-.025em;line-height:1.1;text-wrap:balance}
+h2{font-size:clamp(36px,5.4vw,76px)}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:3px;border-radius:6px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;background:var(--bg);padding:10px;z-index:9}
+.w,header,section,footer{max-width:1360px;margin-inline:auto;padding-inline:var(--pad)}
+section{padding-block:clamp(72px,10vw,150px)}
+.lead{color:var(--muted);font-size:clamp(18px,1.7vw,23px);max-width:36em;margin-top:22px}
+.btn{display:inline-block;background:var(--blue);color:#fff;font-weight:600;text-decoration:none;border-radius:10px;padding:13px 24px}.btn:hover{background:#2a6de0}
+.btn.alt{background:rgba(15,17,21,.6);box-shadow:inset 0 0 0 1px #5a6375;color:var(--text)}.btn.alt:hover{background:var(--panel)}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:34px}
+
+/* full-bleed game art */
+.hero,.act,.fin{position:relative;isolation:isolate;overflow:clip;display:flex;flex-direction:column}
+.hero:before,.act:before,.fin:before{content:"";position:absolute;inset:-6% 0;z-index:-2;background:var(--art) var(--pos,50% 30%)/cover}
+.hero:after,.act:after,.fin:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(15,17,21,.72) 0%,rgba(15,17,21,.12) 28%,rgba(15,17,21,.6) 64%,var(--bg) 100%)}
+.hero{min-height:min(100svh,1000px)}
+.hero:after{background:linear-gradient(180deg,rgba(15,17,21,.7) 0%,rgba(15,17,21,.05) 26%,rgba(15,17,21,.7) 66%,var(--bg) 100%)}
+.hero header{width:100%;display:flex;align-items:center;gap:8px 28px;padding-block:22px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:20px;color:var(--text);text-decoration:none;margin-right:auto}.brand img{width:38px;height:38px}
+nav{display:flex;gap:4px clamp(12px,2vw,22px);flex-wrap:wrap}nav a{color:var(--text);text-decoration:none;padding:8px 0}nav a:hover{color:var(--yellow)}
+.hero .w{width:100%;margin-top:auto;padding-block:260px clamp(32px,5vw,72px)}
+h1{font-size:clamp(32px,11vw,150px);font-weight:700;letter-spacing:-.04em;line-height:1;text-shadow:0 4px 40px rgba(15,17,21,.6)}
+h1 span{white-space:nowrap}
+.hero .lead{color:var(--text);margin-top:clamp(22px,2.6vw,38px)}
+
+/* the missing letter gets drawn */
+.yi{position:relative;display:inline-block}
+.yi .tofu{position:absolute;left:8%;right:8%;top:.36em;bottom:.2em;border:.06em solid var(--red);opacity:0;animation:tofu 1.5s steps(1) both}
+.yi .stem{animation:stem 1.5s steps(1) both}
+.yi i{position:absolute;top:.235em;width:.15em;height:.15em;border-radius:50%;background:var(--yellow);animation:drop .38s cubic-bezier(.2,1.5,.5,1) both}
+.yi i:nth-of-type(1){left:calc(50% - .18em);animation-delay:1.65s}.yi i:nth-of-type(2){left:calc(50% + .03em);animation-delay:1.85s}
+@keyframes tofu{0%{opacity:1}100%{opacity:0}}
+@keyframes stem{0%{opacity:0}100%{opacity:1}}
+@keyframes drop{0%{transform:translateY(-1.1em);opacity:0}30%{opacity:1}100%{transform:none;opacity:1}}
+
+/* prologue, games, contents */
+.pro .st{font-size:clamp(26px,3.6vw,50px);line-height:1.25;letter-spacing:-.02em;font-weight:600;max-width:24em;text-wrap:pretty}
+.pro .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px 64px;margin-top:44px;color:var(--muted);max-width:62em}
+.film{margin-top:clamp(48px,6vw,84px)}.film video{width:100%;aspect-ratio:16/9;border-radius:14px;background:#000;box-shadow:0 0 0 1px var(--line)}
+.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:56px 28px;margin-top:56px}
+.game img{border-radius:12px;margin-bottom:18px;width:100%}.game h3{font-size:24px}.game p{margin-top:8px}.game .m{color:var(--muted);font-size:15px;margin-bottom:16px}
+.game .btn{padding:8px 16px;font-size:16px}.soon{color:var(--muted);font-size:15px;border:1px dashed #4a5364;border-radius:8px;padding:6px 12px;display:inline-block}
+.toc{columns:3 280px;column-gap:40px;margin-top:48px}.toc li{break-inside:avoid}
+.toc a{display:flex;gap:16px;padding:13px 0;border-bottom:1px solid var(--line);color:var(--text);text-decoration:none;font-size:19px}.toc a:hover{color:var(--yellow)}
+.toc span{color:var(--yellow);font-weight:700;min-width:1ch}
+
+/* acts */
+.act{min-height:min(88svh,860px)}
+.act .in{width:100%;max-width:1360px;margin:auto auto 0;padding:280px var(--pad) clamp(28px,4vw,56px)}
+.act .k{color:var(--yellow);font-weight:600;font-size:clamp(18px,1.8vw,24px)}
+.act h2{font-size:clamp(64px,14vw,210px);letter-spacing:-.05em;line-height:.95;text-shadow:0 4px 50px rgba(15,17,21,.7)}
+blockquote p{font-size:clamp(20px,2.2vw,31px);line-height:1.4;max-width:27em;margin-top:26px;text-wrap:pretty}
+cite{font-style:normal;color:var(--muted);font-size:16px;display:block;margin-top:10px}
+
+/* chapters */
+.ch{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:36px clamp(32px,6vw,96px);padding-block:clamp(60px,7vw,110px)}
+.ch+.ch{border-top:1px solid var(--line)}
+.hd{position:sticky;top:40px;align-self:start}.hd h3{font-size:clamp(32px,3.7vw,52px)}
+.hd p{color:var(--muted);font-size:clamp(19px,1.7vw,23px);line-height:1.4;margin-top:18px;max-width:20em}
+.n{display:grid;place-items:end center;width:76px;height:82px;padding-bottom:8px;border-radius:19px;background:radial-gradient(circle at 33% 22%,var(--yellow) 6.4px,transparent 7px),radial-gradient(circle at 67% 22%,var(--yellow) 6.4px,transparent 7px),var(--blue);font-weight:700;font-size:34px;line-height:1.3;margin-bottom:26px;color:#fff}
+.pts{display:grid;gap:22px;color:var(--muted);max-width:40em}
+.pts b{color:var(--text);font-size:20px;display:block;line-height:1.35;margin-bottom:3px}.pts i{color:var(--text)}
+
+/* exhibits from real projects */
+.ex{background:var(--panel);border-radius:16px;padding:clamp(18px,2.6vw,34px);margin-top:48px}
+.ex figcaption{color:var(--muted);font-size:15px;margin-bottom:20px}
+.ex.flush{padding:0;background:none}.ex.flush img{border-radius:14px;box-shadow:0 0 0 1px var(--line)}.ex.flush figcaption{margin:14px 0 0}
+.bars li{display:grid;grid-template-columns:11em minmax(0,1fr) 5em;gap:4px 14px;align-items:center;font-size:16px;padding:6px 0}
+.bars i{height:26px;border-radius:4px;background:var(--blue);width:calc(100%*var(--w))}.bars b{text-align:right;font-variant-numeric:tabular-nums}
+.stage{position:relative}.stage img{width:100%}
+.stage .z{position:absolute;inset:0;background:var(--panel);clip-path:inset(0 calc(100% - var(--x,50%)) 0 0)}
+.stage .bar{position:absolute;top:0;bottom:0;left:var(--x,50%);width:2px;background:var(--yellow)}
+input[type=range]{width:100%;margin:18px 0 0;accent-color:var(--yellow);height:28px;cursor:ew-resize}
+.lb{display:flex;justify-content:space-between;font-size:15px;color:var(--muted)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:17px}th{color:var(--yellow);font-size:15px;font-weight:600}
+th,td{text-align:left;padding:11px 16px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}td{color:var(--muted)}td b{color:var(--text)}tr:last-child td{border:0}
+.pun{font-size:clamp(20px,2vw,27px);line-height:1.4;display:grid;gap:24px}.pun small{display:block;font-size:15px;color:var(--muted)}.pun .d{color:var(--muted)}.pun b{color:var(--yellow)}
+.pairs{margin-top:48px;border-top:1px solid var(--line)}.pairs li{padding:22px 0;border-bottom:1px solid var(--line)}
+.tag{font-size:15px;color:var(--muted)}.tag b{color:var(--yellow);margin-right:8px}
+.was{color:var(--muted);margin-top:8px}.was s{text-decoration-color:var(--red);text-decoration-thickness:2px}
+.now{font-size:clamp(21px,2.2vw,30px);font-weight:700;line-height:1.3;margin-top:2px;overflow-wrap:anywhere}
+.big{color:var(--muted);margin-top:44px;font-size:19px;max-width:22em;line-height:1.4}
+.big b{display:block;color:var(--yellow);font-size:clamp(64px,9vw,128px);line-height:1;letter-spacing:-.04em;margin-bottom:10px}
+pre{font:clamp(14px,1.4vw,18px)/1.9 Consolas,"Cascadia Mono",Menlo,monospace;overflow-x:auto;color:var(--muted)}pre b{color:var(--yellow)}
+.ver{margin-top:48px;border-top:1px solid var(--line)}.ver li{display:grid;grid-template-columns:3em 1fr;gap:20px;align-items:baseline;padding:18px 0;border-bottom:1px solid var(--line)}
+.ver b{color:var(--yellow);font-size:34px;line-height:1.1}
+
+/* two ways to work */
+.ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:28px;margin-top:56px}.ways>div{background:var(--panel);border-radius:16px;padding:clamp(22px,3vw,40px)}.ways h3{font-size:clamp(26px,2.8vw,38px);margin-bottom:24px}
+.ways ol{counter-reset:w}.ways li{counter-increment:w;display:grid;grid-template-columns:1.6em 1fr;padding:14px 0;border-top:1px solid var(--line);color:var(--muted)}.ways li:before{content:counter(w);color:var(--yellow);font-weight:700}.ways b{color:var(--text)}
+
+/* principles, finale */
+.prin{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:44px clamp(32px,6vw,96px);margin-top:60px}
+.prin h3{font-size:clamp(22px,2.2vw,30px)}.prin p{color:var(--muted);margin-top:10px;max-width:34em}
+.fin:after{background:linear-gradient(180deg,rgba(15,17,21,.75) 0%,rgba(15,17,21,.1) 24%,rgba(15,17,21,.74) 56%,var(--bg) 100%)}
+.fin{min-height:min(100svh,980px)}.fin .w{width:100%;margin-top:auto;padding-block:320px clamp(48px,6vw,90px)}
+.fin h2{font-size:clamp(42px,9vw,136px);letter-spacing:-.04em;line-height:1}
+.fin blockquote{margin-bottom:40px}.fin blockquote p{margin:0}.fin cite,.fin .lead{color:var(--text)}
+footer{color:var(--muted);font-size:15px;padding-block:28px 48px}footer p+p{margin-top:6px}
+
+@media(max-width:900px){.ch{grid-template-columns:minmax(0,1fr)}.hd{position:static}.hero .w{padding-top:200px}}
+@media(max-width:620px){nav{font-size:16px}.bars li{grid-template-columns:1fr auto}.bars i{grid-row:2;grid-column:1/-1}}
+/* the art drifts as you scroll, in browsers that can do it without scripts */
+@supports(animation-timeline:view()){@media(prefers-reduced-motion:no-preference){
+.act:before,.fin:before{animation:drift linear both;animation-timeline:view()}
+.bars i{transform-origin:0 50%;animation:grow linear both;animation-timeline:view();animation-range:entry 20% cover 35%}}}
+@keyframes drift{from{transform:translateY(-5%) scale(1.08)}to{transform:translateY(5%) scale(1.08)}}
+@keyframes grow{from{transform:scaleX(0)}}
+@media(prefers-reduced-motion:reduce){*,*:before{animation:none!important}html{scroll-behavior:auto}}
+</style></head><body>
+<a class="skip" href="#main">До вмісту</a>
+<div class="hero" style="--art:url(img/a_norse.webp);--pos:68% 30%">
+<header><a class="brand" href="#"><img src="img/logo.png" width="38" height="38" alt="">ЇҐЄ Studio</a><nav aria-label="Розділи"><a href="#games">Ігри</a><a href="#process">Дев'ять етапів</a><a href="#human">Людина і ШІ</a><a href="#principles">Принципи</a><a href="https://www.twitch.tv/tarasavg/">Twitch</a></nav></header>
+<div class="w"><h1 aria-label="Ігри українською"><span aria-hidden="true">Ігри</span> <span aria-hidden="true">укра<span class="yi"><span class="stem">ı</span><span class="tofu"></span><i></i><i></i></span>нською</span></h1>
+<p class="lead">Вікінги клянуться кров'ю, детектив жартує перед смертю, а солдат під Верденом шукає брата. Тепер нашою мовою.</p>
+<div class="cta"><a class="btn" href="#games">Шість готових ігор</a><a class="btn alt" href="#process">Як це створюється</a></div></div></div>
+<main id="main">
+<section class="pro"><p class="st">313&nbsp;574 слова. Від першої кнопки в меню до останньої записки в окопі. Кожне перекладено, вичитано й перевірено.</p>
+<div class="cols"><p>ЇҐЄ Studio — це інструментарій для перекладу ігор, який працює на ШІ (Claude). Він розбирає файли гри, домальовує шрифти, перекладає, вичитує й збирає мод.</p><p>Роботу поділено на етапи, як у професійній локалізації, і результат кожного перевіряється, перш ніж почнеться наступний. Перекладачі, редактори й коректори — окремі ШІ-агенти.</p></div>
+<div class="film"><video controls preload="none" playsinline poster="img/poster.jpg" width="1280" height="720" aria-label="Ролик про ЇҐЄ Studio, 25 секунд"><source src="img/video.mp4" type="video/mp4"></video></div></section>
+<section id="games"><h2>Шість світів, що вже говорять українською</h2><p class="lead">Діалоги й субтитри, записки й щоденники, меню, предмети, титри. 35&nbsp;884 рядки.</p><ul class="games">{{GAMES}}</ul></section>
+<section id="process"><h2>Дев'ять етапів, три акти</h2><p class="lead">Ось увесь шлях українізатора. Без таємниць і з прикладами зі справжніх проєктів.</p><ol class="toc">{{TOC}}</ol></section>
+{{CHAPTERS}}
+<section id="human"><h2>Головна тут людина</h2><p class="lead">ШІ бере на себе рутину. Рішення, останнє слово в кожному рядку й перевірка в грі лишаються за вами. Скільки довіряти ШІ, теж вирішуєте ви.</p>
+<div class="ways"><div><h3>Перекладає ШІ</h3><ol><li>ЇҐЄ розпаковує файли й адаптує шрифти</li><li>ШІ перекладає, редагує й вичитує</li><li><b>Ви вирішуєте спірне, правите рядки й перевіряєте в грі</b></li><li>ЇҐЄ збирає мод і готує реліз</li></ol></div>
+<div><h3>Перекладаєте ви</h3><ol><li>ЇҐЄ розпаковує файли й адаптує шрифти</li><li><b>Ви перекладаєте в редакторі: поруч оригінал, глосарій і словник</b></li><li>ЇҐЄ підказує русизми, зламані теги й невідомі слова</li><li>ШІ допомагає зібрати мод і підготувати реліз</li></ol></div></div>
+<p class="lead">Не довіряєте перекладу від ШІ? Це нормально. Найнуднішу частину роботи ЇҐЄ однаково візьме на себе.</p></section>
+<section id="principles"><h2>Вісім правил, від яких не відступаємо</h2><ul class="prin">{{PRINCIPLES}}</ul></section>
+<div class="fin" style="--art:url(img/a_lotr.webp);--pos:50% 10%"><div class="w"><blockquote><p>«Північ не порине в темряву, доки в мені жевріє життя!»</p><cite>The Lord of the Rings: War in the North</cite></blockquote><h2>Грайте українською</h2>
+<p class="lead">Знайшли помилку в перекладі чи хочете запропонувати гру? Заходьте на стрим. А якщо переклад сподобався, його можна підтримати.</p>
+<div class="cta"><a class="btn" href="https://www.twitch.tv/tarasavg/">Twitch: tarasavg</a><a class="btn alt" href="https://send.monobank.ua/jar/3zChsCGDGg">Підтримати, банка monobank</a></div></div></div>
+</main>
+<footer><p>Неофіційні фанатські переклади. Ігри, їхні назви та зображення належать правовласникам.</p><p>TarasAVG, 2026</p></footer>
+<script>rng.oninput=()=>stage.style.setProperty('--x',rng.value+'%')</script>
+</body></html>
