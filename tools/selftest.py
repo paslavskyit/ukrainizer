@@ -100,12 +100,28 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'Тут стоїть саме слово-шукане поруч.' in uk and 'Here is the word.' in en and len(uk) < 320 and S.around('a', 'б', 'х') == ('a', 'б'), ('речення зі словом із довгого тексту', en, uk)
     # Russianisms: calques are caught, ordinary words that only look like them are not
     for s in ('Це самий великий меч', 'самого сильного ворога', 'сама красива зброя', 'існуючі правила', 'лякаючий звук', 'командуючий загоном', 'оточуюче середовище', 'минувший рік',
-              'бувший солдат', 'Я рахую, що це він', 'прийняти міри', 'вжити міри', 'являється ворогом', 'ведучий інженер', 'говорячий меч', 'співпадає'):
+              'бувший солдат', 'Я рахую, що це він', 'прийняти міри', 'вжити міри', 'являється ворогом', 'ведучий інженер', 'говорячий меч', 'співпадає',
+              'нам прийдеться тікати', 'наносить ворогу {0} шкоди', 'наніс удар', 'при умові', 'в якості нагороди', 'у відповідності до угоди', 'в залежності від рівня', 'не дивлячись на біль',
+              'тим не менш', 'точно такий же меч', 'більш сильніший', 'більш кращий', 'по наказу короля', 'виключи світло', 'включити субтитри'):
         assert S.rusisms(s), 'русизм не знайдено: ' + s
     for s in ('добряче, боляче, тисяча, віддача', 'користувача й глядачі', 'дитячий, гарячий, колючий, терплячих, летюча, блискуче', 'довше й дешевше, найдовший', 'саме це, саме тому, саме місце',
               'такий самий моторний', 'у тому самому чорному плащі', 'такі самі розкішні', 'дух самого Великого Тулу', 'самі охоронці', 'у самому серці', 'Рахую до трьох', 'Дай знати', 'хитрий без міри',
-              'Ведучий шоу', 'З’являється предмет', 'вірно служив', 'самого себе', 'самим собою', 'самому твоєму', 'бувши дитиною'):
+              'Ведучий шоу', 'З’являється предмет', 'вірно служив', 'самого себе', 'самим собою', 'самому твоєму', 'бувши дитиною',
+              'завдає шкоди', 'прийде час', 'висока якість', 'у якості й кількості', 'більш інші', 'удар по наказаних', 'нанести фарбу', 'виключити з гільдії', 'більше сильніших', 'залежно від рівня'):
         assert not S.rusisms(s), ('хибний русизм', s, S.rusisms(s))
+    # Unreal's plural / gender forms: may be dropped or extended, but not broken
+    en = '{N} {N}|plural(one=Turn, other= Turns) <b>x</b>'
+    for uk in ('Ходів: {N} <b>x</b>', '{N} {N}|plural(one=хід,few=ходи,many=ходів,other=ходу) <b>x</b>', '{N} {N}|plural(one=ходу,other="ходів (усього)") <b>x</b>'):
+        assert not S.PL.problems(en, uk) and not S.problems(en, uk), ('форми множини', uk, S.PL.problems(en, uk))
+    for uk in ('{N} {N}|plural(one=хід,few=ходи) <b>x</b>', '{N} {N}|plural(one=хід,other=ходів <b>x</b>', '{N} {N}|plural(один=хід,other=ходів) <b>x</b>', '{N} {M}|plural(one=хід,other=ходів) <b>x</b>',
+               '{N} {N}|plural(one=хід,one=ходи,other=ходів) <b>x</b>', '{N} {N}|plural(one=хід,other={N} ходів) <b>x</b>', 'Ходів <b>x</b>'):
+        assert S.PL.problems(en, uk) and S.problems(en, uk), ('зламані форми множини', uk)
+    en = '{A} {A.Gender}|gender(his, her) turn'
+    assert not S.PL.problems(en, '{A}: {A.Gender}|gender(утомлений,утомлена,утомлене)') and not S.PL.problems(en, 'Хід: {A}') and S.PL.problems(en, '{A} {A.Gender}|gender(втомлений)'), 'форми роду'
+    assert not S.PL.problems('{A}|(x) %s', '{A}|(х) %s') and S.PL.problems('{A} b', 'б'), 'звичайні змінні'
+    put(os.path.join(md, 'qa.json'), [{'id': str(i), 'en': 'A line of text', 'uk': t} for i, t in enumerate(('Це Принсеса тут', 'Де Прінсеса є', 'Бачу Клари дім', 'Дай Кларі хліб', 'Наш Ґреґ там', 'Наш Грег там'))])
+    r = subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(PIPE), 'qa_check.py'), os.path.join(md, 'qa.json')], capture_output=True, encoding='utf-8')
+    assert 'NAME-VARIANTS (2)' in r.stdout and 'Клари' not in r.stdout.split('NAME-VARIANTS')[1], ("одне ім'я — два написання", r.stdout, r.stderr)
     # a translator's excerpt of the glossary: all rules, only the terms of the batch; what cannot be searched for stays
     put(os.path.join(md, 'units.json'), [{'key': 'a', 'en': 'Two Raiders took {Health}'}, {'key': 'b', 'en': 'Dani waits here'}, {'key': 'c', 'en': 'Old Axe, bread and Bandage'}])
     with open(os.path.join(md, 'glossary.md'), 'w', encoding='utf-8') as f:
@@ -256,6 +272,24 @@ with tempfile.TemporaryDirectory() as tmp:
     fs = lambda t: struct.pack('<i', -(len(t) + 1)) + (t + '\0').encode('utf-16-le')
     open(f, 'wb').write(struct.pack('<I', 1) + fs('UI') + struct.pack('<I', 1) + fs('Ok') + struct.pack('<I', 9) + fs('Гаразд'))
     assert L.entries(f) == {'UI|Ok': 'Гаразд'} and L.read(f)[2] == 0, 'locres Legacy'
+
+# online dictionaries: pages are read right (no network here)
+import lookup as K  # noqa: E402
+pair = lambda a, b, ai='': f'<li class="advice-pair ling"><span class="before">{a}</span><span class="arrow" aria-label="x">→</span><div class="advice-variant"><strong class="advice-target"><b>{b}</b></strong><details {ai}>ⓘ</details></div></li>'
+page = '<span class="definition-text">Брати́ щось</span><section class="module" id="advisor">' + pair('приймати участь', 'брати участь') + pair('приймати рішення', 'ухвалювати рішення', 'data-trust-author="ШІ"') + '<section class="module" id="x">' + pair('чуже', 'зайве')
+assert K.slovnyk('приймати', page) == ['1. Брати щось', 'НЕ «приймати участь» → брати участь', 'НЕ «приймати рішення» → ухвалювати рішення  [?]'], K.slovnyk('приймати', page)
+assert K.slovnyk('приймати', page, 'приймати участь') == ['НЕ «приймати участь» → брати участь'] and K.slovnyk('x', '') == [], 'slovnyk.ua: зворот'
+assert K.goroh('x', 'Слововживання', '<div class="list"><p>прийшлося</p><p>Правильніше: довелося</p>') == ['«прийшлося» → краще довелося'], 'goroh.pp.ua'
+assert K.urban('a b', '{"list":[{"word":"A B","definition":"[x] y","example":""},{"word":"c","definition":"z","example":""}]}') == ['x y'] and K.urban('a', '') == [], 'Urban Dictionary'
+
+# .locmeta: Ukrainian as a separate language
+import ue_locmeta as M  # noqa: E402
+with tempfile.TemporaryDirectory() as tmp:
+    f = os.path.join(tmp, 'Game.locmeta'); b = M.MAGIC + b'\x02' + L.fsb('pl') + L.fsb('pl/Game.locres') + struct.pack('<i', 2) + L.fsb('en') + L.fsb('pl') + b'\0\0\0\0'
+    open(f, 'wb').write(b); m = M.read(f)
+    assert M.dump(m) == b and m['cultures'] == ['en', 'pl'], 'locmeta: байт-у-байт'
+    assert M.add(m)['cultures'] == ['uk', 'en', 'pl'] and M.add(m)['native'] == 'pl', 'locmeta: нова мова'
+    n = M.add(dict(m, cultures=['en']), native=True); assert (n['native'], n['native_locres'], n['cultures']) == ('uk', 'uk/Game.locres', ['uk', 'en', 'pl']), 'locmeta: нова мова оригіналу'
 
 assert R.next_version('1.9') == '1.10' and R.next_major('1.3') == '2.0', 'номери версій'
 assert [v for v, _ in S.changelog_sections('## 0.2.0 — x\n- b\n\n## 0.1.0 — y\n')] == ['0.2.0', '0.1.0'], 'CHANGELOG.md'

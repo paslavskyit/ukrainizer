@@ -104,6 +104,8 @@ setup.bat
 ## Ліцензії
 
 - Словник `dicts/videogame_terms` — CC BY-NC-SA (див. `dicts/videogame_terms/README.md`).
+- Технічні поради в `skill/references/engines.md` спираються на посібники [piggsy](https://ukrainizer.netlify.app/), [Hikaro](https://hikarosato.github.io/guide/) ([окрема мова в Unreal](https://medium.com/@hikaro/додавання-української-як-окремої-мови-в-ігри-на-unreal-engine-4-5-120d44c73d3f)), [art-kandy](https://steamcommunity.com/sharedfiles/filedetails/?id=3023518241) і [Fomka_Wyverno](https://steamcommunity.com/sharedfiles/filedetails/?id=3322671285). Дякуємо!
+- Онлайн-словники (slovnyk.ua, goroh.pp.ua, vocabulary.com, Urban Dictionary) у репо не входять: `skill/scripts/lookup.py` питає їх по одному слову.
 - Словник `dicts/uk_UA` — MPL 1.1 (автори — див. `dicts/uk_UA/README_uk_UA.txt`).
 - Python-пакети — за їхніми ліцензіями (ставляться з PyPI, у репо не входять).
 - Переклади ігор — неофіційні фанатські; ігри та їхні ресурси належать правовласникам.

@@ -22,6 +22,7 @@ Output <WORK>/out/bNN.json: [{"id","uk"}] for EVERY id, same order.
 Hard rules: keep tags/{N} byte-identical, same \n count, leading/trailing spaces; punctuation-only strings unchanged; Latin phrases stay Latin; «ялинки», apostrophe ', "..."; UPPERCASE stays; system → player «ви», characters → «ти» (per glossary); glossary item/term names exactly; no notes inside text.
 Work in chunks of 50–100 lines (scratch parts in <SCRATCH>/trNN/) and join them.
 Self-check (mandatory): run the ready check (see Cost discipline); fix every error, and look at each lowercase word the dictionaries do not know (typo? Russian form? wrong plural?); names/coined terms may stay unknown.
+Unreal forms {N}|plural(one=…,other=…) and {X}|gender(he,she): keep the syntax, translate only the forms; or drop the whole |plural(…) and rephrase («Ходів: {N}»). few=/many= only if the task says Ukrainian is a separate language. An English pun or slang you are not sure of: python -I <SKILL>/scripts/lookup.py en "<phrase>" (a few per batch, never whole lines).
 Report: counts + lines you were unsure about (id + why) + any NEW terms/item names you coined (en → uk) so the coordinator can unify them.
 ```
 
@@ -59,6 +60,7 @@ Output only changed {"id","uk","why"}; report breakdown + note authors with gend
 ```
 You are an independent, strict Ukrainian language auditor (орфографія, морфологія, Правопис-2019, СУМ). Do not assume the glossary is right — errors in it get copied into every line and bypass proofreading.
 For game terms also compare with the video-game terminology dictionary (`terms.py find "<term>"`): a different word is not an error, but list it under «спірне».
+Foreign names: check against <SKILL>/references/names-uk.md. A word or phrase in doubt: python -I <SKILL>/scripts/lookup.py uk "<слово>" (slovnyk.ua + goroh.pp.ua; at most 15 a run).
 Inputs: <WORK>/glossary.md, <WORK>/characters.md (and, if it exists, <WORK>/translation_uk.json + units.json to see real inflected uses).
 Check every Ukrainian form the glossary prescribes: spelling, plural and case forms (noun endings after ц/ш/ж/ч — фриц → фрици), gender of borrowed nouns, names per Правопис-2019 §§128–139 (ck → к, doubled vowels, г/ґ, і/и) BUT established traditional forms win (Фердинанд, not Фердінанд) — mark such cases as «усталене», euphony in item/room names (Ключ із ромбом), capitalisation, hyphenation.
 Dictionaries (use them for every prescribed form): D:\UKRAINIZER\venv_uk\Scripts\python.exe -I with `pymorphy3.MorphAnalyzer(lang='uk')` (VESUM; `word_is_known`, `parse(w)[0].lexeme` for paradigms) and `spylls.hunspell.Dictionary.from_files('D:/UKRAINIZER/dicts/uk_UA/uk_UA').lookup(w)` (Hunspell is laxer; VESUM is the stricter reference). Unknown ≠ wrong for coined names, but say so.

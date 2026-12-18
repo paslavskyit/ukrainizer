@@ -170,9 +170,56 @@ def chunks(items, n):
 def edge(s): return (len(s) - len(s.lstrip(' ')), len(s) - len(s.rstrip(' ')))
 
 
+MOD = re.compile(r'\{([^{}]*)\}\|(plural|ordinal|gender)\(')  # Unreal text format: {N} {N}|plural(one=день,few=дні,many=днів,other=дня)
+PLURALS = {'zero', 'one', 'two', 'few', 'many', 'other'}
+
+
+def modifiers(s):
+    """Unreal's {x}|plural(…) / |gender(…) -> (text with every modifier replaced by its last form, [(arg, kind, [forms])]).
+    forms is None when the bracket is not closed."""
+    out, mods, i = '', [], 0
+    while True:
+        m = MOD.search(s, i)
+        if not m: return out + s[i:], mods
+        out += s[i:m.start()]; depth, quoted, parts, j = 1, False, [''], m.end()
+        while j < len(s) and depth:
+            c = s[j]; j += 1
+            if c == '"': quoted = not quoted
+            if not quoted: depth += {'(': 1, ')': -1}.get(c, 0)
+            if not depth: break
+            if c == ',' and depth == 1 and not quoted: parts.append('')
+            else: parts[-1] += c
+        mods.append((m.group(1), m.group(2), None if depth else [p.strip() for p in parts]))
+        out += s[m.start():] if depth else re.sub(r'^\w+\s*=', '', parts[-1].strip())
+        i = len(s) if depth else j
+
+
+def form_problems(en_mods, uk_mods, en):
+    """What breaks Unreal's plural / gender forms: the player would see the raw «|plural(…)» or a wrong word."""
+    p, args = [], {a for a, _, _ in en_mods} | set(re.findall(r'\{([^{}]*)\}', en))
+    for arg, kind, forms in uk_mods:
+        if arg not in args: p.append(f'|{kind}: змінної {{{arg}}} немає в оригіналі')
+        if forms is None: p.append(f'|{kind}(…): немає закривальної дужки'); continue
+        body = forms
+        if kind == 'gender':
+            if len(forms) not in (2, 3): p.append('|gender(…): потрібно 2 або 3 форми через кому — чоловічий, жіночий, середній')
+        else:
+            keys = [f.split('=', 1)[0].strip() for f in forms]; body = [f.split('=', 1)[-1] for f in forms]
+            if any('=' not in f for f in forms) or set(keys) - PLURALS or len(set(keys)) < len(keys):
+                p.append(f'|{kind}(…): форми — лише one=, few=, many=, other=, кожна один раз')
+            elif 'other' not in keys: p.append(f'|{kind}(…): немає обов’язкової форми other=')
+        if len({tuple(sorted(PH.findall(b))) for b in body}) > 1: p.append(f'|{kind}(…): у формах різні змінні чи теги')
+    return p
+
+
+def same_tags(en, uk):
+    """Placeholders and tags match; {N}|plural(…) / |gender(…) may be added or dropped («Ходів: {N}»), so only what they show counts."""
+    return sorted(PH.findall(modifiers(en)[0])) == sorted(PH.findall(modifiers(uk)[0]))
+
+
 def problems(en, uk):
-    p = []
-    if sorted(PH.findall(en)) != sorted(PH.findall(uk)): p.append('placeholders/tags')
+    p = form_problems(modifiers(en)[1], modifiers(uk)[1], en)
+    if not same_tags(en, uk): p.append('placeholders/tags')
     if en.count('\n') != uk.count('\n'): p.append('newlines')
     if edge(en) != edge(uk): p.append('edge spaces')
     if re.search('[ыэъёЫЭЪЁ]', uk): p.append('ru letters')

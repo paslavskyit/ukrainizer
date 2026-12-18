@@ -439,7 +439,6 @@ NOT_CONTEXT = {'key', 'id', 'en', 'uk', 'pl', 'cs', 'ru', 'n'}
 CTX_LABEL = {'cat': 'Категорія', 'ctx': 'Контекст', 'file': 'Файл гри', 'keys': 'Ключі в грі'}
 STAGE_DIRS = (('review_out', 'Редактура'), ('proof_out', 'Коректура'), ('gender_out', 'Рід'))
 # same checks as skill/scripts/pipeline.py (problems): placeholders/tags, line breaks, edge spaces, Russian letters
-PH = PL.PH
 FILTERS = ('all', 'todo', 'done', 'reviewed', 'overrides', 'mine', 'warn', 'imp')
 SAVE_LOCK = threading.Lock()
 
@@ -449,8 +448,8 @@ def edge_spaces(s): return (len(s) - len(s.lstrip(' ')), len(s) - len(s.rstrip('
 
 def problems(en, uk):
     if not uk or not en: return []
-    p = []
-    if sorted(PH.findall(en)) != sorted(PH.findall(uk)): p.append('Не збігаються змінні чи теги ({…}, <…>, %s, \\n) з оригіналом')
+    p = PL.form_problems(PL.modifiers(en)[1], PL.modifiers(uk)[1], en)
+    if not PL.same_tags(en, uk): p.append('Не збігаються змінні чи теги ({…}, <…>, %s, \\n) з оригіналом')
     if en.count('\n') != uk.count('\n'): p.append(f'Інша кількість переносів рядка: в оригіналі {en.count(chr(10))}, у перекладі {uk.count(chr(10))}')
     if edge_spaces(en) != edge_spaces(uk): p.append('Інші пробіли на початку чи в кінці, ніж в оригіналі')
     if re.search('[ыэъёЫЭЪЁ]', uk): p.append('Російські літери (ы, э, ъ, ё)')
