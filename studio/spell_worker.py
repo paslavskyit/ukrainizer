@@ -1,10 +1,11 @@
 """ЇҐЄ Studio — dictionary worker. Runs inside venv_uk (pymorphy3 + VESUM) and stays alive, so checks are instant.
 
-Protocol: one JSON line in  {"text": "..."}  ->  one JSON line out  {"unknown": [...], "marked": [[word, tags], ...]}.
+Protocol: one JSON line in  {"text": "..."}  ->  one JSON line out  {"unknown": [...], "marked": [[word, tags], ...], "gram": [[what, words], ...]}.
+{"rows": ["...", ...]}  ->  {"unknown": [], "gram": [[row number, what, words], ...]}: grammar_uk.py on many lines.
 Rules are the same as skill/scripts/spellcheck_uk.py; its STOP list (function words missing from VESUM) is read
 from that script, so there is one list to maintain.  Usage:  python -I spell_worker.py <path to spellcheck_uk.py>
 """
-import ast, json, re, sys
+import ast, json, os, re, sys
 
 sys.stdin.reconfigure(encoding='utf-8')
 sys.stdout.reconfigure(encoding='utf-8', newline='\n')
@@ -27,11 +28,15 @@ def stop_words(path):
 
 STOP = stop_words(sys.argv[1]) if len(sys.argv) > 1 else set()
 m = pymorphy3.MorphAnalyzer(lang='uk')
+if len(sys.argv) > 1: sys.path.insert(0, os.path.dirname(os.path.abspath(sys.argv[1])))
+try: from grammar_uk import grammar
+except ImportError: grammar = lambda m, s: []
 cache = {}
 
 
 def check(text):
     unknown, marked, seen = [], [], set()
+    if len(cache) > 300000: cache.clear()  # it lives as long as Studio
     for w in WORD.findall(text):
         w = w.strip("'’ʼ").replace('’', "'").replace('ʼ', "'")
         lw = w.lower()
@@ -57,7 +62,9 @@ def check(text):
 print(json.dumps({'ready': True}), flush=True)
 for line in sys.stdin:
     try:
-        res = check(json.loads(line).get('text', ''))
+        q = json.loads(line)
+        if 'rows' in q: res = {'unknown': [], 'gram': [[i, *x] for i, s in enumerate(q['rows']) for x in grammar(m, s)]}
+        else: res = {**check(q.get('text', '')), 'gram': grammar(m, q.get('text', ''))}
     except Exception as e:  # noqa: BLE001
         res = {'error': f'{type(e).__name__}: {e}'}
     print(json.dumps(res), flush=True)

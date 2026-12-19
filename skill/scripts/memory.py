@@ -10,7 +10,7 @@ references/ui_memory.json: {"auto": {en: uk}, "hint": {en: [variants]}}. English
 import collections, json, os, re, sys
 
 sys.stdout.reconfigure(encoding='utf-8')
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.realpath(__file__))  # realpath: suggest() needs studio/ next to the real folder, not the link ~/.claude/skills
 FILE = os.path.join(HERE, '..', 'references', 'ui_memory.json')
 TAIL = re.compile(r'\s*(?::|\.\.\.|…)\s*$')
 

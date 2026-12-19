@@ -15,7 +15,11 @@ Work dir layout (WORK = folder with units.json):
                                                              # auto-fills strings w/o words and common UI labels (memory.py);
                                                              # bNN.terms.txt = video-game dictionary terms of the batch (terms.py)
                                                              # bNN.glossary.md = glossary.md with only the batch's terms (glossary.py)
-                                                             # --missing: only lines still empty in translation_uk.json (after an import)
+                                                             # --missing: only lines still empty in translation_uk.json and out/
+                                                             # --by claude|mixed|local: who translates (default: "translator" of project.json).
+                                                             #   bNN.json — for Claude's translators, blNN.json — for a local model
+                                                             #   (translate_llm.py); mixed: dialogue and notes -> Claude, the rest -> local;
+                                                             #   --spoken REGEX (or "spoken" of project.json): which lines are dialogue
   python -I pipeline.py merge     <WORK>                     # auto.json + imported_uk.json + out/b*.json + reviewers' edits
                                                              # (review_out -> proof_out -> gender_out) + rules.py + overrides -> translation_uk.json
   python -I pipeline.py apply     <WORK> [--reviews "review_out/*.json"] [--backup v2]
@@ -32,7 +36,7 @@ merge re-applies every reviewer file in stage order (REVIEW_DIRS; files inside a
 proof10), so re-merging never loses editors', proofreaders' or gender checkers' work (it used to keep only overrides).
 Run each stage's split AFTER the previous stage is applied, so its reviewers see the current text.
 """
-import glob, json, os, re, shutil, subprocess, sys, tempfile, time
+import collections, glob, json, os, re, shutil, subprocess, sys, tempfile, time
 
 sys.stdout.reconfigure(encoding='utf-8')
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -138,7 +142,8 @@ def lint(work, rows):
     with tempfile.TemporaryDirectory() as t:
         p = os.path.join(t, 'x.json'); save(p, rows); hun = os.path.join(HERE, '..', '..', 'dicts', 'uk_UA', 'uk_UA')
         for title, args in (('Russianisms (many false hits)', ['rusisms.py', p, '4']),
-                            ('Dictionary', ['spellcheck_uk.py', p] + (['--hunspell', hun] if os.path.exists(hun + '.dic') else []))):
+                            ('Dictionary', ['spellcheck_uk.py', p] + (['--hunspell', hun] if os.path.exists(hun + '.dic') else [])),
+                            ('Agreement, prepositions, doubled words, numbers', ['grammar_uk.py', p, os.path.join(work, 'units.json')])):
             r = subprocess.run([sys.executable, '-I', os.path.join(HERE, args[0]), *args[1:]], capture_output=True, encoding='utf-8', errors='replace')
             out = r.stdout if r.returncode == 0 else f'FAILED (run with venv_uk): {r.stderr.strip().splitlines()[-1:]}'
             res.append(f'# {title}\n' + '\n'.join(x for x in out.split('\n## MARKED')[0].strip().splitlines() if keep(x))[:6000])
@@ -226,6 +231,28 @@ def problems(en, uk):
     return p
 
 
+def passport(work):
+    """project.json of the project (WORK may be its work/ folder)."""
+    return next((x for d in (work, os.path.dirname(os.path.abspath(work))) if isinstance(x := load(os.path.join(d, 'project.json')), dict)), {})
+
+
+def share(units, by, pattern):
+    """Who translates: ([lines for Claude], [lines for the local model])."""
+    import units as UN
+    if by == 'claude': return units, []
+    if by == 'local': return [], units
+    talk = [UN.spoken(u, pattern) for u in units]
+    if units and (all(talk) or not any(talk)):
+        sys.exit('Не видно, де діалоги, а де інтерфейс: за ключами й контекстом усі рядки однакові. Вкажіть --spoken "<regex ключа, cat, ctx чи file>" '
+                 '(або поле «spoken» у project.json) чи --by claude / --by local')
+    for title, side in (('Claude (dialogue, notes)', True), ('local model', False)):
+        groups = collections.Counter()
+        for u, t in zip(units, talk):
+            if t == side: groups[re.split(r'[|/.\-]|_(?=\d|$)', u['key'].lstrip('|'))[0][:30]] += len(u['en'].split())
+        print(f'{title}: {talk.count(side)} lines, {sum(groups.values())} words:', ', '.join(f'{g} {n}' for g, n in groups.most_common(14)))
+    return [u for u, t in zip(units, talk) if t], [u for u, t in zip(units, talk) if not t]
+
+
 def review_files(work):
     """Reviewer outputs in stage order; inside a folder files go in natural order (proof2 before proof10)."""
     nat = lambda p: [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', os.path.basename(p))]
@@ -280,8 +307,12 @@ def main():
     units = load(U); rf = ref_langs(units)
     if cmd == 'batches':
         print('reference localizations:', ', '.join(rf) or 'NONE', '' if 'pl' in rf or not rf else '(no Polish — fallback)')
+        by = opt('--by') or passport(work).get('translator') or 'claude'; pattern = opt('--spoken') or passport(work).get('spoken')
+        if by not in ('claude', 'mixed', 'local'): sys.exit(f'--by {by}: є claude, mixed, local')
         missing = flag('--missing'); use_mem = not flag('--no-memory'); n = int(sys.argv[3]); auto, todo = {}, []
         have = {k for k, v in (load(TR, {}) or {}).items() if str(v).strip()} if missing else set()
+        outs = glob.glob(os.path.join(work, 'out', 'b*.json'))
+        if missing: have |= {str(x['id']) for p in outs for x in load(p) or [] if str(x.get('uk') or '').strip()}
         import units as UN; many = UN.senses(units)
         M, mem = memory(); import terms as T; MEM = os.path.join(work, 'mem.json')
         known = load(MEM, {}) if missing else {}  # a later --missing run keeps what the memory filled before
@@ -291,13 +322,20 @@ def main():
             elif use_mem and M.auto(mem, x['en']) and 'not' not in UN.context(x, many): known[x['key']] = M.auto(mem, x['en'])
             else: todo.append(x)  # already translated (imported) lines go to review, not to translators
         if missing: print('already translated, skipped:', len(have))
-        for i, b in enumerate(chunks(todo, n), 1):
-            save_rows(os.path.join(work, 'batches', f'b{i:02d}.json'),
+        mine, local = share(todo, by, pattern)
+        # new parts never take the number of a finished one (--missing): its out/ file would be overwritten
+        used = {k: max([int(m.group(1)) for p in outs if (m := re.fullmatch(k + r'(\d+)\.json', os.path.basename(p)))], default=0) if missing else 0 for k in ('b', 'bl')}
+        for p in glob.glob(os.path.join(work, 'batches', 'b*')): os.remove(p)  # inputs of the last division: nobody should translate them now
+        words = sum(len(x['en'].split()) for x in local)
+        jobs = [(f'b{i:02d}', b) for i, b in enumerate(chunks(mine, n), used['b'] + 1) if b] + \
+               [(f'bl{i:02d}', b) for i, b in enumerate(chunks(local, words // 3000 + 1), used['bl'] + 1) if b]
+        for name, b in jobs:
+            save_rows(os.path.join(work, 'batches', name + '.json'),
                       [{'id': x['key'], 'en': x['en'], **main_ref(x), **UN.context(x, many),
                         'mem': use_mem and (M.hint(mem, x['en']) or M.auto(mem, x['en'])) or None} for x in b])
-            with open(os.path.join(work, 'batches', f'b{i:02d}.terms.txt'), 'w', encoding='utf-8') as f:
+            with open(os.path.join(work, 'batches', name + '.terms.txt'), 'w', encoding='utf-8') as f:
                 f.write('\n'.join(T.report(b)) + '\n')  # only the dictionary terms this batch has
-            print(f'b{i:02d}', len(b), 'lines', sum(len(x['en'].split()) for x in b), 'words')
+            print(name, len(b), 'lines', sum(len(x['en'].split()) for x in b), 'words')
         import glossary; print(glossary.write(work))
         save(os.path.join(work, 'auto.json'), auto); save(MEM, known); os.makedirs(os.path.join(work, 'out'), exist_ok=True)
         print('auto-filled', len(auto), '| from shared memory', len(known), '| to translate', len(todo), '| words', sum(len(x['en'].split()) for x in todo))
@@ -312,6 +350,10 @@ def main():
         for k in tr:
             for rx, rep in rules(work): tr[k] = rx.sub(rep, tr[k])
         tr.update(overrides(work))  # manual / Studio fixes survive a re-merge and win over everything
+        old = load(TR, {}); old = old if isinstance(old, dict) else {}
+        kept = [u['key'] for u in units if not str(tr.get(u['key']) or '').strip() and str(old.get(u['key']) or '').strip()]
+        for k in kept: tr[k] = old[k]  # translated some other way: no part has this line, so a merge must not lose it
+        if kept: print('kept from the old translation_uk.json (in no part):', len(kept), kept[:8])
         tr = {u['key']: tr[u['key']] for u in units if u['key'] in tr}
         if os.path.exists(TR): shutil.copyfile(TR, TR.replace('.json', '.before_merge.json'))
         save(TR, tr); write_qa(work, units, tr)

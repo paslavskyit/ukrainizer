@@ -90,6 +90,7 @@ class Pty:
                 if len(self.out) > KEEP:
                     cut = len(self.out) - KEEP; del self.out[:cut]; self.start += cut
                 self.cond.notify_all()
+        K32.CloseHandle(self.r)
         with self.cond: self.alive = False; self.ended = time.time(); self.cond.notify_all()
 
     def _waiter(self):
@@ -115,6 +116,9 @@ class Pty:
 
     def resize(self, cols, rows):
         if not self._closed: K32.ResizePseudoConsole(self.hpc, COORD(max(20, int(cols)), max(5, int(rows))))
+
+    def __del__(self):  # nobody uses this terminal any more
+        if getattr(self, 'proc', None): K32.CloseHandle(self.proc)
 
     def stop(self):
         """Close the console: every program in it gets the close signal, like closing a terminal tab."""

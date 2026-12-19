@@ -3,6 +3,7 @@
 Запуск:  venv_uk\\Scripts\\python -I tools\\uitest.py [--shots ТЕКА]     Код виходу 0 і «OK» — усе гаразд.
 Працює з вигаданим проєктом у тимчасовій теці й окремим профілем Edge: ваших проєктів і браузера не зачіпає.
 """
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import base64, json, os, shutil, socket, struct, subprocess, sys, tempfile, threading, time, urllib.request
 sys.dont_write_bytecode = True
 sys.stdout.reconfigure(encoding='utf-8')
@@ -115,6 +116,17 @@ def test(pg, d):
     pg.js('CKK="same";ckDraw();ckOpen(CK.items.findIndex(x=>x.kind==="same"))')
     pg.wait("TAB==='editor'&&ED.row&&['b','c'].includes(ED.row.id)", '«Виправити» відкриває рядок')
 
+    # Claude as a proofreader: the price first, then remarks with a ready fix; one click writes it
+    S.ClaudeOnce = FakeClaude
+    pg.js("setTab('overview');CK=null;setTab('check')"); pg.wait("$('rev')&&$('rev').textContent.includes('Почати · ≈ $')", 'ціна перед початком'); pg.shot('review_start')
+    pg.js("[...document.querySelectorAll('#rev button')].find(b=>b.textContent.includes('Почати')).click()")
+    pg.wait("CK&&CKK==='ai'&&CK.items.some(x=>x.kind==='ai')&&$('page').textContent.includes('Прийняти')", 'зауваження Claude', 20); pg.shot('review_done')
+    assert pg.js("CK.kinds[0].count") == 1 and pg.js("$('page').textContent.includes('Вбийте їх')"), 'зауваження з виправленням'
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'рецензент: {bad}'
+    pg.js("[...document.querySelectorAll('#page table button')].find(b=>b.textContent.includes('Прийняти')).click()"); pg.wait("CK.kinds[0].count===0", 'прийнято')
+    with open(tr, encoding='utf-8') as f: assert json.load(f)['b'] == 'Вбийте їх', 'виправлення записано'
+    S.save_row({'id': 'T_UA', 'k': 'b', 'uk': 'Убити їх'}); pg.js("CK=null")
+
     # find and replace: preview, replace, take it back; the history brings an old text back into the field
     pg.js("setTab('overview');setTab('editor')"); pg.wait("ED.info&&ED.row", 'редактор')
     if pg.js('edDirty()'): pg.key('Escape', 27)
@@ -160,6 +172,55 @@ def test(pg, d):
     assert pg.js("document.activeElement===$('edlist')&&document.getElementById($('edlist').getAttribute('aria-activedescendant')).dataset.k===ED.sel"), 'курсор лишився у списку'
     pg.key('Enter', 13); assert pg.js("document.activeElement===$('eduk')"), 'Enter — до перекладу'
 
+    # everything is translated: the choice is still there, without a start button
+    pg.js("setTab('overview')"); pg.wait("$('lmode')&&!$('loccard')", 'у перекладеній грі є вибір, а картки немає'); pg.shot('local_fin')
+
+    # a local model: choose it, prepare the parts, translate, stop-safe progress, add to the translation (a made-up Ollama)
+    tr_was = open(tr, encoding='utf-8').read(); ov = os.path.join(d, 'overrides.json'); os.replace(ov, ov + '.off'); put(tr, {'a': 'Один\r\nДва'})
+    pg.js("setTab('strings');LOC=null;setTab('overview');refreshDetails()"); pg.wait("$('lmode')", 'картка «Хто перекладає»')
+    pg.js("$('lmode').value='local';$('lmode').dispatchEvent(new Event('change'))")
+    pg.wait("$('loccard')&&$('loccard').textContent.includes('Завантажити модель')", 'моделі ще немає'); pg.shot('local_none')
+    pg.js("[...document.querySelectorAll('#loccard button')].find(b=>b.textContent.includes('Завантажити')).click()")
+    pg.wait("$('loccard')&&$('loccard').textContent.includes('1.0 з 4.0 ГБ · 25%')", 'прогрес завантаження'); pg.shot('local_pull')
+    pg.wait("$('lmodel')&&$('lmodel').value==='fake:1b'&&$('loccard').textContent.includes('Почати переклад')", 'модель з Ollama'); pg.shot('local_ready')
+    for w in (1024, 1440): pg.size(w); time.sleep(0.2); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: картка вміщується'
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'картка: {bad}'
+    pg.js("[...document.querySelectorAll('#loccard button')].find(b=>b.textContent.includes('Почати')).click()")
+    pg.wait("$('loccard').textContent.includes('нагріта до 88')", 'застереження перед початком'); pg.shot('local_ask')
+    pg.js("[...document.querySelectorAll('#loccard button')].find(b=>b.textContent.includes('Усе одно')).click()")
+    pg.wait("DET.local.total===3&&DET.local.running", 'переклад почався'); pg.js('poll()'); pg.wait("$('aistat').textContent.includes('41 °C · 97% · 10,3 з 12 ГБ')", 'стан відеокарти внизу')
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'стан відеокарти: {bad}'; pg.shot('gpu')
+    pg.js('refreshDetails()')
+    S.RUNS['T_UA']['proc'].wait(60); assert Ollama.freed >= 1, 'відеопам\'ять звільнено після роботи'; pg.js('poll()'); pg.wait("!GPU&&!$('aistat').textContent.includes('°C')", 'відеокарта вільна — рядка немає')
+    pg.wait("DET.local.done===2&&!DET.local.running||(refreshDetails(),0)", 'переклад закінчився', 60); pg.js('renderOverview()'); pg.shot('local_done')
+    assert pg.js("$('loccard').textContent.includes('не подолала: 1')"), 'зламаний рядок видно'
+    pg.js("[...document.querySelectorAll('#loccard button')].find(b=>b.textContent.includes('Додати')).click()"); pg.wait('DET.local.merged', 'додано в переклад', 30)
+    with open(tr, encoding='utf-8') as f: x = json.load(f); assert x['b'] == 'Переклад' and 'v' not in x and x['a'] == 'Один\r\nДва', x
+    # the editor: one line through the AI goes into the field, unsaved; the rest of the translation can be started from here too
+    pg.js("ED=edNew();setTab('editor')"); pg.wait("$('edinfo').textContent.includes('Продовжити ШІ-переклад')", 'запуск перекладу з редактора')
+    pg.js("edOpen('b')"); pg.wait("ED.row&&ED.row.id==='b'&&$('eduk')", 'рядок b')
+    ai = "[...document.querySelectorAll('.ep-act button')].find(b=>b.textContent.includes('Локальна'))"
+    pg.js(ai + ".click()"); pg.wait("$('eduk').value==='Один рядок'&&edDirty()", 'переклад рядка з ШІ'); pg.shot('editor_ai')
+    with open(tr, encoding='utf-8') as f: assert json.load(f)['b'] == 'Переклад', 'ШІ нічого не зберігає сам'
+    for w in (1024, 1440): pg.size(w); time.sleep(0.2); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: редактор вміщується'
+    pg.js("[...document.querySelectorAll('#edmsg button')].find(b=>b.textContent.includes('Повернути')).click()"); pg.wait('!edDirty()', '«Повернути, що було»')
+    assert pg.js("!document.querySelector('.toolbar').textContent.includes('Команда для')"), 'зайвої кнопки немає'
+    pg.js("setTab('overview')")
+    with open(tr, 'w', encoding='utf-8') as f: f.write(tr_was)
+    os.replace(ov + '.off', ov)
+
+    # «Витрати»: what the local model took
+    pg.js("setTab('cost')"); pg.wait("$('use')&&$('use').textContent.includes('на цьому комп')&&$('use').querySelectorAll('tr').length===3", 'витрати локальної моделі')
+    pg.js("DET.local.mode='mixed';runEst()"); pg.wait("$('est').textContent.includes('РАЗОМ')", 'прогноз', 60); pg.shot('cost_local')
+    for w in (1024, 1440): pg.size(w); time.sleep(0.2); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: витрати вміщуються'
+
+    # an added translation nobody has used can be taken back
+    os.makedirs(os.path.join(d, 'import', 'Чужий')); put(os.path.join(d, 'import', 'import.json'), [{'name': 'Чужий', 'files': ['a.rar'], 'size': 1, 'author': '', 'url': '', 'added': 'x'}])
+    binned = []; was_bin = S.to_bin; S.to_bin = lambda f: (binned.append(os.path.basename(f)), shutil.rmtree(f))
+    pg.js("setTab('overview');refreshDetails()"); pg.wait("document.querySelector('button[data-n=\"Чужий\"]')", 'кнопка «Прибрати»'); pg.js("document.querySelector('button[data-n=\"Чужий\"]').click()")
+    pg.wait("!DET.import&&!document.querySelector('button[data-n]')", 'готовий переклад прибрано'); assert binned == ['Чужий'] and not os.path.exists(os.path.join(d, 'import')), binned
+    S.to_bin = was_bin
+
     # dialogs: focus goes in, the page behind is inert, Esc closes and focus comes back
     pg.js("setTab('overview');document.querySelector('.side-top button').focus();openNew()"); pg.wait("$('m-new').classList.contains('on')", 'діалог')
     assert pg.js("$('m-new').contains(document.activeElement)&&document.querySelector('.wrap').inert"), 'фокус у діалозі'
@@ -174,6 +235,31 @@ def test(pg, d):
     assert not pg.errors, 'помилки на сторінці: ' + '; '.join(pg.errors)
 
 
+class FakeClaude:
+    by, model, tin, tokens, seconds, wh, usd = 'claude', 'Claude', 10, 5, 1, 0, 0.01
+    def ask(self, messages, keys=None, temperature=0):
+        rows = [json.loads(x) for x in messages[-1]['content'].split('# Рядки\n')[1].splitlines()]
+        return json.dumps({'issues': [{'n': r['n'], 'type': 'зміст', 'why': 'Наказ до гурту', 'fix': 'Вбийте їх'} for r in rows if r['uk'] == 'Убити їх']})
+
+
+class Ollama(BaseHTTPRequestHandler):
+    """Enough of Ollama for translate_llm.py: one model, every line becomes «Переклад» (so «Value {0}» stays broken)."""
+    def log_message(self, *a): pass
+    def answer(self, x):
+        b = json.dumps(x).encode(); self.send_response(200); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+    have, trouble, freed = [], ['відеокарта вже нагріта до 88 °C'], 0
+    def do_GET(self): self.answer({'models': [{'name': x} for x in self.have]})
+    def do_POST(self):
+        q = json.loads(self.rfile.read(int(self.headers['Content-Length']))); time.sleep(0.5)
+        if self.path == '/api/generate': Ollama.freed += 1; return self.answer({})
+        if self.path == '/api/pull':
+            self.send_response(200); self.end_headers(); self.wfile.write(b'{"status":"x","total":4000000000,"completed":1000000000}\n'); self.wfile.flush()
+            time.sleep(4); Ollama.have = ['fake:1b']; self.wfile.write(b'{"status":"success"}\n'); return
+        rows = [json.loads(r) for r in q['messages'][-1]['content'].split('# Перекласти\n')[1].split('\n\n')[0].splitlines()]
+        if len(rows) == 1 and '{' not in rows[0]['en']: return self.answer({'message': {'content': '{"1": "Один рядок"}'}})
+        self.answer({'message': {'content': json.dumps({r['n']: {'en': r['en'], 'uk': 'Переклад'} for r in rows})}})
+
+
 def main():
     edge = next((e for e in S.EDGE if os.path.exists(e)), None)
     if not edge: print('Edge не знайдено — тест пропущено'); return
@@ -185,6 +271,7 @@ def main():
                                             {'key': 'c', 'en': 'Kill them'}, {'key': 'v', 'en': 'Value {0}'}])
         put(os.path.join(d, 'translation_uk.json'), {'a': 'Один\r\nДва', 'b': 'Убити їх', 'c': 'Убийте їх', 'v': 'Значення'})
         S.client_bye = lambda cid: None  # a reload must not stop the test's own server
+        fake = ThreadingHTTPServer(('127.0.0.1', 0), Ollama); threading.Thread(target=fake.serve_forever, daemon=True).start(); S.OLL.obstacles = lambda m, u=None: Ollama.trouble; S.OLL.load = lambda: {'name': 'NVIDIA GeForce RTX 4070 SUPER', 'temp': 41, 'use': 97, 'mem': 10.3, 'total': 12}; S.OLLAMA = f'http://127.0.0.1:{fake.server_port}'
         srv = S.Server(('127.0.0.1', 0), S.H); threading.Thread(target=srv.serve_forever, daemon=True).start()
         prof = os.path.join(tmp, 'edge')
         pr = subprocess.Popen([edge, '--headless=new', '--remote-debugging-port=0', f'--user-data-dir={prof}', '--inprivate',
@@ -206,7 +293,7 @@ def main():
         pg.size(1440)
         try: test(pg, d)
         except AssertionError:
-            pg.shot('fail'); print('помилки на сторінці:', pg.errors); raise
+            pg.shot('fail'); print('review:', S.REVIEW); print('помилки на сторінці:', pg.errors); raise
         finally:
             try: pg.cmd('Browser.close')
             except (OSError, IndexError, ValueError): pass

@@ -7,13 +7,15 @@ A reference, not a law: the project's glossary.md and the user's own decisions w
 """
 import collections, csv, json, os, re, sys
 
-FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'dicts', 'videogame_terms', 'terms.csv')
+# realpath: the skill is reached through the link ~/.claude/skills/ukrainizer, and dicts/ is next to the real folder
+FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..', 'dicts', 'videogame_terms', 'terms.csv')
 WORD = re.compile(r"[A-Za-z0-9+]+(?:['’.-][A-Za-z0-9]+)*")
 _index, _longest = None, 1
 
 
 def entries():
-    if not os.path.exists(FILE): return []
+    if not os.path.exists(FILE):
+        print('terms.py: словника термінів немає:', os.path.normpath(FILE), file=sys.stderr); return []
     with open(FILE, encoding='utf-8') as f: rows = list(csv.reader(f))[1:]
     clean = lambda s: re.sub(r'\s*\n\s*', ' / ', s.strip())
     return [{'en': clean(x[1]), 'section': x[2].strip(), 'about': x[3].strip(), 'uk': [clean(y) for y in x[4:] if y.strip()]}

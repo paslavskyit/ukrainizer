@@ -17,7 +17,7 @@ def check(name, fn, required=True):
         note = fn() or ''
         results.append(('OK', name, note))
     except Exception as e:  # noqa: BLE001 — показати будь-яку причину
-        results.append(('XX' if required else '!!', name, f'{type(e).__name__}: {e}'))
+        results.append(('XX' if required else '!!', name, str(e) if type(e) is RuntimeError else f'{type(e).__name__}: {e}'))
 
 
 def vesum():
@@ -75,6 +75,14 @@ def shell_window():
     return p
 
 
+def local_model():
+    sys.path.insert(0, os.path.join(ROOT, 'skill', 'scripts')); import ollama_setup as o
+    ms, gpu = o.models(), o.graphics(); card = f'{gpu[0]}, {gpu[1]} ГБ' if gpu else 'відеокарти NVIDIA не знайдено'
+    if ms: return f'{", ".join(ms)} ({card})'
+    what = 'Ollama є, моделі немає' if ms is not None else 'Ollama не запущено' if o.program() else 'Ollama не встановлено'
+    raise RuntimeError(f'{what} — не обов\'язково, потрібна лише для перекладу без токенів Claude ({card}); поставити: Studio, «Огляд» → плитка «Переклад»')
+
+
 def python_version():
     if sys.version_info < (3, 11):
         raise RuntimeError('потрібен Python 3.11 або новіший')
@@ -89,9 +97,11 @@ check('fontTools (шрифти)', module('fontTools', 'fonttools'))
 check('Pillow (обкладинки, прев\'ю)', module('PIL', 'pillow'))
 check('numpy (обкладинки)', module('numpy', 'numpy'))
 check('pycryptodome (AES pak)', module('Crypto', 'pycryptodome'))
+check('UnityPy (ігри на Unity)', module('UnityPy', 'UnityPy'))
 check('Скіл ukrainizer у Claude Code', skill_link)
 check('Claude Code', claude_cli, required=False)
 check('Вікно Studio з прозорістю', shell_window, required=False)
+check('Локальна модель', local_model, required=False)
 
 for status, name, note in results:
     print(f'  {status}  {name:<34} {note}')

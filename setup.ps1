@@ -6,9 +6,12 @@
 #      (стара окрема копія скіла, якщо була, переноситься в %USERPROFILE%\.claude\ukrainizer-skill-backup-<дата>);
 #   3) pyright для плагіна pyright-lsp (якщо є Node.js);
 #   4) збирає вікно Studio з акрилом Windows 11 (studio\shell\build.ps1);
-#   5) перевіряє все разом (tools\check_env.py).
+#   5) якщо немає Python чи Claude Code — пропонує їх встановити;
+#   6) з -LocalModel ставить Ollama й модель для перекладу на цьому комп'ютері (те саме робить кнопка в Studio);
+#   7) перевіряє все разом (tools\check_env.py).
 # Повторний запуск безпечний: лише доставляє те, чого бракує.
-param([switch]$NoSkillLink)
+# Параметри: -Yes — на всі запитання «так», крім локальної моделі; -LocalModel — поставити ще й Ollama з моделлю (≈ 9 ГБ).
+param([switch]$NoSkillLink, [switch]$Yes, [switch]$LocalModel)
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -27,6 +30,14 @@ function Fail($t) { Write-Host "   XX  $t" -ForegroundColor Red; exit 1 }
 Write-Host "ЇҐЄ Studio: встановлення в $Root"
 if ($Root -ne 'D:\UKRAINIZER') {
     Warn "Інструкції скіла посилаються на D:\UKRAINIZER (venv_uk, словники, проєкти). Найкраще, щоб репо лежало саме там."
+}
+
+# Запитання «так/ні»; Enter — «так». Без консолі (автоматичний запуск) — «ні».
+function Ask($q) {
+    if ($Yes) { return $true }
+    if ([Console]::IsInputRedirected) { return $false }
+    try { $a = Read-Host "   ??  $q [Enter — так, n — ні]" } catch { return $false }
+    return ($a -notmatch '^\s*(n|no|н|ні)\s*$')
 }
 
 # ---------------------------------------------------------------- 1. Python + venv_uk
@@ -52,10 +63,15 @@ if (Test-Path $Py) {
     }
 }
 
-if (-not (Test-Path $Py)) {
-    $base = $null
+# Python, який годиться для venv_uk: @('py', '-3.14') тощо або $null
+function Find-Python {
     # Спершу python з PATH, потім конкретні версії через лаунчер py (саме «py -3» може обрати 3.14t)
     $cands = @(@('python'), @('py', '-3.14'), @('py', '-3.13'), @('py', '-3.12'), @('py', '-3.11'), @('py', '-3'))
+    # Щойно встановлений Python ще не видно в PATH цього вікна
+    foreach ($d in @("$env:LOCALAPPDATA\Programs\Python", $env:ProgramFiles)) {
+        Get-ChildItem -Path $d -Filter 'Python3*' -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending |
+            ForEach-Object { $cands += , @((Join-Path $_.FullName 'python.exe')) }
+    }
     foreach ($cand in $cands) {
         if (-not (Get-Command $cand[0] -ErrorAction SilentlyContinue)) { continue }
         $exe = $cand[0]; $rest = @($cand | Select-Object -Skip 1)
@@ -63,12 +79,21 @@ if (-not (Test-Path $Py)) {
         if (-not $p) { continue }
         if ([version]$p[0] -lt [version]'3.11') { Warn "$($cand -join ' '): Python $($p[0]) — застарий, потрібен 3.11 або новіший"; continue }
         if ($p[1]) { Warn "$($cand -join ' '): Python $($p[0]) free-threaded — пропускаю"; continue }
-        $base = $cand; break
+        return , $cand
+    }
+    return $null
+}
+
+if (-not (Test-Path $Py)) {
+    $base = Find-Python
+    if (-not $base -and (Get-Command winget -ErrorAction SilentlyContinue) -and (Ask 'Python 3.11+ не знайдено. Встановити Python 3.14 через winget?')) {
+        winget install -e --id Python.Python.3.14 --scope user --silent --accept-package-agreements --accept-source-agreements | Out-Host
+        $base = Find-Python
     }
     if (-not $base) {
         Fail "Звичайний Python 3.11+ не знайдено. Встановіть з https://www.python.org/downloads/ (позначте «Add python.exe to PATH») і запустіть setup.bat ще раз."
     }
-    $exe = $base[0]; $rest = @($base | Select-Object -Skip 1)
+    $base = @($base); $exe = $base[0]; $rest = @($base | Select-Object -Skip 1)
     & $exe @rest -m venv $Venv
     if ($LASTEXITCODE -ne 0) { Fail 'Не вдалося створити venv_uk.' }
     Ok "створено $Venv"
@@ -134,7 +159,23 @@ Step 'Вікно ЇҐЄ Studio з акрилом Windows 11'
 try { Ok (& (Join-Path $Root 'studio\shell\build.ps1')) }
 catch { Warn "не зібрано ($($_.Exception.Message)) — Studio відкриватиметься у вікні Edge, як раніше" }
 
-# ---------------------------------------------------------------- 5. перевірка
+# ---------------------------------------------------------------- 5. Claude Code
+Step 'Claude Code'
+$Claude = Join-Path $env:USERPROFILE '.local\bin\claude.exe'
+if ((Get-Command claude -ErrorAction SilentlyContinue) -or (Test-Path $Claude)) { Ok 'вже є' }
+elseif (Ask 'Claude Code не знайдено. Встановити з claude.ai (офіційний встановлювач)?') {
+    powershell -NoProfile -ExecutionPolicy Bypass -Command 'irm https://claude.ai/install.ps1 | iex' | Out-Host
+    if (Test-Path $Claude) { Ok 'встановлено; під час першого запуску увійдіть у свій обліковий запис' } else { Warn 'не встановилося — https://claude.ai/install.ps1' }
+} else { Warn 'без нього працюють лише редактор і перевірки: irm https://claude.ai/install.ps1 | iex' }
+
+# ---------------------------------------------------------------- 6. локальна модель (необов'язково)
+if ($LocalModel) {
+    Step 'Локальна модель для перекладу без токенів Claude'
+    & $Py -I (Join-Path $Skill 'scripts\ollama_setup.py') install
+    if ($LASTEXITCODE -ne 0) { Warn 'не встановлено — решті це не заважає; можна повторити в Studio: «Огляд» → плитка «Переклад»' }
+}
+
+# ---------------------------------------------------------------- 7. перевірка
 Step 'Перевірка'
 & $Py -I (Join-Path $Root 'tools\check_env.py')
 if ($LASTEXITCODE -ne 0) { Fail 'Перевірка не пройшла — див. рядки з XX.' }

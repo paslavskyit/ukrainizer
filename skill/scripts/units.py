@@ -61,6 +61,23 @@ def context(u, many):
     return out
 
 
+SPOKEN = re.compile(r'(?<![a-z])(?:subtitles?|dialog(?:ue)?s?|dlg|narrat(?:ive|ion|or)|nar|barks?|quotes?|conversations?|speech|cutscenes?|ctsn|'
+                    r'npc|voice|vo|notes?|diary|diaries|letters?|journals?|story|lore|poems?|songs?)(?![a-z])', re.I)
+MENU = re.compile(r'(?<![a-z])(?:options?|settings?|menu|ui|hud|speakers?)(?![a-z])', re.I)
+
+
+def where(u):
+    """Everything that says where the line stands, as separate words: CamelCase is split (SubtitleSpeakers = subtitle speakers)."""
+    s = ' '.join(str(x) for x in (u.get('key', u.get('id')), u.get('cat'), u.get('ctx'), u.get('file')) if x)
+    return re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', s)
+
+
+def spoken(u, pattern=None):
+    """Dialogue, barks, notes: the text a strong translator must get. pattern (project.json "spoken") replaces the guess by key and context."""
+    if pattern: return bool(re.search(pattern, ' '.join(str(x) for x in (u.get('key', u.get('id')), u.get('cat'), u.get('ctx'), u.get('file')) if x), re.I))
+    w = where(u); return bool(SPOKEN.search(w)) and not MENU.search(w)
+
+
 def suspects(units, tr):
     """[(en, uk, [(key, reference)])]: one Ukrainian text stands for English lines with different references."""
     many, seen = senses(units), collections.defaultdict(dict)

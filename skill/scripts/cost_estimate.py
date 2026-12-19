@@ -4,6 +4,7 @@
                                       [--agents tr=8,ed=4,pr=4,ge=2,au=1]
                                       [--models tr=fable,ed=fable,pr=opus]   # per role; default ../references/models.json
                                       [--model opus|sonnet|fable]            # one model for every role
+                                      [--local-words N [--local-speed W]]    # N words go to a local model (translate_llm.py), W words/s
   python -I cost_estimate.py actual  [<session.jsonl> | --latest]      # real usage of a Claude Code session + its subagents
   python -I cost_estimate.py calibrate --plan pro|max|ultra [--session-pct 34 --session-reset "2026-12-09 14:30"]
                                        [--week-pct 18 --week-reset "2026-12-14 10:00"]      # numbers from /usage, LOCAL time
@@ -126,6 +127,7 @@ def estimate():
     for kv in filter(None, (manual or '').split(',')):
         k, v = kv.split('='); counts[k.strip()] = int(v)
     sub_extra = 1.0 if manual else TABLE_EXTRA
+    local = min(words, int(opt('--local-words', '0'))); speed = float(opt('--local-speed', '0')); saved = 0.0
     rows, tot, lo, hi, toks, fable = [], 0.0, 0.0, 0.0, [0.0, 0.0, 0.0], 0.0
     for key, label in ROLES:
         p = PRICES[models[key]]
@@ -134,7 +136,11 @@ def estimate():
         else:
             n = counts.get(key, 0)
             if not n: continue
-            wpa = words / n if key != 'au' else min(words, 25000)  # au: glossary grows with the text, levels off
+            if key == 'tr' and local:  # fewer translators; what they would have cost otherwise is the saving
+                (b, k) = AGENT[key]; cost = lambda m, ws: price(tuple((b[i] * m + k[i] * ws) * sub_extra for i in range(3)), p, 'w5')
+                full, n = n, math.ceil(n * (words - local) / words); saved = cost(full, words) - cost(n, words - local)
+                if not n: continue
+            wpa = (words - local if key == 'tr' else words) / n if key != 'au' else min(words, 25000)  # au: glossary grows with the text, levels off
             (b, k) = AGENT[key]; t = tuple(b[i] + k[i] * wpa for i in range(3))
             t = tuple(x * n for x in t); wk, (rl, rh), extra = 'w5', RANGE['sub'], sub_extra
         t = tuple(x * extra for x in t); c = price(t, p, wk)
@@ -145,10 +151,17 @@ def estimate():
     print(f'{"Етап":52} {"Модель":>11} {"Агентів":>7} {"Токени (запис / кеш / вихід)":>30} {"≈ USD":>8}')
     for label, n, t, c, mname in rows:
         print(f'{label:52} {mname:>11} {n:>7} {fmt_tok(t[0]) + " / " + fmt_tok(t[1]) + " / " + fmt_tok(t[2]):>30} {c:>8.2f}')
+    if local:
+        sec = local / (speed or 12)  # 12 words/s: Lapa 12B on an RTX 4070 SUPER with checks and repeats
+        print(f'{"Переклад локальною моделлю":52} {"—":>11} {"—":>7} {f"{local:,} слів".replace(",", " "):>30} {0:>8.2f}')
     total_tok = sum(toks)
     print(f'{"РАЗОМ":52} {"":>11} {sum(r[1] for r in rows):>7} {fmt_tok(total_tok):>30} {tot:>8.2f}')
     print(f'Діапазон: ${lo:.0f}–{hi:.0f}. Токенів ≈ {fmt_tok(total_tok)}, з них {toks[1] / total_tok:.0%} — дешеве читання з кешу; '
           f'згенеровано ≈ {fmt_tok(toks[2])}')
+    if local:
+        t = f'{sec / 3600:.1f} год'.replace('.', ',') if sec > 5400 else f'{max(1, round(sec / 60))} хв'
+        print(f'Локальна модель: ≈ {t} роботи відеокарти' + (' (за швидкістю на цьому комп\'ютері)' if speed else ' (на слабшій карті довше)') + f'. Економія на перекладі: ≈ ${saved:.0f}.\n'
+              'Редактура локального перекладу може забрати більше, ніж тут пораховано.')
     print('Це API-еквівалент. На підписці Claude окремо не списується, але витрачає ліміти використання:')
     print_quota(tot, lo, hi, fable)
 

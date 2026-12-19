@@ -66,6 +66,15 @@ def untranslated(work):
     return sum(1 for k, en in keys if str(en).strip() and not str(tr.get(k) or '').strip()) if keys else sum(1 for v in tr.values() if not v)
 
 
+def local_left(work):
+    """Lines given to the local model (batches/bl*.json, translate_llm.py): (translated, all)."""
+    ip, op = find(work, 'batches'), find(work, 'out'); done = total = 0
+    for f in glob.glob(os.path.join(ip, 'bl*.json')) if ip else []:
+        ids = {str(x.get('id')) for x in read(f, [])}; total += len(ids)
+        if op: done += len(ids & {str(x.get('id')) for x in read(os.path.join(op, os.path.basename(f)), []) if str(x.get('uk') or '').strip()})
+    return done, total
+
+
 def guess(work):
     """The session a project without session.json needs."""
     if glob.glob(os.path.join(work, 'release_history', 'v*.json')): return 'hotfix'
@@ -83,8 +92,9 @@ def missing(work, stage):
     for inp, out in {'translate': (('batches', 'out'),), 'import': (('batches', 'out'),),
                      'review': (('review', 'review_out'), ('proof', 'proof_out'), ('gender', 'gender_out'))}.get(stage, ()):
         ip, op = find(work, inp), find(work, out)
-        todo = [os.path.basename(x) for x in glob.glob(os.path.join(ip, '*.json')) if not (op and os.path.exists(os.path.join(op, os.path.basename(x))))] if ip else []
+        todo = [os.path.basename(x) for x in glob.glob(os.path.join(ip, '*.json')) if not (op and os.path.exists(os.path.join(op, os.path.basename(x)))) and not os.path.basename(x).startswith('bl')] if ip else []
         if todo: bad.append(f'{inp}: не готові частини {", ".join(sorted(todo)[:6])}')
+    if stage in ('translate', 'import') and (n := local_left(work))[0] < n[1]: bad.append(f'локальна модель переклала {n[0]} з {n[1]} рядків (кнопка в ЇҐЄ Studio, «Огляд»); решту — pipeline.py batches --missing --by claude')
     if stage == 'analysis' and not find(work, 'units.json', 'units_en.json'): bad.append('немає units.json — рядки гри не витягнуто')
     if stage in ('translate', 'import', 'review'):
         left = untranslated(work)
@@ -111,6 +121,8 @@ def main():
     if stage not in STAGES: sys.exit(f'Невідомий етап «{stage}». Є: {", ".join(STAGES)}')
     if cmd == 'start':
         write(work, {'now': {'stage': stage, 't': time.time()}, 'next': None})
+        root = os.path.normpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..'))
+        if os.path.normcase(root) != os.path.normcase(r'D:\UKRAINIZER'): print(f'На цьому комп\'ютері інструменти лежать у {root}: усюди, де в інструкціях стоїть D:\\UKRAINIZER, бери цей шлях.')
         print(f'Сесія «{STAGES[stage][0]}». Прочитай зараз: {os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", STAGES[stage][1]))}'); return
     nxt = opt('--next') or STAGES[stage][2]
     if nxt and nxt not in STAGES: sys.exit(f'Невідомий етап «{nxt}»')

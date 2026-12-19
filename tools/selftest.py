@@ -291,6 +291,125 @@ with tempfile.TemporaryDirectory() as tmp:
     assert M.add(m)['cultures'] == ['uk', 'en', 'pl'] and M.add(m)['native'] == 'pl', 'locmeta: нова мова'
     n = M.add(dict(m, cultures=['en']), native=True); assert (n['native'], n['native_locres'], n['cultures']) == ('uk', 'uk/Game.locres', ['uk', 'en', 'pl']), 'locmeta: нова мова оригіналу'
 
+# translate_llm.py: a local model / free cloud instead of a translator helper (a made-up server, no network)
+import threading, translate_llm as TL  # noqa: E402
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer  # noqa: E402
+class FakeLLM(BaseHTTPRequestHandler):
+    asked, quota = [], False
+    def log_message(self, *a): pass
+    def do_POST(self):
+        q = json.loads(self.rfile.read(int(self.headers['Content-Length']))); text = q['messages'][-1]['content']; FakeLLM.asked.append(text)
+        if FakeLLM.quota: self.send_response(429); self.send_header('Retry-After', '9999'); self.end_headers(); return
+        rows = [json.loads(x) for x in text.split('# Перекласти\n')[1].split('\n\n# Увага')[0].splitlines()]
+        uk = {'Open {0}': 'Відкрити {0}' if 'Минула спроба' in text else 'Відкрити', 'One\nTwo': 'Раз\nДва', 'Bad <b>': 'Погано', 'Last': 'Останній'}
+        b = json.dumps({'message': {'content': '```json\n' + json.dumps({str(r['n']): {'en': r['en'][:9], 'uk': uk[r['en']]} for r in rows}) + '\n```'}, 'eval_count': 5}).encode()
+        self.send_response(200); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+with tempfile.TemporaryDirectory() as tmp:
+    srv = HTTPServer(('127.0.0.1', 0), FakeLLM); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    out = os.path.join(tmp, 'out', 'b01.json'); md = os.path.join(tmp, 'glossary.md')
+    open(md, 'w', encoding='utf-8').write('# Тон\nпохмурий\n\n| en | uk |\n|---|---|\n| Open | Відкрити |\n| Sword | Меч |\n')
+    rows = [{'id': 'a', 'en': 'Open {0}', 'ru': 'Открыть'}, {'id': 'b', 'en': ' One\r\nTwo ', 'pl': 'Raz'}, {'id': 'c', 'en': 'Bad <b>'}]
+    cl = TL.Client('ollama', 'x', url=f'http://127.0.0.1:{srv.server_port}'); gl = TL.Glossary(md, rows, 2500)
+    bad = TL.translate(cl, rows, out, gl, work=tmp)
+    x = [json.loads(l) for l in open(os.path.join(tmp, TL.LOG), encoding='utf-8')]
+    assert len(x) == 1 and (x[0]['by'], x[0]['lines'], x[0]['words'], x[0]['out']) == ('local', 2, 4, 5 * len(FakeLLM.asked)) and x[0]['sec'] >= 0, ('журнал витрат', x)
+    assert get(out) == [{'id': 'a', 'uk': 'Відкрити {0}'}, {'id': 'b', 'uk': ' Раз\r\nДва '}] and [k for k, _ in bad] == ['c'], 'translate_llm: повтор, краї, зламаний рядок не записано'
+    assert 'похмурий' in FakeLLM.asked[0] and '| Open |' in FakeLLM.asked[0] and 'Sword' not in FakeLLM.asked[0] and '"ref": "Raz"' in FakeLLM.asked[0] and 'Открыть' not in FakeLLM.asked[0], 'translate_llm: глосарій і довідка'
+    put(out, [{'id': 'a', 'uk': 'Моє {0}'}, {'id': 'b', 'uk': 'x'}]); rows[2] = {'id': 'c', 'en': 'Last'}
+    assert TL.translate(cl, rows, out, gl) == [] and [x['uk'] for x in get(out)] == ['Моє {0}', 'x', 'Останній'], 'translate_llm: готове не чіпає'
+    os.environ['GROQ_API_KEY'] = 'x'; cl = TL.Client('groq', 'x', url=f'http://127.0.0.1:{srv.server_port}'); FakeLLM.quota = True; rows.append({'id': 'd', 'en': 'Last'})
+    try: TL.translate(cl, rows, out, gl); assert False, 'translate_llm: квота'
+    except TL.Quota: assert len(get(out)) == 3, 'translate_llm: після квоти готове лишилося'
+    srv.shutdown(); srv.server_close()
+two = [{'en': 'We have <b>staked</b> it'}, {'en': 'No'}]
+assert TL.parse('{"1": {"en": "I know what", "uk": "чуже"}, "2": {"en": "No", "uk": "Ні"}}', two) == {2: 'Ні'}, 'translate_llm: зсув рядка'
+assert TL.parse('{"1": "Ні"}', two[1:]) == {1: 'Ні'} == TL.parse('{"1": {"en": "Ні", "uk": "Ні"}}', two[1:]), 'translate_llm: один рядок'
+assert TL.rewrap('aa bb\ncc dd', 'раз два три чотири') == 'раз два\nтри чотири' and TL.rewrap('aa', 'а\nб') == 'а\nб', 'translate_llm: переноси субтитрів'
+assert TL.checked({'en': 'Bodil'}, 'Бодиль.') == ('Бодиль', []) and TL.checked({'en': 'One more word. ' * 9}, 'Ще слово.')[1] == ['too short'], 'translate_llm: крапка й обрізаний текст'
+
+# Ollama: the model is downloaded with progress, a cut download is an error for the user, OLLAMA_HOST is understood
+import ollama_setup as OL  # noqa: E402
+class FakeOllama(BaseHTTPRequestHandler):
+    have, cut = [], True
+    def log_message(self, *a): pass
+    def out(self, b): self.send_response(200); self.end_headers(); self.wfile.write(b)
+    def do_GET(self): self.out(json.dumps({'models': [{'name': x} for x in self.have]}).encode())
+    def do_POST(self):
+        self.rfile.read(int(self.headers['Content-Length'])); rows = [{'status': 'pulling', 'total': 4000000000, 'completed': 1000000000}]
+        if not FakeOllama.cut: FakeOllama.have = [OL.MODEL]; rows.append({'status': 'success'})
+        self.out('\n'.join(map(json.dumps, rows)).encode())
+srv = HTTPServer(('127.0.0.1', 0), FakeOllama); threading.Thread(target=srv.serve_forever, daemon=True).start(); url = f'http://127.0.0.1:{srv.server_port}'; said = []
+assert OL.models(url) == [], 'Ollama без моделей'
+try: OL.install(lambda t, s: said.append((t, s)), url); assert False, 'обірване завантаження'
+except RuntimeError as e: assert 'того самого місця' in str(e), e
+FakeOllama.cut = False; OL.install(lambda t, s: said.append((t, s)), url)
+assert OL.models(url) == [OL.MODEL] and ('Завантажую модель: 1.0 з 4.0 ГБ', 0.25) in said, said
+srv.shutdown(); srv.server_close(); assert OL.models(url) is None, 'Ollama не відповідає'
+was = os.environ.get('OLLAMA_HOST')
+for h, want in (('', 'http://127.0.0.1:11434'), ('0.0.0.0', 'http://127.0.0.1:11434'), ('0.0.0.0:5000', 'http://127.0.0.1:5000'), ('http://pc:1234/', 'http://pc:1234'), (':7000', 'http://127.0.0.1:7000')):
+    os.environ['OLLAMA_HOST'] = h; assert OL.address() == want, (h, OL.address())
+os.environ.pop('OLLAMA_HOST')
+if was is not None: os.environ['OLLAMA_HOST'] = was
+
+# grammar: only what is surely wrong (the dictionary part needs venv_uk)
+import grammar_uk as GR  # noqa: E402
+assert [w for w, _ in GR.mechanics('Do not move', 'Не не рухайся')] == ['слово двічі'] and [w for w, _ in GR.mechanics('It has 10 hp', 'Має 12 ОЗ, канcул')] == ['латинська літера в слові', 'інше число'], 'grammar: механіка'
+assert GR.mechanics('Up to 25 miles', 'До 40 км') == [] == GR.mechanics('Well, well', 'Так так') and GR.mechanics('You are here', 'You are here')[0][0] == 'лишилося англійською', 'grammar: без хибних збігів'
+if os.path.exists(S.VENV_PY):
+    rows = ['Він схопив рибальську спису.', 'Гарний дівчина прийшов.', 'Ідемо до лісом.', 'Вона пішов геть.', 'Просякнутий кров\'ю плащ, оповита тінню долина, гідний престолу муж.',
+            'Вкрадені порох і матеріали, лівий і правий боки, до макс. здоров\'я, ти бачиш, вони пішли.']
+    g = S.SPELL.check(rows=rows)['gram']; assert [(i, x) for i, _, x in g] == [(0, 'рибальську спису'), (1, 'Гарний дівчина'), (2, 'до лісом'), (3, 'Вона пішов')], g
+
+# the computer or the model gives up: a pause when it is hot, a second chance, then a clear end — and the card is always freed
+class SickOllama(BaseHTTPRequestHandler):
+    mode, asked, freed = '', 0, 0
+    def log_message(self, *a): pass
+    def out(self, code, x): b = json.dumps(x).encode(); self.send_response(code); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+    def do_GET(self): self.out(200, {'models': [{'name': 'x', 'size': 10e9, 'size_vram': 4e9}]})
+    def do_POST(self):
+        q = json.loads(self.rfile.read(int(self.headers['Content-Length']))); c = SickOllama
+        if self.path == '/api/generate': c.freed += q['keep_alive'] == 0; return self.out(200, {})
+        c.asked += 1
+        if c.mode == 'oom' or c.mode == 'once' and c.asked == 1: return self.out(500, {'error': 'CUDA out of memory'})
+        n = q['messages'][-1]['content'].count('"n":'); one = {'1': 'Так'} if n == 1 else {str(i): {'en': 'Line', 'uk': 'Так'} for i in range(1, n + 1)}
+        self.out(200, {'message': {'content': '' if c.mode == 'rubbish' else json.dumps(one)}, 'eval_count': 1})
+srv = ThreadingHTTPServer(('127.0.0.1', 0), SickOllama); threading.Thread(target=srv.serve_forever, daemon=True).start(); url = f'http://127.0.0.1:{srv.server_port}'
+real = TL.OS_.load, TL.OS_.free_ram, TL.nap; heat = []; TL.nap = lambda s: None; TL.OS_.free_ram = lambda: 16
+TL.OS_.load = lambda: {'name': 'GPU', 'temp': heat.pop(0) if heat else 60, 'use': 1, 'mem': 1, 'total': 12, 'watt': 0}
+def sick(mode, n=1):
+    SickOllama.mode, SickOllama.asked, SickOllama.freed = mode, 0, 0
+    with tempfile.TemporaryDirectory() as tmp:
+        f = os.path.join(tmp, 'o.json'); rs = [{'id': str(i), 'en': 'Line'} for i in range(n)]
+        try: TL.translate(TL.Client('ollama', 'x', url=url), rs, f, TL.Glossary(None, rs, 0)); return ''
+        except TL.Trouble as e: return str(e)
+assert sick('once') == '' and SickOllama.freed == 1, 'аварія один раз: модель перезапущено'
+assert 'Не вистачає пам' in sick('oom') and (SickOllama.asked, SickOllama.freed) == (2, 2), 'пам\'ять скінчилася: зупинка, карту звільнено'
+assert 'жодного придатного' in sick('rubbish', 60) and SickOllama.asked < 40, f'сміття: швидка зупинка ({SickOllama.asked})'
+heat[:] = [90, 84, 80, 75]; assert sick('') == '' and not heat, 'перегрів: чекає до COOL'
+TL.PATIENCE = -1; heat[:] = [90] * 5; assert 'охолодження' in sick('') and SickOllama.asked == 0, 'не охолоджується: зупинка'; TL.PATIENCE = 600
+heat.clear(); TL.OS_.free_ram = lambda: 0.5; TL.PATIENCE = -1; assert 'зайві програми' in sick(''), 'оперативна пам\'ять'; TL.PATIENCE = 600
+TL.OS_.free_ram = lambda: 16; TL.OS_.load = lambda: {'name': 'GPU', 'temp': 84, 'use': 99, 'mem': 11, 'total': 12, 'watt': 0}
+bad = TL.OS_.obstacles('y', url); assert len(bad) == 1 and '84 °C' in bad[0], bad
+TL.OS_.size = lambda m, u=None: 8; assert any('закрийте гру' in x for x in TL.OS_.obstacles('y', url)), 'карту зайнято'
+TL.OS_.load, TL.OS_.free_ram, TL.nap = real; srv.shutdown(); srv.server_close()
+
+# who translates: dialogue -> Claude (bNN), the rest -> a local model (blNN); finished parts keep their numbers
+import units as UN  # noqa: E402
+assert [UN.spoken({'key': k, 'en': 'x'}) for k in ('Subtitle.01|L1', 'dlg_chr_1', 'ST_DLG_Captain|C1', 'note_text_2', 'Options.Subtitles|Size', 'SubtitleSpeakers|All', 'itm_desc_3', 'Notepad|x')] \
+    == [True, True, True, True, False, False, False, False], 'units.spoken'
+assert UN.spoken({'key': 'Options|x', 'en': 'x'}, '^options') and not UN.spoken({'key': 'dlg_1', 'en': 'x'}, '^options'), 'units.spoken: свій regex'
+with tempfile.TemporaryDirectory() as tmp:
+    w = os.path.join(tmp, 'L_UA'); os.makedirs(os.path.join(w, 'out')); P_ = lambda n: os.path.join(w, *n.split('/')); ids = lambda n: [x['id'] for x in get(P_(n))]
+    put(P_('project.json'), {'title': 'L', 'translator': 'mixed'})
+    put(P_('units.json'), [{'key': 'dlg_1', 'en': 'Who goes there tonight?'}, {'key': 'itm_1', 'en': 'Rusty sword blade'}, {'key': 'itm_2', 'en': 'Old wooden shield'}])
+    pipe('batches', w, '1', '--no-memory'); assert (ids('batches/b01.json'), ids('batches/bl01.json')) == (['dlg_1'], ['itm_1', 'itm_2']), 'batches: змішано'
+    put(P_('out/b01.json'), [{'id': 'dlg_1', 'uk': 'Хто там уночі?'}]); put(P_('out/bl01.json'), [{'id': 'itm_1', 'uk': 'Іржавий меч'}])
+    assert S.SESS.local_left(w) == (1, 2) and any('1 з 2' in x for x in S.SESS.missing(w, 'translate')) and S.parts(w)['translate']['total'] == 1, 'локальна частина рахується рядками'
+    pipe('batches', w, '1', '--missing', '--no-memory', '--by', 'claude')
+    assert sorted(x for x in os.listdir(P_('batches')) if x.count('.') == 1) == ['b02.json'] and ids('batches/b02.json') == ['itm_2'], '--missing: нова частина не затирає готової'
+    put(P_('out/b02.json'), [{'id': 'itm_2', 'uk': 'Старий щит'}]); pipe('merge', w); assert list(get(P_('translation_uk.json')).values()) == ['Хто там уночі?', 'Іржавий меч', 'Старий щит'], 'merge: обидва перекладачі'
+    os.remove(P_('out/b02.json')); pipe('merge', w); assert get(P_('translation_uk.json'))['itm_2'] == 'Старий щит', 'merge не губить рядка, якого немає в частинах'
+
 assert R.next_version('1.9') == '1.10' and R.next_major('1.3') == '2.0', 'номери версій'
 assert [v for v, _ in S.changelog_sections('## 0.2.0 — x\n- b\n\n## 0.1.0 — y\n')] == ['0.2.0', '0.1.0'], 'CHANGELOG.md'
 print('OK')

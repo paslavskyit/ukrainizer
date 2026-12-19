@@ -10,9 +10,10 @@ overrides.json next to it (dict {key: uk} or list [{id, uk, why}] — whatever t
 `pipeline.py apply` keeps it; every edit is also logged in <project>/studio_edits.jsonl. Dictionary checks run in
 a long-lived helper (spell_worker.py) inside venv_uk.
 """
-import ast, fnmatch, glob, html, json, os, re, secrets, shutil, subprocess, sys, threading, time, traceback, webbrowser, zipfile, zlib
+import ast, fnmatch, glob, html, json, os, re, secrets, shutil, subprocess, tempfile, sys, threading, time, traceback, webbrowser, zipfile, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import parse_qs, urlparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -60,6 +61,10 @@ import pipeline as PL  # noqa: E402  the skill's pipeline: one atomic JSON write
 import project as PROJ  # noqa: E402  the project passport and the file format of new games
 import session as SESS  # noqa: E402  one stage — one Claude session: session.json of a project
 import terms as GTERMS  # noqa: E402  the skill's dictionary of video-game terms
+import ollama_setup as OLL  # noqa: E402  finds and installs Ollama and a local model
+import translate_llm as TL  # noqa: E402  one line or whole parts through a model that is not a Claude session
+import units as UNITS  # noqa: E402
+import grammar_uk as GRAM  # noqa: E402  (its dictionary part runs in spell_worker.py)
 import conpty  # noqa: E402  built-in terminal (Windows pseudo console)
 _cache, _last_ping = {}, [time.time(), False]
 _clients, _clients_lock = {}, threading.Lock()  # open Studio windows: client id -> last ping time
@@ -86,7 +91,7 @@ def client_bye(cid):
 def idle():
     """No window is open and no Claude runs here: this server may be replaced by a newly started one."""
     with _clients_lock: alive = any(time.time() - t < CLIENT_ALIVE for t in _clients.values())
-    return not alive and not any(t.alive for t in list(TERMS.values()))
+    return not alive and not any(t.alive for t in list(TERMS.values())) and not any(local_running(x) for x in list(RUNS)) and not LOCAL_JOB.get('on') and not any(x.get('on') for x in list(REVIEW.values()))
 
 
 def take_over(port):
@@ -606,7 +611,7 @@ EXPORT_EXT = {'.json', '.jsonl', '.md', '.txt', '.csv', '.tsv', '.po', '.xml', '
               '.png', '.jpg', '.jpeg', '.webp', '.avif', '.svg', '.ttf', '.otf', '.ufont', '.fnt', '.locres'}
 EXPORT_SKIP = {'extract', 'venv', 'bin', 'dl', 'build', 'legacy', 'dec', 'verify', 'verify2', 'studio_backup', '__pycache__',
                'node_modules', 'fonts_stage', IMPORT_DIR}  # game files, programs, copies: the other side makes them anew
-EXPORT_LOCAL = {'studio_brief.md', 'studio_hooks.json', 'claude_status.json', 'claude.md', 'claude.local.md', RECEIVED, EXPORT_MARK}
+EXPORT_LOCAL = {'llm_log.txt', 'studio_brief.md', 'studio_hooks.json', 'claude_status.json', 'claude.md', 'claude.local.md', RECEIVED, EXPORT_MARK}
 EXPORT_FILE_MAX, EXPORT_TOTAL_MAX, EXPORT_COUNT_MAX = 60 << 20, 2 << 30, 50_000
 
 
@@ -738,6 +743,24 @@ def add_import(body):
                  'url': str(body.get('url') or '').strip()[:300], 'added': time.strftime('%Y-%m-%d %H:%M')})
     PL.save(os.path.join(root, 'import.json'), srcs)
     return {'ok': True, 'dir': os.path.join(IMPORT_DIR, name), 'prompt': import_prompt(p)}
+
+
+def remove_import(body):
+    """Take back an added translation nobody has used yet: its copy goes to the Recycle Bin, the user's own file stays where it was."""
+    p = load_project(body.get('id', '')); d = p['dir']; srcs = import_sources(d); root = os.path.join(d, IMPORT_DIR)
+    x = next((s for s in srcs if s.get('name') == body.get('name')), None)
+    if not x: raise ValueError('Такого перекладу в проєкті немає')
+    if imported_map(d): raise ValueError('Рядки з готового перекладу вже в проєкті, тож прибрати його кнопкою не можна — попросіть Claude')
+    if claude_busy(p): raise ValueError('Claude зараз працює з цим проєктом — дочекайтеся, поки закінчить')
+    dest = os.path.join(root, x['name'])
+    if os.path.dirname(os.path.abspath(dest)) != os.path.abspath(root): raise ValueError('Неправильна назва теки в import.json')  # never anything outside import/
+    if os.path.isdir(dest): to_bin(dest)
+    srcs = [s for s in srcs if s is not x]; f = os.path.join(root, 'import.json')
+    if srcs: PL.save(f, srcs)
+    else:
+        os.remove(f)
+        if not os.listdir(root): os.rmdir(root)
+    return {'ok': True}
 
 
 _rus = []
@@ -1005,7 +1028,7 @@ class Speller:
     """spell_worker.py in venv_uk, started on first use and kept alive (VESUM loads once)."""
     def __init__(self): self.p = None; self.lock = threading.Lock()
 
-    def check(self, text):
+    def check(self, text=None, rows=None):
         if not os.path.exists(VENV_PY): return None
         with self.lock:
             for _ in range(2):
@@ -1015,9 +1038,14 @@ class Speller:
                                                    os.path.join(SKILL, 'scripts', 'spellcheck_uk.py')],
                                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                                   creationflags=0x08000000)
-                        if 'ready' not in json.loads(self.p.stdout.readline() or b'{}'): raise OSError('worker')
-                    self.p.stdin.write((json.dumps({'text': text}) + '\n').encode()); self.p.stdin.flush()
-                    res = json.loads(self.p.stdout.readline() or b'{}')
+                        new = True
+                    else: new = False
+                    hung = threading.Timer(90, self.p.kill); hung.start()  # a stuck dictionary must not hold every check for ever
+                    try:
+                        if new and 'ready' not in json.loads(self.p.stdout.readline() or b'{}'): raise OSError('worker')
+                        self.p.stdin.write((json.dumps({'text': text} if rows is None else {'rows': rows}) + '\n').encode()); self.p.stdin.flush()
+                        res = json.loads(self.p.stdout.readline() or b'{}')
+                    finally: hung.cancel()
                     if 'unknown' in res: return res
                 except (OSError, ValueError):
                     pass
@@ -1032,7 +1060,7 @@ SPELL = Speller()
 
 # ---- «Перевірка»: everything suspicious in the whole translation, grouped; what the user marked as fine is remembered
 CHECK_OK = 'check_ok.json'  # {"kind|key": checksum of the text it was said about ('' for words)}
-CHECKS = (('tags', 'Змінні, теги, переноси'), ('spell', 'Немає у словнику'), ('rus', 'Можливі русизми'),
+CHECKS = (('ai', 'Зауваження Claude'), ('tags', 'Змінні, теги, переноси'), ('gram', 'Граматика й механіка'), ('spell', 'Немає у словнику'), ('rus', 'Можливі русизми'),
           ('same', 'Різний переклад того самого'), ('long', 'Задовгі написи'))
 UK_WORD = re.compile(r"[А-Яа-яІіЇїЄєҐґ'’ʼ]+(?:-[А-Яа-яІіЇїЄєҐґ'’ʼ]+)*")
 
@@ -1045,16 +1073,19 @@ def quality_items(d):
     def run():
         rows = [r for r in project_data(d)['rows'] if r['uk'].strip()]; out, spell, rus, same = [], {}, {}, {}
         clean = lambda w: w.strip("'’ʼ").replace('’', "'").replace('ʼ', "'")
-        unknown, ok = set(), True
+        unknown, ok, found = set(), True, {}
         for i in range(0, len(rows), 300):
             res = SPELL.check('\n'.join(r['uk'] for r in rows[i:i + 300]))
             if res is None: ok = False; break
             unknown |= {w for w in res['unknown'] if w[0].islower()}  # capitalised ones are mostly names
+            for n, w, x in (SPELL.check(rows=[r['uk'] for r in rows[i:i + 300]]) or {}).get('gram', []): found.setdefault(rows[i + n]['id'], []).append((w, x))
         for r in rows:
             k, en, uk = r['id'], r['en'], r['uk']
             for pr in problems(en, uk): out.append({'kind': 'tags', 'key': f'{k}|{pr}', 'sum': crc(uk), 'label': pr, 'note': '', 'ids': [k]})
             if unknown:
                 for w in {clean(x) for x in UK_WORD.findall(uk)} & unknown: spell.setdefault(w, []).append(k)
+            gram = [(w, x) for w, x in GRAM.mechanics(en, uk)] + found.get(k, [])
+            for w, x in gram: out.append({'kind': 'gram', 'key': f'{k}|{w}|{x}', 'sum': crc(uk), 'label': x, 'note': w, 'ids': [k]})
             for x in rusisms(uk): rus.setdefault((x['name'], x['match'].lower()), {})[k] = 1
             e = en.strip()
             if has_letters(e) and words(e) <= 6: same.setdefault(e.lower().rstrip('.:!'), []).append((uk.strip().rstrip('.:!'), k))
@@ -1071,6 +1102,121 @@ def quality_items(d):
     key = pdata_src(d)[3]; res = cached('quality:' + d, key, run)
     if not res[1]: _cache.pop('quality:' + d, None)  # no dictionary this time: try again next time
     return res
+
+
+AI_FILE = 'ai_check.json'  # {"seen": {key: checksum Claude has read}, "items": {key: {sum, type, why, fix}}}
+REVIEW = {}  # project id -> {on, stop, done, total, usd, error, found}
+REVIEW_USD = 0.0002  # per English word, measured (150 lines, 1100 words: $0.13-0.23, more when there is much to fix); then by this project's own log
+REVIEW_PROMPT = '''Ти — суворий коректор української локалізації гри. Для кожного рядка порівняй "uk" з "en" і знайди лише СПРАВЖНІ помилки:
+- зміст: перекладено неправильно, пропущено чи додано;
+- граматика: відмінок, рід, число, узгодження, керування, кличний відмінок, розділові знаки;
+- русизм, калька, неіснуюче слово, описка;
+- термін або ім'я не за глосарієм.
+"ref" — офіційний переклад іншою мовою: лише для змісту, роду й «ти»/«ви».
+Не чіпай стилю, синонімів і того, що просто можна сказати інакше. Сусідні рядки можуть бути уривками одного речення: це не помилка. Якщо сумніваєшся — не пиши.
+"fix" — повний виправлений рядок: ті самі теги, змінні й переноси. "why" — коротко, до 12 слів, українською.
+Відповідь — лише JSON: {"issues": [{"n": <номер>, "type": "зміст|граматика|русизм|термін", "why": "…", "fix": "…"}]}. Немає помилок — {"issues": []}.'''
+
+
+def ai_notes(d): return cached('ai:' + d, mtime(os.path.join(d, AI_FILE)), lambda: jload(os.path.join(d, AI_FILE), {}) or {})
+
+
+def ai_items(d):
+    """Claude's remarks about the text as it is now (a changed line drops its remark)."""
+    pd = project_data(d); out = []
+    for k, x in ai_notes(d).get('items', {}).items():
+        i = pd['index'].get(k)
+        if i is None or crc(pd['rows'][i]['uk']) != x['sum']: continue
+        out.append({'kind': 'ai', 'key': k, 'sum': x['sum'], 'label': x['why'], 'note': x['type'], 'ids': [k], 'fix': x.get('fix') or '', 'base': pd['rows'][i]['uk']})
+    return out
+
+
+def review_rows(d, scope):
+    """Lines Claude has not read yet in their present form: all, or only those the local model translated."""
+    seen = ai_notes(d).get('seen', {}); w = local_work(d); own = None
+    if scope == 'local':
+        files = glob.glob(os.path.join(w, 'out', 'bl*.json')) if w else []
+        own = {str(x.get('id')): x.get('uk') for f in files for x in jload(f, []) or []}
+    return [r for r in project_data(d)['rows'] if r['uk'].strip() and has_letters(r['en']) and seen.get(r['id']) != crc(r['uk']) and (own is None or own.get(r['id']) == r['uk'])]
+
+
+def review_info(p):
+    d = p['dir']; al, lo = review_rows(d, 'all'), review_rows(d, 'local'); n = lambda rs: [len(rs), sum(words(r['en']) for r in rs)]
+    mine = [x for x in cached('rev:' + d, mtime(os.path.join(d, TL.LOG)), lambda: review_log(d))]; w = sum(x['words'] for x in mine)
+    return {'all': n(al), 'local': n(lo), 'usd': sum(x['usd'] for x in mine) / w if w > 1000 else REVIEW_USD, 'run': {k: v for k, v in REVIEW.get(p['id'], {}).items()} or None}
+
+
+def review_log(d):
+    out = []
+    try:
+        with open(os.path.join(d, TL.LOG), encoding='utf-8', errors='replace') as f:
+            for line in f:
+                try: x = json.loads(line)
+                except ValueError: continue
+                if x.get('kind') == 'review': out.append(x)
+    except OSError: pass
+    return out
+
+
+def review_part(d, rows, gl, many):
+    """One request: -> ({key: remark}, client)."""
+    cl = ClaudeOnce(); full = [{**(r['unit'] or {}), 'id': r['id'], 'en': r['en']} for r in rows]; lines = []
+    for n, (r, u) in enumerate(zip(rows, full), 1):
+        ref = next((u[l] for l in REF_ORDER if u.get(l)), None); c = UNITS.context(u, many)
+        lines.append(json.dumps({'n': n, 'en': r['en'], 'uk': r['uk'], **({'ref': ref} if ref else {}), **({'ctx': c['ctx']} if c.get('ctx') else {})}, ensure_ascii=False))
+    terms = gl.terms(full)
+    a = cl.ask([{'content': REVIEW_PROMPT}, {'content': '# Про гру\n' + gl.rules + '\n\n# Глосарій\n' + '\n'.join(terms) + '\n\n# Рядки\n' + '\n'.join(lines)}])
+    out = {}
+    for x in json.loads(a[a.index('{'):a.rindex('}') + 1], strict=False)['issues']:
+        n = x.get('n'); r = rows[n - 1] if isinstance(n, int) and 0 < n <= len(rows) else None
+        if not r or not x.get('why'): continue
+        fix = x.get('fix') if isinstance(x.get('fix'), str) else ''
+        if fix == r['uk']: continue  # nothing to change: not a remark
+        out[r['id']] = {'sum': crc(r['uk']), 'type': str(x.get('type', ''))[:40], 'why': str(x['why'])[:300], 'fix': '' if problems(r['en'], fix) else fix}
+    return out, cl
+
+
+def review_start(body):
+    """Claude reads the translation next to the original, a part after a part; every part is saved, so it can be stopped any time."""
+    p = load_project(body.get('id', '')); d, pid = p['dir'], p['id']; rows = review_rows(d, body.get('scope')); lim = int(body.get('limit') or 0)
+    if REVIEW.get(pid, {}).get('on'): return review_info(p)
+    if lim: rows = rows[:lim]
+    if not rows: raise ValueError('Claude вже прочитав ці рядки')
+    claude_exe()  # is it installed
+    full = lambda r: {**(r['unit'] or {}), 'en': r['en']}; al = [full(r) for r in project_data(d)['rows']]
+    gl, many = TL.Glossary(first(d, 'glossary.md', 'work/glossary.md'), al, 1500), UNITS.senses(al)
+    parts_, cur, size = [], [], 0
+    for r in rows:
+        cur.append(r); size += len(r['en']) + len(r['uk'])
+        if len(cur) >= 80 or size > 14000: parts_.append(cur); cur, size = [], 0
+    if cur: parts_.append(cur)
+    st = REVIEW[pid] = {'on': True, 'stop': False, 'done': 0, 'total': len(rows), 'usd': 0, 'found': 0, 'failed': 0, 'error': ''}; lock = threading.Lock()
+    def one(part):
+        if st['stop'] or st['error']: return
+        try: found, cl = review_part(d, part, gl, many)
+        except (ValueError, KeyError, TypeError) as e:  # ValueError of ClaudeOnce: a limit, no login; of JSON: one bad answer
+            if str(e).startswith('Claude'): st['error'] = str(e)
+            else:
+                st['failed'] += len(part); st['row'] = st.get('row', 0) + 1
+                if st['row'] >= 3: st['error'] = 'Claude тричі поспіль відповів не так, як треба. Спробуйте пізніше'
+            return
+        with lock, SAVE_LOCK:
+            f = os.path.join(d, AI_FILE); x = jload(f, {}) or {}; seen, items = x.setdefault('seen', {}), x.setdefault('items', {})
+            for r in part: seen[r['id']] = crc(r['uk']); items.pop(r['id'], None)
+            items.update(found); PL.save(f, x); TL.log_usage(cl, d, 'review', part)
+            st['row'] = 0; st['done'] += len(part); st['usd'] += cl.usd; st['found'] += len(found)
+    def run():
+        try:
+            with ThreadPoolExecutor(3) as ex: list(ex.map(one, parts_))
+        except Exception as e: log_error('review'); st['error'] = f'{type(e).__name__}: {e}'
+        st['on'] = False
+    threading.Thread(target=run, daemon=True).start(); return review_info(p)
+
+
+def review_stop(body):
+    p = load_project(body.get('id', ''))
+    if p['id'] in REVIEW: REVIEW[p['id']]['stop'] = True
+    return review_info(p)
 
 
 def place(pd, key):
@@ -1127,7 +1273,7 @@ def variants(pd, forms, limit=8):
 
 def quality(pid):
     d = load_project(pid)['dir']; pd = project_data(d)
-    items, dict_ok = quality_items(d); seen = jload(os.path.join(d, CHECK_OK), {}) or {}
+    items, dict_ok = quality_items(d); items = ai_items(d) + items; seen = jload(os.path.join(d, CHECK_OK), {}) or {}
     res, counts = [], {k: 0 for k, _ in CHECKS}; shown = dict(counts)
     for x in sorted(items, key=lambda x: -len(x['ids'])):
         ok = seen.get(f'{x["kind"]}|{x["key"]}') == x['sum']
@@ -1138,8 +1284,9 @@ def quality(pid):
         rows = [pd['rows'][pd['index'][k]] for k in x['ids'][:6 if word else 4] if k in pd['index']]
         if rows: res.append({**{k: x[k] for k in ('kind', 'key', 'sum', 'label', 'note')}, 'n': len(x['ids']), 'ok': ok,
                              'rows': [{'id': r['id'], 'group': row_group(r), **dict(zip(('en', 'uk'), around(r['en'], r['uk'], word) if word else (r['en'][:300], r['uk'][:300])))} for r in rows],
+                             **({'fix': x['fix'], 'base': x['base']} if 'fix' in x else {}),
                              **({'forms': variants(pd, x['forms'])} if x.get('forms') and not ok else {})})
-    return {'kinds': [{'key': k, 'name': n, 'count': counts[k]} for k, n in CHECKS], 'items': res, 'dict': dict_ok}
+    return {'kinds': [{'key': k, 'name': n, 'count': counts[k]} for k, n in CHECKS], 'items': res, 'dict': dict_ok, 'ai': review_info(load_project(pid))}
 
 
 def tags_left(d):
@@ -1157,7 +1304,7 @@ def quality_prompt(body):
              'lines': [{'id': k, 'en': pd['rows'][pd['index'][k]]['en'], 'uk': pd['rows'][pd['index'][k]]['uk']} for k in x['ids'][:6] if k in pd['index']],
              **({'variants': variants(pd, x['forms'], 3)} if x.get('forms') else {}),  # with the context of each
              'lines_total': sum(map(len, x['forms'])) if x.get('forms') else len(x['ids'])}
-            for x in quality_items(d)[0] if x['kind'] == kind and seen.get(f'{kind}|{x["key"]}') != x['sum']]
+            for x in ai_items(d) + quality_items(d)[0] if x['kind'] == kind and seen.get(f'{kind}|{x["key"]}') != x['sum']]
     if not todo: raise ValueError('Тут уже немає зауважень')
     PL.save(os.path.join(d, 'check_todo.json'), todo)
     return {'prompt': f'Використай скіл ukrainizer для гри «{p["title"]}» (робоча тека {d}). У файлі check_todo.json — зауваження автоматичної перевірки '
@@ -1182,7 +1329,7 @@ def quality_ok(body):
 def check_text(body):
     p = load_project(body['id']); pd = project_data(p['dir']); key = str(body.get('k', '')); text = body.get('text', '')
     i = pd['index'].get(key); en = pd['rows'][i]['en'] if i is not None else ''
-    return {'problems': problems(en, text), 'rusisms': rusisms(text), 'spell': SPELL.check(text) if text.strip() else None,
+    return {'problems': problems(en, text), 'mech': GRAM.mechanics(en, text), 'rusisms': rusisms(text), 'spell': SPELL.check(text) if text.strip() else None,
             'dict': os.path.exists(VENV_PY)}
 
 
@@ -1199,8 +1346,9 @@ def parts(d):
     res = {}
     for key, inp, out in PARTS:
         ip = first(d, inp, 'work/' + inp); op = first(d, out, 'work/' + out)
-        ins = glob.glob(os.path.join(ip, '*.json')) if ip else []
-        outs = glob.glob(os.path.join(op, '*.json')) if op else []
+        own = lambda fs: [x for x in fs if not os.path.basename(x).startswith('bl')]  # bl*.json: the local model's, counted in lines (local_info)
+        ins = own(glob.glob(os.path.join(ip, '*.json'))) if ip else []
+        outs = own(glob.glob(os.path.join(op, '*.json'))) if op else []
         names = {os.path.basename(x) for x in ins}
         done = sum(1 for o in outs if os.path.basename(o) in names) if names else len(outs)
         res[key] = {'done': done, 'total': len(ins), 'last': max((os.path.getmtime(x) for x in ins + outs), default=0)}
@@ -1308,7 +1456,7 @@ def activity(pid):
         try: st_age = now - os.path.getmtime(os.path.join(d, 'status.json'))
         except OSError: pass
     ca = claude_activity(p)
-    file_last = max([v['last'] for v in pr.values()] + [dir_mtime(d, 'build', 'mod_test', 'fonts', 'extract', 'translation_uk.json',
+    file_last = max([v['last'] for v in pr.values()] + [dir_mtime(d, 'build', 'mod_test', 'fonts', 'extract', *([] if tr_path(d) and mtime(tr_path(d)) == MERGED.get(d) else ['translation_uk.json']),
                                                                   'work', 'glossary.md', 'release')])
     ages = [a for a in (ca and ca['age'], st_age, now - file_last if file_last else None) if a is not None]
     age = min(ages) if ages else None
@@ -1318,7 +1466,7 @@ def activity(pid):
     elif hs and (age is None or hs['age'] <= age + 5): live = False  # Claude said it stopped after the last file change
     a = {'live': live, 'age': age, 'agents_active': ca['agents_active'] if ca else 0, 'agents_total': ca['agents_total'] if ca else 0,
          'session': ca['session'] if ca else None, 'stage': None, 'label': '', 'done': None, 'total': None, 'note': '',
-         'claude': hs, 'term': term_running(p['id'])}
+         'claude': hs, 'term': term_running(p['id']), 'local': local_running(p['id'])}
     if isinstance(stj, dict) and st_age is not None and st_age < 1800 and stj.get('stage') not in (None, 'idle', 'done'):
         a.update(stage=stj['stage'], label=STAGE_LABEL.get(stj['stage']) or stj.get('label') or stj['stage'],  # Studio's own names win over Claude's label
                  done=stj.get('done'), total=stj.get('total'), note=stj.get('note') or '')
@@ -1340,7 +1488,7 @@ def activity(pid):
 
 def activity_full(pid):
     a, pr, p = activity(pid)
-    return {'activity': a, 'pipeline': pipeline(p, stats(p), pr, a), 'next': next_session(p), 'ver': data_version(p['dir'])}
+    return {'activity': a, 'pipeline': pipeline(p, stats(p), pr, a), 'next': next_session(p), 'local': local_info(p), 'ver': data_version(p['dir'])}
 
 
 def activity_all():
@@ -1349,7 +1497,7 @@ def activity_all():
         for d in project_dirs():
             try:
                 a, _, p = activity(os.path.basename(d))
-                res[os.path.basename(d)] = {k: a[k] for k in ('live', 'label', 'done', 'total', 'agents_active', 'age', 'stage', 'claude', 'term')}
+                res[os.path.basename(d)] = {k: a[k] for k in ('live', 'label', 'done', 'total', 'agents_active', 'age', 'stage', 'claude', 'term', 'local')}
                 res[os.path.basename(d)]['status'] = project_status(p)
             except Exception:
                 pass
@@ -1614,7 +1762,7 @@ def details(pid):
     return {'project': {k: v for k, v in p.items()}, 'stats': st, 'scan': scan, 'pipeline': pipeline(p, st, pr, act), 'images': images(p),
             'release': rel, 'build': build, 'source_words': src_words, 'activity': act, 'hotfix': hf, 'versions': vers, 'overview': ovw,
             'tags_left': tags_left(p['dir']), 'import': imp, 'health': {'bad': bad, 'prompt': health_prompt(p, bad)} if bad else None, 'received': received_prompt(p) if os.path.exists(os.path.join(p['dir'], RECEIVED)) else None,
-            'claude': start_prompt(p), 'next': next_session(p), 'ver': ver}
+            'claude': start_prompt(p), 'next': next_session(p), 'local': local_info(p), 'ver': ver}
 
 
 def start_prompt(p):
@@ -1642,18 +1790,242 @@ def create(body):
     return pid
 
 
+def to_bin(folder):
+    """A folder -> the Windows Recycle Bin."""
+    ps = ("Add-Type -AssemblyName Microsoft.VisualBasic;"
+          "[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($env:UK_TRASH,'OnlyErrorDialogs','SendToRecycleBin')")
+    subprocess.run(['powershell', '-NoProfile', '-Command', ps], capture_output=True, timeout=300, creationflags=0x08000000,
+                   env={**os.environ, 'UK_TRASH': folder})
+    if os.path.exists(folder): raise ValueError('Не вдалося перемістити теку в кошик — можливо, файл з неї відкрито в іншій програмі')
+
+
 def trash_project(body):
     """Move a project's work folder to the Windows Recycle Bin. The game itself is never touched."""
     p = load_project(body.get('id', ''))
     ca = claude_activity(p)
+    if local_running(p['id']): raise ValueError('Локальна модель зараз перекладає цей проєкт — спершу зупиніть її')
     if ca and ca['age'] < LIVE_SEC: raise ValueError('Claude зараз працює з цим проєктом — спершу завершіть сесію')
-    ps = ("Add-Type -AssemblyName Microsoft.VisualBasic;"
-          "[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($env:UK_TRASH,'OnlyErrorDialogs','SendToRecycleBin')")
-    subprocess.run(['powershell', '-NoProfile', '-Command', ps], capture_output=True, timeout=300, creationflags=0x08000000,
-                   env={**os.environ, 'UK_TRASH': p['dir']})
-    if os.path.exists(p['dir']): raise ValueError('Не вдалося перемістити теку в кошик — можливо, файл з неї відкрито в іншій програмі')
+    to_bin(p['dir'])
     _cache.clear()
     return {'ok': True}
+
+
+# ---------------------------------------------------------------- local model: translate_llm.py through Ollama, no Claude tokens
+RUNS = {}  # project id -> {proc, t, done0, log}; the program stops by itself when Studio is gone (--with-parent)
+MERGED = {}  # project folder -> change time of the translation_uk.json that Studio itself put together: not Claude's work
+OLLAMA = OLL.address()
+MODES = ('claude', 'mixed', 'local')
+
+
+def local_running(pid):
+    r = RUNS.get(pid); return bool(r and r['proc'].poll() is None)
+
+
+def local_work(d):
+    """The folder with units.json, when its lines have keys (old list formats are not for the pipeline)."""
+    up = os.path.join(d, 'units.json') if os.path.isfile(os.path.join(d, 'units.json')) else os.path.join(d, 'work', 'units.json')
+    def ok():
+        u = jload(up); return isinstance(u, list) and bool(u) and isinstance(u[0], dict) and 'key' in u[0]
+    return os.path.dirname(up) if os.path.isfile(up) and cached('lwork:' + d, mtime(up), ok) else None
+
+
+def local_info(p):
+    d, pid = p['dir'], p['id']; w = local_work(d); run = RUNS.get(pid); on = local_running(pid)
+    ins = glob.glob(os.path.join(w, 'batches', 'bl*.json')) if w else []; outs = glob.glob(os.path.join(w, 'out', 'bl*.json')) if w else []
+    done, total = cached('local:' + d, mtime(*ins, *outs), lambda: SESS.local_left(w)) if ins else (0, 0)
+    if on and (quiet := time.time() - mtime(run['log'])[0]) > STALL:  # every wait of translate_llm.py is shorter and prints a line
+        run['stalled'] = True; local_kill(run); on = False
+    mode = p.get('translator') if p.get('translator') in MODES else 'claude'; tp = tr_path(d); note = ''; left = None
+    if on and done > run['done0']: left = round((total - done) * (time.time() - run['t']) / (done - run['done0']))
+    if run and not on and not run.get('stopped'):
+        code = run['proc'].poll() if not run.get('stalled') else None
+        if run.get('stalled'): note = f'Переклад не відповідав {STALL // 60} хв, тож Studio його зупинила. Готове збережено, можна продовжити.'
+        if code == 2: note = f'Рядків, які модель не подолала: {total - done}. Спробуйте ще раз або виправте їх у редакторі.'
+        elif code: note = 'Переклад зупинився: ' + ((read_tail(run['log']) or ['невідома помилка'])[-1])[:300]
+    return {'mode': mode, 'model': p.get('llm_model') or '', 'ready': bool(w), 'done': done, 'total': total, 'running': on, 'left': left, 'note': note, 'warn': local_warn(run['log']) if on else '',
+            'merged': bool(outs and tp and os.path.getmtime(tp) >= max(map(os.path.getmtime, outs)))}
+
+
+STALL = 1200  # seconds without a line in the log
+
+
+def local_warn(log):
+    """What the running program says about the computer: «!! » for the whole run, «! » while it is the last line."""
+    t = read_tail(log, 400); last = t[-1] if t else ''
+    return last[2:] if last.startswith('! ') else next((x[3:] for x in reversed(t) if x.startswith('!! ')), '')
+
+
+def local_kill(run):
+    """Ask to stop (it unloads the model), then make it stop."""
+    try: run['proc'].stdin.close()
+    except OSError: pass
+    try: run['proc'].wait(8)
+    except subprocess.TimeoutExpired: run['proc'].kill(); run['proc'].wait(5); OLL.unload(run['model'], OLLAMA)
+
+
+def read_tail(path, n=5):
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f: return [x.strip() for x in f.read()[-4000:].splitlines() if x.strip()][-n:]
+    except OSError: return []
+
+
+LOCAL_JOB = {}  # installing Ollama / downloading a model: {on, text, share, error}
+
+
+def local_models():
+    """What this computer has for local translation (ollama_setup.py)."""
+    ms = OLL.models(OLLAMA); j = dict(LOCAL_JOB)
+    return {'ok': ms is not None, 'models': ms or [], 'program': bool(OLL.program()), 'gpu': cached('gpu', 0, OLL.graphics), 'job': j or None,
+            'gb': OLL.MODEL_GB + (0 if ms is not None or OLL.program() else OLL.APP_GB)}
+
+
+def local_install(_body):
+    """The user's button: install Ollama, start it, download a model — only what is missing."""
+    if LOCAL_JOB.get('on'): return local_models()
+    LOCAL_JOB.clear(); LOCAL_JOB.update(on=True, text='Готую…', share=None, error='')
+    def run():
+        try: OLL.install(lambda t, s: LOCAL_JOB.update(text=t, share=s), OLLAMA)
+        except RuntimeError as e: LOCAL_JOB['error'] = str(e)
+        except Exception as e: log_error('local_install'); LOCAL_JOB['error'] = f'{type(e).__name__}: {e}'
+        LOCAL_JOB['on'] = False
+    threading.Thread(target=run, daemon=True).start(); return local_models()
+
+
+LAST_ROW = [0, 0]  # local model on one line for the editor: how many now, when the last one ended
+
+
+def gpu_status():
+    """The graphics card while a local model works on it (and a little after a single line), else None."""
+    on = [x for x in list(RUNS) if local_running(x)]
+    if not on and not LAST_ROW[0] and time.time() - LAST_ROW[1] > 15: return None
+    g = cached('gpu_load', int(time.time() // 2), OLL.load)
+    return {**(g or {'name': ''}), 'project': on[0] if on else ''}
+
+
+def claude_busy(p):
+    h = hook_state(p); return term_running(p['id']) and bool(h) and h['state'] == 'working'
+
+
+def local_set(body):
+    p = load_project(body.get('id', '')); f = os.path.join(p['dir'], 'project.json'); raw = jload(f, {}) or {}
+    if local_running(p['id']): raise ValueError('Спершу зупиніть локальну модель')
+    if 'mode' in body:
+        if body['mode'] not in MODES: raise ValueError('Невідомий вибір')
+        raw['translator'] = body['mode']
+    if 'model' in body: raw['llm_model'] = str(body['model'])
+    PL.save(f, raw); return local_info(load_project(p['id']))
+
+
+def local_start(body):
+    """Translate batches/bl*.json; in «лише локально» the parts are made here too, so no Claude is needed for it."""
+    p = load_project(body.get('id', '')); d = p['dir']; w = local_work(d); i = local_info(p); have = local_models()
+    if i['running']: return i
+    if other := next((x for x in list(RUNS) if local_running(x)), None): raise ValueError(f'Відеокарта вже перекладає «{load_project(other)["title"]}». Дві гри одразу вона не потягне — дочекайтеся або зупиніть')
+    if shutil.disk_usage(d).free < 1 << 30: raise ValueError('На диску з проєктом менше ніж 1 ГБ — звільніть місце')
+    if i['mode'] == 'claude': raise ValueError('Спершу оберіть «Змішано» або «Лише локально»')
+    if not w: raise ValueError('Рядків гри ще немає: спершу аналіз')
+    if not have['ok']: raise ValueError('Ollama не запущено')
+    model = i['model'] or (have['models'] or [''])[0]
+    if model not in have['models']: raise ValueError(f'Моделі «{model}» немає в Ollama')
+    if not body.get('force') and (bad := OLL.obstacles(model, OLLAMA)): return {**i, 'ask': 'Зараз краще не починати: ' + '; '.join(bad) + '.'}
+    py = VENV_PY if os.path.exists(VENV_PY) else sys.executable
+    if not i['total']:
+        if i['mode'] == 'mixed': raise ValueError('Частини для локальної моделі підготує Claude в сесії «Глосарій і переклад»')
+        if claude_busy(p): raise ValueError('Claude зараз працює з цим проєктом — дочекайтеся, поки закінчить')
+        r = subprocess.run([py, '-I', os.path.join(SKILL, 'scripts', 'pipeline.py'), 'batches', w, '1', '--missing', '--by', 'local'], capture_output=True,
+                           encoding='utf-8', errors='replace', timeout=600, creationflags=0x08000000)
+        if r.returncode: raise ValueError('Не вдалося підготувати частини: ' + (r.stderr or r.stdout).strip()[-300:])
+        i = local_info(p)
+        if not i['total']: raise ValueError('Перекладати нічого: усі рядки вже мають переклад')
+    log = os.path.join(w, 'llm_log.txt')
+    with open(log, 'w', encoding='utf-8') as f:
+        proc = subprocess.Popen([py, '-I', os.path.join(SKILL, 'scripts', 'translate_llm.py'), 'run', w, '--model', model, '--only', 'bl*', '--url', OLLAMA, '--with-parent'],
+                                stdin=subprocess.PIPE, stdout=f, stderr=subprocess.STDOUT, creationflags=0x08000000)
+    RUNS[p['id']] = {'proc': proc, 't': time.time(), 'done0': i['done'], 'log': log, 'model': model}
+    return local_info(p)
+
+
+class ClaudeOnce:
+    """One answer of Claude Code without a session, tools, hooks or skills: cheap enough for a single line."""
+    by, model = 'claude', 'Claude'
+    def __init__(self): self.tin = self.tokens = self.seconds = self.wh = self.usd = 0
+
+    def ask(self, messages, keys=None, temperature=0):
+        argv = claude_exe() + ['-p', '--safe-mode', '--tools', '', '--no-session-persistence', '--model', 'opus', '--effort', 'low', '--output-format', 'json',
+                               '--system-prompt', 'You translate video games into Ukrainian. Answer with JSON only.']
+        t = time.time()
+        try:
+            r = subprocess.run(argv, input='\n\n'.join(m['content'] for m in messages), capture_output=True, encoding='utf-8', errors='replace',
+                               timeout=180, cwd=tempfile.gettempdir(), creationflags=0x08000000)
+        except subprocess.TimeoutExpired: raise ValueError('Claude не відповів за 3 хвилини') from None
+        try: d = json.loads(r.stdout)
+        except ValueError: d = {}
+        u = d.get('usage') or {}; self.seconds += time.time() - t; self.usd += d.get('total_cost_usd') or 0; self.tokens += u.get('output_tokens') or 0
+        self.tin += sum(u.get(k) or 0 for k in ('input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'))
+        if r.returncode or d.get('is_error') or not d.get('result'):
+            raise ValueError('Claude не відповів: ' + (str(d.get('result') or '') or (r.stderr or r.stdout).strip()[-300:] or f'код {r.returncode}'))
+        return d['result']
+
+
+def usage(pid):
+    """What the AI work started from Studio has taken: per model, from llm_usage.jsonl. Claude's sessions are counted apart (actual_sessions)."""
+    d = load_project(pid)['dir']; w = local_work(d) or d; res = {}
+    for f in {os.path.join(w, TL.LOG), os.path.join(d, TL.LOG)}:
+        if not os.path.exists(f): continue
+        with open(f, encoding='utf-8', errors='replace') as fh:
+            for line in fh:
+                try: x = json.loads(line); g = res.setdefault((x['by'], x['model']), {'by': x['by'], 'model': x['model'], 'lines': 0, 'words': 0, 'in': 0, 'out': 0, 'sec': 0, 'wh': 0, 'usd': 0, 'first': x['t'], 'last': 0})
+                except (ValueError, KeyError, TypeError): continue  # a line cut by a sudden stop
+                for k in ('lines', 'words', 'in', 'out', 'sec', 'wh', 'usd'): g[k] += x.get(k) or 0
+                g['first'] = min(g['first'], x['t']); g['last'] = max(g['last'], x['t'])
+    return sorted(res.values(), key=lambda g: -g['lines'])
+
+
+def ai_row(body):
+    """A translation of one line for the editor's field. Nothing is saved: the user reads it first."""
+    p = load_project(body.get('id', '')); d = p['dir']; pd = project_data(d); key = str(body.get('k')); i = pd['index'].get(key)
+    if i is None: raise KeyError(key)
+    r = pd['rows'][i]; u = {**(r['unit'] or {}), 'en': r['en']}
+    if not has_letters(r['en']): raise ValueError('У цьому рядку немає тексту для перекладу')
+    gp = first(d, 'glossary.md', 'work/glossary.md'); local = body.get('engine') == 'local'
+    full = lambda x: {**(x['unit'] or {}), 'en': x['en']}
+    many, gl = cached(f'ai:{d}:{local}', mtime(gp, units_path(d)), lambda: (UNITS.senses([full(x) for x in pd['rows']]), TL.Glossary(gp, [full(x) for x in pd['rows']], 2500 if local else 6000)))
+    x = {'id': key, 'en': r['en'], **{l: u[l] for l in REF_ORDER if u.get(l)}, **UNITS.context(u, many)}
+    before = [(b['en'], b['uk']) for b in pd['rows'][max(0, i - 3):i] if b['uk']]
+    if local:
+        ms = OLL.models(OLLAMA)
+        if not ms: raise ValueError('Локальної моделі немає або Ollama не запущено: «Огляд» → плитка «Переклад» → «Лише локально»')
+        model = p.get('llm_model') if p.get('llm_model') in ms else ms[0]; cl = TL.Client('ollama', model, url=OLLAMA)
+    else: model, cl = 'Claude', ClaudeOnce()
+    LAST_ROW[0] += local
+    try: uk, bad = TL.one(cl, x, gl, before, ('pl', 'cs') if local else REF_ORDER, 3 if local else 2)
+    except (SystemExit, TL.Quota, TL.Trouble) as e: raise ValueError(str(e)) from None  # translate_llm.py is a program: it ends with a text for the user
+    finally:
+        if local: LAST_ROW[0] -= 1; LAST_ROW[1] = time.time()
+        try: TL.log_usage(cl, local_work(d) or d, 'row', [x])
+        except OSError: pass
+    if uk is None: raise ValueError('ШІ не зміг перекласти рядок без помилок (' + ', '.join(bad) + '). Спробуйте ще раз або перекладіть вручну')
+    return {'uk': uk, 'by': re.sub(r'^hf\.co/[^/]+/|:[^:]*$', '', model) if local else model}
+
+
+def local_stop(body):
+    p = load_project(body.get('id', '')); r = RUNS.get(p['id'])
+    if r and r['proc'].poll() is None:
+        r['stopped'] = True; local_kill(r)
+    return local_info(p)
+
+
+def local_merge(body):
+    """out/ -> translation_uk.json by the pipeline itself (it keeps manual fixes and reviewers' edits and leaves a copy of the old file)."""
+    p = load_project(body.get('id', '')); w = local_work(p['dir'])
+    if local_running(p['id']) or claude_busy(p): raise ValueError('Зараз із перекладом працюють — дочекайтеся завершення')
+    if not w: raise ValueError('Рядків гри ще немає')
+    with SAVE_LOCK:
+        r = subprocess.run([VENV_PY if os.path.exists(VENV_PY) else sys.executable, '-I', os.path.join(SKILL, 'scripts', 'pipeline.py'), 'merge', w], capture_output=True,
+                           encoding='utf-8', errors='replace', timeout=600, creationflags=0x08000000)
+    if r.returncode: raise ValueError('Не вдалося зібрати переклад: ' + (r.stderr or r.stdout).strip()[-300:])
+    MERGED[p['dir']] = mtime(tr_path(p['dir']))
+    return local_info(p)
 
 
 def pick_folder(title='Оберіть теку з грою'):
@@ -1675,7 +2047,17 @@ def run_script(args, timeout=600):
 def estimate(pid, cx):
     p = load_project(pid); d = details(pid); w = d['source_words']
     if not w: return 'Обсяг тексту ще невідомий — Claude порахує його на етапі аналізу.'
-    return run_script([os.path.join(SKILL, 'scripts', 'cost_estimate.py'), 'estimate', str(w), '--complexity', cx])
+    args = [os.path.join(SKILL, 'scripts', 'cost_estimate.py'), 'estimate', str(w), '--complexity', cx]; mode = d['local']['mode']; note = ''
+    if mode != 'claude':
+        part = w
+        if mode == 'mixed':
+            us = [x for x in ({**(r['unit'] or {}), 'en': r['en']} for r in project_data(p['dir'])['rows'] if r['unit']) if x['en']]
+            talk = [UNITS.spoken(x, p.get('spoken')) for x in us]; whole = sum(words(x['en']) for x in us)
+            if us and any(talk) and not all(talk): part = round(w * sum(words(x['en']) for x, t in zip(us, talk) if not t) / max(1, whole))
+            else: part = w // 2; note = '\nЯку частину візьме локальна модель, ще не видно (це вирішить поділ рядків), тож узято половину.'
+        mine = [g for g in usage(pid) if g['by'] == 'local' and g['words'] > 300]
+        args += ['--local-words', str(part)] + (['--local-speed', f'{sum(g["words"] for g in mine) / sum(g["sec"] for g in mine):.2f}'] if mine else [])
+    return run_script(args) + note
 
 
 def actual_sessions(pid):
@@ -1790,11 +2172,17 @@ def brief(pid):
     mark = {'done': 'готово', 'active': 'зараз', 'partial': 'розпочато', 'todo': 'ще ні'}
     out = [f'# Стан проєкту за даними ЇҐЄ Studio, {time.strftime("%Y-%m-%d %H:%M")}',
            f'Гра «{p["title"]}», рушій {p.get("engine") or "?"}. Тека гри: {p.get("game_path") or "не вказано"}. Робоча тека: {p["dir"]}.',
+           *([] if os.path.normcase(ROOT) == os.path.normcase(r'D:\UKRAINIZER') else [f'Інструменти на цьому комп\'ютері лежать у {ROOT}: усюди, де в скілі стоїть D:\\UKRAINIZER, бери цей шлях.']),
            'Етапи: ' + '; '.join(s['name'] + ' — ' + (f'частин {s["done"]} з {s["total"]}' if s.get('total') else mark[s['state']])
                                   for s in d['pipeline']) + '.']
     if st['lines']: out.append(f'Перекладено рядків: {st["tr_lines"]} з {st["lines"]} ({st["tr_words"]} з {st["words"]} слів оригіналу).')
     if a.get('stage') and a.get('total') and a['done'] < a['total']:
         out.append(f'Незавершений етап: {a["label"]}, частин готово: {a["done"]} з {a["total"]}.')
+    lo = d['local']
+    if lo['mode'] != 'claude':
+        out.append(('Користувач обрав, хто перекладає: ' + ('діалоги й записки — Claude, решту — локальна модель' if lo['mode'] == 'mixed' else 'усе — локальна модель, без помічників-перекладачів'))
+                   + '. Як ділити й хто запускає — розділ «Локальна модель» у stages/2-translate.md.'
+                   + (f' Локальна модель переклала рядків: {lo["done"]} з {lo["total"]}{" (працює зараз)" if lo["running"] else ""}.' if lo['total'] else ''))
     im = d.get('import') or {}
     if im.get('sources') or im.get('lines'):
         out.append('Чужа готова локалізація: ' + (', '.join(f'{IMPORT_DIR}/{s["name"]}' + (f' (автор {s["author"]})' if s.get('author') else '')
@@ -1920,6 +2308,7 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/rows':
                 return self.send(200, rows_query(a('id'), a('q'), a('f', 'all'), a('g'), int(a('o', '0') or 0), min(int(a('n', '100') or 100), 500)))
             if u.path == '/api/quality': return self.send(200, quality(a('id')))
+            if u.path == '/api/review': return self.send(200, review_info(load_project(a('id'))))
             if u.path == '/api/row': return self.send(200, row_details(a('id'), a('k')))
             if u.path == '/api/games':
                 have = {os.path.normcase(load_project(os.path.basename(d)).get('game_path', '')) for d in project_dirs()}
@@ -1931,6 +2320,9 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/activity': return self.send(200, activity_full(a('id')))
             if u.path == '/api/activity_all': return self.send(200, activity_all())
             if u.path == '/api/estimate': return self.send(200, {'text': estimate(a('id'), a('cx', 'medium'))})
+            if u.path == '/api/gpu': return self.send(200, {'gpu': gpu_status()})
+            if u.path == '/api/local/models': return self.send(200, local_models())
+            if u.path == '/api/usage': return self.send(200, usage(a('id')))
             if u.path == '/api/actual': return self.send(200, actual_sessions(a('id')))
             if u.path == '/api/text':
                 p = load_project(a('id')); f = a('file')
@@ -1960,6 +2352,8 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/bye': client_bye(q.get('cid', [''])[0] or body.get('cid', '')); return self.send(200, {'ok': True})
             if u.path == '/api/create': return self.send(200, {'id': create(body)})
             if u.path == '/api/save': return self.send(*save_row(body))
+            if u.path == '/api/review/start': return self.send(200, review_start(body))
+            if u.path == '/api/review/stop': return self.send(200, review_stop(body))
             if u.path == '/api/quality/claude': return self.send(200, quality_prompt(body))
             if u.path == '/api/quality/ok': return self.send(200, quality_ok(body))
             if u.path == '/api/replace/find': return self.send(200, replace_find(body))
@@ -1971,11 +2365,15 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/term/input': term(body['id']).write(body.get('data', '')); return self.send(200, {'ok': True})
             if u.path == '/api/term/resize': term(body['id']).resize(body['cols'], body['rows']); return self.send(200, {'ok': True})
             if u.path == '/api/term/stop': term(body['id']).stop(); return self.send(200, {'ok': True})
+            if u.path == '/api/ai_row': return self.send(200, ai_row(body))
+            if u.path.startswith('/api/local/') and (fn := {'install': local_install, 'set': local_set, 'start': local_start, 'stop': local_stop, 'merge': local_merge}.get(u.path[11:])):
+                return self.send(200, fn(body))
             if u.path == '/api/hotfix': return self.send(200, hotfix_prompt(body))
             if u.path == '/api/pick_folder': return self.send(200, {'path': pick_folder()})
             if u.path == '/api/import/pick': return self.send(200, pick_import(body.get('kind')))
             if u.path == '/api/export': return self.send(200, export_project(body))
             if u.path == '/api/receive': return self.send(200, receive_project(body))
+            if u.path == '/api/import/remove': return self.send(200, remove_import(body))
             if u.path == '/api/import/add': return self.send(200, add_import(body))
             if u.path == '/api/open':
                 p = load_project(body['id']); d = p['dir']

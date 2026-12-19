@@ -7,6 +7,8 @@
 Format 1 — all files in the project's root, one shape each:
   project.json         {"format": 1, "name", "title", "game_path", "store", "appid", "engine", "created",
                         "mod_dir": where the mod is installed — relative to game_path, or %LOCALAPPDATA%/...,
+                        "translator": "claude" | "mixed" | "local" and "llm_model" — who translates, the user's choice in ЇҐЄ Studio,
+                        "spoken": regex of key / cat / ctx / file — which lines are dialogue (for "mixed"),
                         "build": the script that builds and installs the mod, e.g. "tools/build.py"}
   units.json           [{"key": "...", "en": "...", "pl"|"cs"|"ru": reference, ...context}]  — the original, in game order
   translation_uk.json  {"key": "українською"}      overrides.json  {"key": "українською"}  (manual fixes)

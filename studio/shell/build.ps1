@@ -25,6 +25,6 @@ if ((Test-Path $Exe) -and (Get-Item $Exe).LastWriteTime -ge (Get-Item $Src).Last
 Get-ChildItem $Bin -Filter 'StudioShell.exe.*.old' | Remove-Item -ErrorAction SilentlyContinue
 if (Test-Path $Exe) { Move-Item $Exe "$Exe.$(Get-Date -Format yyyyMMddHHmmss).old" }
 & $Csc /nologo /codepage:65001 /target:winexe /optimize+ "/out:$Exe" "/win32icon:$Here\studio.ico" "/win32manifest:$Here\app.manifest" `
-    /r:System.Windows.Forms.dll /r:System.Drawing.dll "/r:$Core" "/r:$Forms" $Src
+    /r:System.Windows.Forms.dll /r:System.Drawing.dll "/r:$Core" "/r:$Forms" $Src | Where-Object { $_ -match 'error' } | ForEach-Object { Write-Host $_ }
 if ($LASTEXITCODE -ne 0) { throw 'компіляція StudioShell.cs не вдалася' }
 'зібрано'

@@ -14,7 +14,8 @@ spylls==0.1.7
 fonttools==4.69.1
 # Обкладинки: cover.py, cover_styles/*.py.
 pillow==13.0.0
-numpy==2.5.5
+numpy==2.5.5; python_version >= '3.12'
+numpy==2.4.6; python_version < '3.12'
 
 # Unreal Engine: розшифрування pak з AES-ключем.
 pycryptodome==4.6.0
