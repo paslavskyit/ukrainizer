@@ -46,6 +46,7 @@ class Page:
         while time.time() < end:
             if self.js(f'!!({code})'): return
             time.sleep(0.1)
+        if os.environ.get('UITEST_DEBUG'): print('DEBUG', self.js(os.environ['UITEST_DEBUG']))
         raise AssertionError('не дочекалися: ' + what)
 
     def key(self, key, vk):
@@ -167,19 +168,31 @@ def test(pg, d):
     pg.wait("$('clbar').textContent.includes('Оплата: підписка')", 'ключ забуто'); assert 'ANTHROPIC_API_KEY' not in S.claude_env(), 'з підписки — без ключа'
     # other providers: the key is kept encrypted and never shown; the monthly limit counts every game and does not let a run start
     S.PROV_FILE = os.path.join(tempfile.mkdtemp(), 'providers.json'); gk = 'gsk_' + 'y' * 40 + 'QRST'; os.environ.pop('GROQ_API_KEY', None)
-    pg.js("setTab('cost')"); pg.wait("$('provcard')&&$('provcard').textContent.includes('Окрім Claude Code')", 'картка провайдерів')
-    pg.js("provOpen(null,'groq')"); pg.wait("$('m-prov').classList.contains('on')&&$('pv-key')", 'вікно провайдерів'); pg.shot('providers')
+    pg.js("setTab('cost')"); pg.wait("$('provcard')&&$('provcard').textContent.includes('Окрім агента')", 'картка провайдерів')
+    pg.js("provOpen(null,'groq')"); pg.wait("CUR===null&&$('provset')&&PSEL==='groq'&&$('pv-key')&&document.activeElement===$('pv-key')", 'налаштування Studio: Groq')
+    assert pg.js("!document.querySelector('.pcard.on')&&!!document.querySelector('.verrow button[aria-label^=\"Налаштування\"]')"), 'шестерня біля версії, проєкт не відкритий' 
+    for w in (1024, 1440):
+        pg.size(w); time.sleep(0.2); pg.shot(f'settings_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: «Налаштування» без горизонтальної прокрутки' 
     bad = json.loads(pg.js(A11Y)); assert not bad, f'провайдери: {bad}'
     pg.js(f"$('pv-key').value='{gk}';$('pv-model').value='llama-x';$('pv-bu').value='1';$('pv-pin').value='0,5';$('pv-pout').value='1';provSave($('prov-save'))")
     pg.wait("PROV&&PROV.providers.find(p=>p.name==='groq').key", 'ключ Groq збережено')
     assert gk not in open(S.PROV_FILE, encoding='utf-8').read() and S.prov_key('groq') == gk, 'ключ Groq зашифровано'
     assert gk not in pg.js("JSON.stringify(PROV)+document.body.innerHTML"), 'сторінка ключа Groq не бачить'
     g = S.prov_cfg('groq'); assert (g['model'], g['budget_usd'], g['price_in']) == ('llama-x', 1.0, 0.5), g
+    # who works here: the name that signs edits and spending (edits/<id>.jsonl, usage/<id>.jsonl)
+    S.PL.APPDATA = tempfile.mkdtemp(); pg.js("$('me-name').value='  Олена   Ткач ';meSave($('me-save'))")
+    pg.wait("$('me-name').value==='Олена Ткач'&&$('me-note').textContent===''", "ім'я збережено")
+    assert S.PL.me() == {'name': 'Олена Ткач', 'id': 'олена-ткач'}, S.PL.me()
+    # the provider told 14 models: all of them are in the list, not only those that look like the chosen one
+    raw = S.prov_raw(); raw['groq']['models'] = [f'llama-{i}' for i in range(14)]; S.PL.save(S.PROV_FILE, raw)
+    pg.js("provOpen(null,'groq')"); pg.wait("$('pv-model')&&$('pv-model').tagName==='SELECT'&&$('pv-model').options.length===16&&$('pv-model').value==='llama-x'", 'усі 14 моделей у списку')
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'список моделей: {bad}'
+    pg.js("$('pv-model').value='__other__';$('pv-model').dispatchEvent(new Event('change'))"); pg.wait("$('pv-model').tagName==='INPUT'&&document.activeElement===$('pv-model')", '«Інша модель…» — поле')
     ul = os.path.join(d, 'llm_usage.jsonl'); ul_was = open(ul, encoding='utf-8').read() if os.path.exists(ul) else None
     with open(ul, 'a', encoding='utf-8') as f:
         f.write(json.dumps({'t': round(time.time()), 'by': 'groq', 'model': 'llama-x', 'kind': 'batch', 'lines': 10, 'words': 50, 'in': 9000, 'out': 900,
                             'sec': 3, 'wh': 0, 'usd': 1.5, 'rl': {'remaining-requests': '13', 'remaining-tokens': '4000'}}) + '\n')
-    pg.js("closeM('m-prov');provLoad().then(provCard)")
+    pg.js("select('T_UA')"); pg.wait("CUR==='T_UA'&&DET", 'назад до гри'); pg.js("setTab('cost')")
     pg.wait("$('provcard').textContent.includes('$1,50 з $1,00')&&$('provcard').textContent.includes('13 запитів')&&$('provcard').querySelector('.bar i.over')", 'витрати й ліміт у картці')
     for w in (1024, 1440):
         pg.size(w); time.sleep(0.2); pg.shot(f'providers_card_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: «Витрати» без горизонтальної прокрутки'
@@ -190,6 +203,37 @@ def test(pg, d):
     pg.js("$('page').insertAdjacentHTML('afterbegin',localCard(DET,0.5))")  # the test game is translated: the card shows only while there is work
     pg.wait("$('loccard')&&$('loccard').textContent.includes('вичерпано')&&$('lprov').value==='groq'&&$('lmodel').value==='llama-x'", 'картка перекладача: Groq, ліміт')
     pg.shot('translator_card'); bad = json.loads(pg.js(A11Y)); assert not bad, f'картка перекладача: {bad}'
+    pg.js("setTab('settings')"); pg.wait("$('sprov')&&$('sprov').value==='groq'&&$('smodel').value==='llama-x'&&$('trset').textContent.includes('вичерпано')", '«Налаштування»: Groq, модель, ліміт')
+    pg.shot('settings_groq'); bad = json.loads(pg.js(A11Y)); assert not bad, f'налаштування: {bad}'
+    assert pg.js("document.querySelectorAll('#trset input[name=trmode]').length===3&&document.querySelector('#trset input[value=local]').checked&&!document.querySelector('#trset table')"), 'три варіанти списком, без таблиці'
+    pg.wait("[...document.querySelectorAll('#trset .trchip')].every(c=>/≈ \\$\\d|після аналізу/.test(c.textContent))", 'ціна біля кожного варіанта')
+    pg.js("document.querySelector('#trset input[value=claude]').click()"); pg.wait("DET.local.mode==='claude'&&$('sprov').disabled&&document.querySelector('#trset input[value=claude]').checked", 'режим ШІ з «Налаштувань»')
+    pg.js("document.querySelector('#trset input[value=mixed]').click()"); pg.wait("DET.local.mode==='mixed'&&!$('sprov').disabled&&!$('smodel').disabled", 'з «ШІ» назад: поля доступні')
+    pg.js("document.querySelector('#trset input[value=claude]').click()"); pg.wait("DET.local.mode==='claude'&&$('sprov').disabled", 'знову «ШІ»')
+    # the same with Ollama, whose list of models comes from Ollama itself
+    S.local_set({'id': 'T_UA', 'mode': 'claude', 'provider': 'ollama'}); pg.js("LOC=null;setTab('overview')"); pg.wait("DET.local&&DET.local.provider==='ollama'", 'Ollama')
+    pg.js("setTab('settings')"); pg.wait("document.querySelector('#trset input[value=claude]')&&document.querySelector('#trset input[value=claude]').checked", 'ШІ з Ollama')
+    pg.js("document.querySelector('#trset input[value=mixed]').click()"); pg.wait("DET.local.mode==='mixed'&&!$('sprov').disabled", 'Ollama: провайдер доступний')
+    pg.wait("$('smodel').disabled&&$('trset').textContent.includes('Перевірити ще раз')", 'Ollama без моделей: поле неактивне, є «Перевірити ще раз»')
+    was = Ollama.have; Ollama.have = ['fake:1b']; time.sleep(3.2)  # Ollama got a model after Studio asked: switching back asks again
+    pg.js("document.querySelector('#trset input[value=claude]').click()"); pg.wait("DET.local.mode==='claude'", 'ШІ')
+    pg.js("document.querySelector('#trset input[value=mixed]').click()"); pg.wait("DET.local.mode==='mixed'&&!$('sprov').disabled&&!$('smodel').disabled&&$('smodel').value==='fake:1b'", 'з «ШІ» назад: модель Ollama доступна')
+    pg.shot('trset_ollama_mixed'); Ollama.have = was
+    S.local_set({'id': 'T_UA', 'mode': 'claude', 'provider': 'ollama'}); pg.js("LOC=null")
+    for w in (1024, 1440):
+        pg.size(w); time.sleep(0.2); pg.shot(f'trset_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: картка перекладача без горизонтальної прокрутки' 
+    # «Що нового»: CHANGELOG.md as markdown, the three newest versions unfolded, the rest folded
+    pg.js("showMd('Що нового',APPI.changelog)"); pg.wait("$('m-text').classList.contains('on')&&$('t-body').querySelector('details')", 'що нового')
+    assert pg.js("[...$('t-body').querySelectorAll('details')].map(x=>x.open).join()").startswith('true,true,true,false'), 'розгорнуто три останні версії'
+    assert pg.js("!/^##|\\*\\*|^- /m.test($('t-body').innerText)&&$('t-body').querySelectorAll('li').length>10&&T_RAW===APPI.changelog"), 'markdown без сирих знаків, копіюється як є'
+    pg.shot('changelog'); bad = json.loads(pg.js(A11Y)); assert not bad, f'що нового: {bad}'; pg.js("closeM('m-text')")
+    # «Новий проєкт»: who translates is chosen right away; without a key the project opens on «Налаштування»
+    pg.js("openNew()"); pg.wait("$('m-new').classList.contains('on')&&$('g-prov').options.length>5", 'вибір перекладача в новому проєкті')
+    pg.js("$('g-mode').value='local';$('g-prov').value='openai';newTr()"); pg.wait("$('g-provw').style.visibility===''&&$('g-hint').textContent.includes('налаштування Studio')", 'підказка про ключ')
+    pg.shot('new_project'); bad = json.loads(pg.js(A11Y)); assert not bad, f'новий проєкт: {bad}'; pg.js("closeM('m-new')")
+    np = S.project_path(S.create({'game_path': d, 'name': 'Zz', 'title': 'Zz', 'translator': 'local', 'provider': 'openai'}))
+    assert S.load_project(os.path.basename(np)).get('llm_provider') == 'openai' and S.jload(os.path.join(np, S.PL.LOCAL))['translator'] == 'local' and 'translator' not in S.jload(os.path.join(np, 'project.json')), 'перекладач нового проєкту'
+    shutil.rmtree(np)
     S.local_set({'id': 'T_UA', 'mode': 'claude', 'provider': 'ollama'})
     if ul_was is None: os.remove(ul)
     else: open(ul, 'w', encoding='utf-8').write(ul_was)
@@ -201,7 +245,10 @@ def test(pg, d):
     pg.js(f'openImport();IMP=[{json.dumps(item)}];renderImp()'); pg.shot('receive')
     assert pg.js('$("imp-go").textContent.includes("Відкрити проєкт")&&!$("imp-go").disabled'), 'архів проєкту розпізнано'
     pg.js('impGo($("imp-go"))'); pg.wait("CUR==='T2_UA'&&DET&&DET.received&&$('page').textContent.includes('передав інший перекладач')", 'отриманий проєкт відкрито')
-    pg.shot('received'); pg.js("select('T_UA')"); pg.wait("DET&&DET.project.id==='T_UA'", 'назад')
+    pg.shot('received')
+    pg.js("select('T_UA')"); pg.wait("DET&&DET.project.id==='T_UA'", 'назад')
+    assert pg.js("PROJECTS[0].id") != 'T_UA', 'T_UA не перший у списку'  # else the next check proves nothing
+    pg.cmd('Page.reload'); time.sleep(0.5); pg.wait("typeof CUR!=='undefined'&&CUR==='T_UA'&&DET&&DET.project.id==='T_UA'", 'після перезапуску відкрито останній проєкт, а не перший')
 
     # keyboard: the list of lines is one Tab stop, arrows move and keep the cursor there, Enter goes to the translation
     pg.js("setTab('overview');setTab('editor')"); pg.wait("ED.row&&ED.rows.length===4&&document.activeElement===$('eduk')", 'редактор для клавіатури')
@@ -213,10 +260,13 @@ def test(pg, d):
     pg.js("setTab('overview')"); pg.wait("$('lmode')&&!$('loccard')", 'у перекладеній грі є вибір, а картки немає'); pg.shot('local_fin')
 
     # a local model: choose it, prepare the parts, translate, stop-safe progress, add to the translation (a made-up Ollama)
-    tr_was = open(tr, encoding='utf-8').read(); ov = os.path.join(d, 'overrides.json'); os.replace(ov, ov + '.off'); put(tr, {'a': 'Один\r\nДва'})
+    tr_was = open(tr, encoding='utf-8').read(); ov = os.path.join(d, S.PL.EDITS); os.replace(ov, ov + '.off'); put(tr, {'a': 'Один\r\nДва'})  # the editor's edits would win over the model's lines
     pg.js("setTab('strings');LOC=null;setTab('overview');refreshDetails()"); pg.wait("$('lmode')", 'картка «Хто перекладає»')
-    pg.js("$('lmode').value='local';$('lmode').dispatchEvent(new Event('change'))")
-    pg.wait("$('loccard')&&$('loccard').textContent.includes('Завантажити модель')", 'моделі ще немає'); pg.shot('local_none')
+    pg.wait("PROV&&[...$('lmode').options].some(o=>o.value==='mixed:ollama')", 'провайдери в «Перекладає»')
+    t = pg.js("[...$('lmode').options].map(o=>o.text).join('|')")
+    assert 'Ollama' in t.split('|') and 'Агент + Ollama' in t and 'Налаштувати…' in t and 'Локально' not in t, f'«Перекладає» називає провайдерів: {t}'
+    pg.js("$('lmode').value='local:ollama';$('lmode').dispatchEvent(new Event('change'))")
+    pg.wait("$('loccard')&&$('loccard').textContent.includes('Завантажити модель')&&$('lmode').value==='local:ollama'", 'моделі ще немає'); pg.shot('local_none')
     pg.js("[...document.querySelectorAll('#loccard button')].find(b=>b.textContent.includes('Завантажити')).click()")
     pg.wait("$('loccard')&&$('loccard').textContent.includes('1.0 з 4.0 ГБ · 25%')", 'прогрес завантаження'); pg.shot('local_pull')
     pg.wait("$('lmodel')&&$('lmodel').value==='fake:1b'&&$('loccard').textContent.includes('Почати переклад')", 'модель з Ollama'); pg.shot('local_ready')
@@ -234,7 +284,11 @@ def test(pg, d):
     pg.js("[...document.querySelectorAll('#loccard button')].find(b=>b.textContent.includes('Додати')).click()"); pg.wait('DET.local.merged', 'додано в переклад', 30)
     with open(tr, encoding='utf-8') as f: x = json.load(f); assert x['b'] == 'Переклад' and 'v' not in x and x['a'] == 'Один\r\nДва', x
     # the editor: one line through the AI goes into the field, unsaved; the rest of the translation can be started from here too
-    pg.js("ED=edNew();setTab('editor')"); pg.wait("$('edinfo').textContent.includes('Продовжити ШІ-переклад')", 'запуск перекладу з редактора')
+    pg.js("ED=edNew();setTab('editor')"); pg.wait("$('edinfo').textContent.includes('Продовжити: Ollama')&&$('edinfo').textContent.includes('Перекласти все з ШІ')", 'запуск перекладу з редактора: провайдер і агент')
+    pg.shot('editor_todo'); bad = json.loads(pg.js(A11Y)); assert not bad, f'банер перекладу: {bad}'
+    assert pg.js("todoPrompt(3).includes('рядків без українського тексту')&&todoPrompt(3).includes('--missing')&&todoPrompt(3).includes('не чіпай')"), 'запит агентові'
+    pg.js("setTab('strings')"); pg.wait("$('page').textContent.includes('Перекласти все з ШІ')", '«Прогрес»: той самий банер'); pg.shot('strings_todo')
+    pg.js("setTab('editor')"); pg.wait("$('edinfo')&&$('edinfo').textContent.includes('Перекласти все з ШІ')", 'назад у редактор')
     pg.js("edOpen('b')"); pg.wait("ED.row&&ED.row.id==='b'&&$('eduk')", 'рядок b')
     ai = "[...document.querySelectorAll('.ep-act button')].find(b=>b.textContent.includes('Локальна'))"
     pg.js(ai + ".click()"); pg.wait("$('eduk').value==='Один рядок'&&edDirty()", 'переклад рядка з ШІ'); pg.shot('editor_ai')

@@ -29,7 +29,7 @@ model does not answer, 6 the money limit is reached (yours or the provider's bal
 A local run looks after the computer: it pauses when the card is hot or memory runs out, gives up when the model hangs or answers
 rubbish, keeps Windows from falling asleep, and takes the model out of the card when it ends, however it ends.
 Keys are read only from the environment (see `providers`). Free cloud tiers may train on what you send.
-Every request goes to llm_usage.jsonl with its tokens, dollars and the rate limits the provider reported (ЇҐЄ Studio, «Витрати»).
+Every request goes to usage/<member>.jsonl (PL.me(); older projects have one llm_usage.jsonl) with its tokens, dollars and the rate limits the provider reported (ЇҐЄ Studio, «Витрати»).
 """
 import ctypes, fnmatch, glob, json, os, re, sys, threading, time, urllib.error, urllib.request
 
@@ -77,7 +77,11 @@ def guard():
         nap(5)
 
 
-LOG = 'llm_usage.jsonl'  # in the project's folder: what every request cost (ЇҐЄ Studio, «Витрати»)
+LOG = 'llm_usage.jsonl'  # older projects: one file for everyone (read by ЇҐЄ Studio, no longer written)
+USAGE = 'usage'  # usage/<member>.jsonl in the project's folder: what every request of this person cost (ЇҐЄ Studio, «Витрати»)
+
+
+def usage_path(work): return os.path.join(work, USAGE, PL.me()['id'] + '.jsonl')
 
 
 def log_usage(cl, work, kind, rows):
@@ -89,7 +93,8 @@ def log_usage(cl, work, kind, rows):
            'in': tin, 'out': out, 'sec': round(sec, 1), 'wh': round(wh, 3), 'usd': round(usd, 5)}
     if getattr(cl, 'limits', None): row['rl'] = cl.limits  # what the provider said about its limits in the last answer
     if getattr(cl, 'price', 1) is None and (tin or out) and not usd: row['unpriced'] = True
-    with open(os.path.join(work, LOG), 'a', encoding='utf-8') as f: f.write(json.dumps(row, ensure_ascii=False) + '\n')
+    os.makedirs(os.path.join(work, USAGE), exist_ok=True)
+    with open(usage_path(work), 'a', encoding='utf-8') as f: f.write(json.dumps(row, ensure_ascii=False) + '\n')
 
 
 class Watts:
@@ -186,9 +191,9 @@ class Client:
     def spend(self):
         """Before every request: stop once the run has used what it may."""
         if self.budget_usd is not None and self.usd >= self.budget_usd:
-            raise Budget(f'Досягнуто ліміту витрат: ${self.usd:.2f} з дозволених ${self.budget_usd:.2f}. Підніміть ліміт у «Витрати» → «Провайдери й ліміти» або продовжіть наступного місяця')
+            raise Budget(f'Досягнуто ліміту витрат: ${self.usd:.2f} з дозволених ${self.budget_usd:.2f}. Підніміть ліміт у налаштуваннях ЇҐЄ Studio або продовжіть наступного місяця')
         if self.budget_tokens is not None and self.tin + self.tokens >= self.budget_tokens:
-            raise Budget(f'Досягнуто ліміту токенів: {self.tin + self.tokens} з дозволених {self.budget_tokens}. Підніміть ліміт у «Витрати» → «Провайдери й ліміти»')
+            raise Budget(f'Досягнуто ліміту токенів: {self.tin + self.tokens} з дозволених {self.budget_tokens}. Підніміть ліміт у налаштуваннях ЇҐЄ Studio')
 
     def cost(self, tin, out, reported=None):
         """Dollars of one answer: what the provider says it cost, else tokens × price; an unknown price counts as 0 (marked in the log)."""
@@ -214,9 +219,9 @@ class Client:
                 elif e.code >= 500: wait = 5 * (n + 1)
                 else: sys.exit(f'{self.url}: {err}')
             except (urllib.error.URLError, OSError) as e:
-                err = str(e); wait = 3 * (n + 1)
+                err = PV.CATALOG[self.name].get('down') or PV.unreachable(self.url, e); wait = 3 * (n + 1)
             time.sleep(wait)
-        sys.exit(f'{self.url}: {err}')
+        sys.exit(f'{PV.CATALOG[self.name]["title"]}: {err}')
 
     def local_post(self, body):
         """A local request with one second chance: a hung or crashed model is thrown out of the card and loaded anew."""
@@ -255,7 +260,7 @@ class Client:
         except (A.EnforcedSpendLimitReachedError, A.ContractSpendLimitReachedError, A.PaymentRequiredError) as e:  # before RateLimitError: they are its kind
             raise Budget(f'Anthropic: досягнуто ліміту витрат організації ({e.message}). Підніміть його в platform.claude.com → Limits') from None
         except A.RateLimitError as e: self.limits = rate_limits(e.response.headers) or self.limits; raise Quota(e.message) from None
-        except A.AuthenticationError: sys.exit('Anthropic: ключ API не підходить. Перевірте його у «Витрати» → «Провайдери й ліміти»')
+        except A.AuthenticationError: sys.exit('Anthropic: ключ API не підходить. Перевірте його у налаштуваннях ЇҐЄ Studio')
         except A.PermissionDeniedError as e: sys.exit(f'Anthropic: ключ не має доступу ({e.message})')
         except A.NotFoundError: sys.exit(f'Anthropic: моделі «{self.model}» немає')
         except A.BadRequestError as e:

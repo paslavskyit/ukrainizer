@@ -18,6 +18,7 @@ CATALOG = {
     'ollama': {'title': 'Ollama', 'kind': 'local', 'api': 'ollama', 'url': OS_.address(), 'env': None,
                'note': 'Модель на вашій відеокарті. Безкоштовно, але слабше за хмарні моделі, особливо в діалогах.'},
     'lmstudio': {'title': 'LM Studio', 'kind': 'local', 'api': 'openai', 'url': 'http://127.0.0.1:1234/v1', 'env': None,
+                 'down': 'LM Studio не відповідає: відкрийте LM Studio й увімкніть сервер (вкладка Developer → Start Server), тоді натисніть «Перевірити» ще раз',
                  'note': 'Інша програма для моделей на вашому комп\'ютері. Увімкніть у ній сервер (Developer → Start Server).'},
     'anthropic': {'title': 'Anthropic API (Claude)', 'kind': 'cloud', 'api': 'anthropic', 'url': 'https://api.anthropic.com', 'env': 'ANTHROPIC_API_KEY',
                   'keys': 'platform.claude.com → API keys', 'billing': 'platform.claude.com → Billing', 'model': 'claude-opus-5-5',
@@ -79,7 +80,17 @@ def _get(url, key=None, timeout=20):
         if e.code in (401, 403): raise ValueError('Ключ не підходить (сервер відповів ' + str(e.code) + ')') from None
         raise ValueError(f'Сервер відповів {e.code}: {text}') from None
     except (urllib.error.URLError, OSError, ValueError) as e:
-        raise ValueError(f'Немає зв\'язку з {url.split("/")[2] if "//" in url else url}: {getattr(e, "reason", e)}') from None
+        raise ValueError(unreachable(url, e)) from None
+
+
+def unreachable(url, e):
+    """A plain sentence for a server that does not answer (instead of «[WinError 10061] …»)."""
+    host = url.split('/')[2] if '//' in url else url; why = getattr(e, 'reason', e)
+    if isinstance(why, ConnectionRefusedError) or '10061' in str(why) or 'refused' in str(why).lower():
+        local = host.startswith(('127.', 'localhost'))
+        return f'Сервер {host} не відповідає' + (': програма з моделлю на цьому комп\'ютері не запущена або в ній вимкнено сервер' if local else '')
+    if 'timed out' in str(why): return f'Сервер {host} не відповів вчасно. Перевірте інтернет і спробуйте ще раз'
+    return f'Немає зв\'язку з {host}. Перевірте інтернет і адресу сервера ({why})'
 
 
 def anthropic_client(key, **kw):
@@ -101,7 +112,11 @@ def models(name, key=None, url=None):
         except anthropic.AuthenticationError: raise ValueError('Ключ не підходить') from None
         except anthropic.APIError as e: raise ValueError(f'Anthropic: {getattr(e, "message", e)}') from None
     if not url: raise ValueError('Спершу вкажіть адресу сервера')
-    d = _get(url + '/models', key); ids, prices = [], {}
+    try: d = _get(url + '/models', key)
+    except ValueError as e:
+        if c.get('down') and 'не відповідає' in str(e): raise ValueError(c['down']) from None
+        raise
+    ids, prices = [], {}
     for m in (d.get('data') if isinstance(d, dict) else d) or []:
         mid = m.get('id') if isinstance(m, dict) else None
         if not mid: continue

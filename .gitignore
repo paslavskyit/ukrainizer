@@ -16,6 +16,7 @@
 !/tools/
 !/site/
 !/CHANGELOG.md
+!/ROADMAP.md
 !/CLAUDE.md
 !/.claude/
 /.claude/*

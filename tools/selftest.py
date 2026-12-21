@@ -28,23 +28,41 @@ with tempfile.TemporaryDirectory() as tmp:
     put(os.path.join(d, 'out', 'b01.json'), [{'id': 'a', 'uk': 'Відкрити {0}'}, {'id': 'b', 'uk': 'Закрити'}])  # 'c' пропущено
     pipe('merge', d)
 
+    me = S.PL.me()['id']; jd = os.path.join(d, S.PL.EDITS)
     code, _ = S.save_row({'id': 'T_UA', 'k': 'b', 'uk': 'Зачинити'})
-    assert code == 200 and get(tr)['b'] == 'Зачинити' and get(ov) == {'b': 'Зачинити'}, 'правка Studio (dict)'
+    assert code == 200 and get(tr)['b'] == 'Зачинити' and not os.path.exists(ov), 'правка Studio (dict) — не в overrides.json'
+    assert [(x['id'], x['new'], x['old'], x['src'], x['who']) for x in S.PL.journal(d)] == [('b', 'Зачинити', 'Закрити', 'studio', me)], 'правка Studio — у журнал учасника'
+    assert os.listdir(jd) == [me + '.jsonl'] and S.edits_log(d)['b'][0]['new'] == 'Зачинити', 'журнал edits/<учасник>.jsonl'
 
     broken = '{"b": "Зачинити",}'
     open(ov, 'w', encoding='utf-8').write(broken)
     code, _ = S.save_row({'id': 'T_UA', 'k': 'a', 'uk': 'Відчинити {0}'})
-    assert code == 500 and open(ov, encoding='utf-8').read() == broken, 'пошкоджений overrides.json не перезаписується'
+    assert code == 200 and open(ov, encoding='utf-8').read() == broken and get(tr)['a'] == 'Відчинити {0}', 'пошкоджений overrides.json Studio не чіпає'
+    os.remove(ov)
 
-    put(ov, {'b': 'Зачинити'})
     pipe('merge', d)
-    assert get(tr)['b'] == 'Зачинити', 'merge зберігає ручні правки'
+    assert (get(tr)['a'], get(tr)['b']) == ('Відчинити {0}', 'Зачинити'), 'merge накладає журнал правок'
     open(os.path.join(d, 'rules.py'), 'w', encoding='utf-8').write("import re\nRULES = [(re.compile('Зачинити'), 'Закрити')]\n")
     pipe('apply', d)
     assert get(tr)['b'] == 'Зачинити', 'ручна правка сильніша за rules.py'
-    put(ov, [{'id': 'b', 'uk': 'Причинити', 'why': ''}])
+    put(ov, [{'id': 'b', 'uk': 'Причинити', 'why': ''}, {'id': 'c', 'uk': 'Чекати', 'why': ''}])
     pipe('apply', d)
-    assert get(tr)['b'] == 'Причинити', 'apply читає overrides.json у вигляді списку'
+    assert (get(tr)['b'], get(tr)['c']) == ('Зачинити', 'Чекати'), 'apply читає overrides.json у вигляді списку, журнал сильніший'
+    # two people, one game: each writes only their own journal; the latest edit of a line wins, whoever made it
+    t0 = S.PL.journal(d)[-1]['ts']
+    with open(os.path.join(jd, 'olena.jsonl'), 'w', encoding='utf-8') as f:
+        f.write(json.dumps({'ts': t0 + 0.01, 'id': 'b', 'new': 'Причинити', 'old': 'Зачинити', 'by': 'Олена', 'src': 'studio'}, ensure_ascii=False) + '\n{"ts": 1, "id": "a", "new": "Давнє"}\n{"обрізано')
+    pipe('merge', d)
+    assert (get(tr)['a'], get(tr)['b']) == ('Відчинити {0}', 'Причинити'), 'остання правка рядка перемагає, давня чужа — ні'
+    assert S.row_details('T_UA', 'b')['history'][-1]['stage'] == 'Правка: Олена', 'в історії рядка видно, чия правка'
+    fx = os.path.join(tmp, 'fix.json'); put(fx, [{'id': 'c', 'uk': 'Зачекати'}, {'id': 'a', 'uk': 'Без змінної'}, {'id': 'zz', 'uk': 'x'}])
+    r = subprocess.run([sys.executable, '-I', PIPE, 'fix', d, fx, '--why', 'глосарій'], capture_output=True, encoding='utf-8', errors='replace')
+    assert r.returncode == 1 and 'REFUSED 2' in r.stdout and get(tr)['c'] == 'Зачекати', ('fix: зламане відкинуто, решта — у журнал і переклад', r.stdout, r.stderr)
+    assert S.PL.journal(d)[-1]['src'] == 'claude' and 'c' not in S.edits_log(d) and S.overrides_map(d)['c']['uk'] == 'Зачекати', 'виправлення ШІ — не «ваша правка»'
+    p0 = get(os.path.join(d, 'project.json')); S.local_set({'id': 'T_UA', 'mode': 'local', 'provider': 'groq'})
+    assert get(os.path.join(d, 'project.json')) == p0 and get(os.path.join(d, S.PL.LOCAL))['llm_provider'] == 'groq' and S.load_project('T_UA')['translator'] == 'local', 'вибір перекладача — у local.json'
+    assert not S.portable(S.PL.LOCAL) and S.portable('edits/olena.jsonl') and S.portable('usage/olena.jsonl'), 'local.json не передається, журнали — так'
+    shutil.rmtree(jd); os.remove(os.path.join(d, S.PL.LOCAL)); os.remove(ov); pipe('merge', d)
     # reviewer edits (editors -> proofreaders -> gender) survive a re-merge, in stage and natural file order
     put(ov, {})
     for sub in ('review_out', 'proof_out'): os.makedirs(os.path.join(d, sub), exist_ok=True)
@@ -138,12 +156,13 @@ with tempfile.TemporaryDirectory() as tmp:
 
     put(tr, [{'id': 'a', 'en': 'Open {0}', 'uk': 'Відкрити {0}'}, {'id': 'b', 'en': 'Close', 'uk': 'Причинити'}])
     code, _ = S.save_row({'id': 'T_UA', 'k': 'b', 'uk': 'Зачинити'})
-    assert code == 200 and get(tr)[1]['uk'] == 'Зачинити' and get(ov)[0]['uk'] == 'Зачинити', 'правка Studio (list)'
+    assert code == 200 and get(tr)[1]['uk'] == 'Зачинити' and S.PL.journal(d)[-1]['new'] == 'Зачинити', 'правка Studio (list)'
 
     # the format of new games: a good project passes, every kind of mistake is named, an older project is left alone
     import project as PJ
     gid = S.create({'game_path': tmp, 'name': 'Fresh', 'title': 'Нова'}); gd = os.path.join(tmp, S.GAMES, gid)
     assert get(os.path.join(gd, 'project.json'))['format'] == 1 and S.PROJ.check(gd) == [], 'новий проєкт — формат 1'
+    assert 'game_path' not in get(os.path.join(gd, 'project.json')) and PJ.load(gd)['game_path'] == tmp and S.load_project(gid)['game_path'] == tmp, 'тека гри — у local.json'
     put(os.path.join(gd, 'units.json'), [{'key': 'a', 'en': 'Open {0}'}, {'key': 'b', 'en': 'Close'}]); os.makedirs(os.path.join(gd, 'out'))
     pipe('batches', gd, '1'); put(os.path.join(gd, 'out', 'b01.json'), [{'id': 'a', 'uk': 'Відкрити {0}'}, {'id': 'b', 'uk': 'Закрити'}]); pipe('merge', gd)
     assert S.save_row({'id': gid, 'k': 'b', 'uk': 'Зачинити'})[0] == 200 and S.PROJ.check(gd) == [], 'конвеєр і Studio лишають формат 1'
@@ -155,7 +174,9 @@ with tempfile.TemporaryDirectory() as tmp:
     for part in ('overrides.json: має бути таблиця', 'zzz', 'work/units.json', 'out/b02.json пошкоджений', 'D:/Steam/Game'): assert part in bad, (part, bad)
     r = subprocess.run([sys.executable, '-I', PIPE, 'merge', gd], capture_output=True, encoding='utf-8', errors='replace')
     assert r.returncode and 'Traceback' not in r.stderr, 'пошкоджений файл зупиняє merge зрозумілим повідомленням'
-    p_ = get(os.path.join(gd, 'project.json')); p_.update(game_path='C:/G', mod_dir='Mods/ua'); put(os.path.join(gd, 'project.json'), p_)
+    p_ = get(os.path.join(gd, 'project.json')); p_.update(game_path='D:/Other', mod_dir='Mods/ua'); put(os.path.join(gd, 'project.json'), p_)
+    subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(PIPE), 'project.py'), 'set', gd, 'game_path', 'C:/G'], capture_output=True)
+    assert get(os.path.join(gd, 'project.json'))['game_path'] == 'D:/Other' and get(os.path.join(gd, S.PL.LOCAL))['game_path'] == 'C:/G', 'project.py set game_path -> local.json'
     assert PJ.load(gd)['mod_dir'] == os.path.normpath('C:/G/Mods/ua'), 'повний шлях мода'
     assert PJ.check(d) == [], 'старий проєкт не перевіряється'
     shutil.rmtree(gd)
@@ -311,7 +332,7 @@ with tempfile.TemporaryDirectory() as tmp:
     rows = [{'id': 'a', 'en': 'Open {0}', 'ru': 'Открыть'}, {'id': 'b', 'en': ' One\r\nTwo ', 'pl': 'Raz'}, {'id': 'c', 'en': 'Bad <b>'}]
     cl = TL.Client('ollama', 'x', url=f'http://127.0.0.1:{srv.server_port}'); gl = TL.Glossary(md, rows, 2500)
     bad = TL.translate(cl, rows, out, gl, work=tmp)
-    x = [json.loads(l) for l in open(os.path.join(tmp, TL.LOG), encoding='utf-8')]
+    x = [json.loads(l) for l in open(TL.usage_path(tmp), encoding='utf-8')]
     assert len(x) == 1 and (x[0]['by'], x[0]['lines'], x[0]['words'], x[0]['out']) == ('local', 2, 4, 5 * len(FakeLLM.asked)) and x[0]['sec'] >= 0, ('журнал витрат', x)
     assert get(out) == [{'id': 'a', 'uk': 'Відкрити {0}'}, {'id': 'b', 'uk': ' Раз\r\nДва '}] and [k for k, _ in bad] == ['c'], 'translate_llm: повтор, краї, зламаний рядок не записано'
     assert 'похмурий' in FakeLLM.asked[0] and '| Open |' in FakeLLM.asked[0] and 'Sword' not in FakeLLM.asked[0] and '"ref": "Raz"' in FakeLLM.asked[0] and 'Открыть' not in FakeLLM.asked[0], 'translate_llm: глосарій і довідка'
@@ -345,7 +366,7 @@ with tempfile.TemporaryDirectory() as tmp:
     try: TL.translate(cl, rows, out, gl, size=2, work=tmp); assert False, 'бюджет'
     except TL.Budget as e: assert '$0.00' in str(e) or 'ліміту витрат' in str(e), e
     assert len(get(out)) == 4 and abs(cl.usd - 0.004) < 1e-9, ('бюджет: два запити по $0.002, третій не пішов', cl.usd, get(out))
-    x = [json.loads(l) for l in open(os.path.join(tmp, TL.LOG), encoding='utf-8')]
+    x = [json.loads(l) for l in open(TL.usage_path(tmp), encoding='utf-8')]
     assert x[-1]['by'] == 'custom' and x[-1]['usd'] == 0.002 and x[-1]['rl'] == {'remaining-tokens': '5000', 'reset-requests': '2s'}, ('журнал: ціна й ліміти', x[-1])
     cl = TL.Client('openrouter', 'm', url=url, key='k'); FakeAPI.mode = 'cost'; FakeAPI.bodies.clear(); TL.translate(cl, rows, out, gl, size=2)
     assert cl.usd == 0.25 and FakeAPI.bodies[0]['usage'] == {'include': True}, 'OpenRouter: ціну каже сам'
@@ -386,7 +407,7 @@ if _sdk:
         srv = HTTPServer(('127.0.0.1', 0), FakeClaude); threading.Thread(target=srv.serve_forever, daemon=True).start(); url = f'http://127.0.0.1:{srv.server_port}'
         rows = [{'id': f'r{i}', 'en': f'Word {i}'} for i in range(4)]; gl = TL.Glossary(None, rows, 0); out = os.path.join(tmp, 'b.json')
         cl = TL.Client('anthropic', 'claude-sonnet-5-5', url=url, key='sk-ant-test'); assert TL.translate(cl, rows, out, gl, work=tmp) == [] and len(get(out)) == 4, 'Anthropic: переклад'
-        q = FakeClaude.bodies[-1]; x = [json.loads(l) for l in open(os.path.join(tmp, TL.LOG), encoding='utf-8')][-1]
+        q = FakeClaude.bodies[-1]; x = [json.loads(l) for l in open(TL.usage_path(tmp), encoding='utf-8')][-1]
         assert q['output_config'] == {'effort': 'low'} and 'temperature' not in q and q['system'].startswith('Ти —'), ('Anthropic: запит', q)
         assert abs(cl.usd - (2000 * 2 + 200 * 10) / 1e6) < 1e-12 and x['by'] == 'anthropic' and x['rl'] == {'tokens-remaining': '79000'}, ('Anthropic: ціна й ліміти', cl.usd, x)
         FakeClaude.mode = 'broke'; os.remove(out)

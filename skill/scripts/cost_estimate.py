@@ -32,6 +32,8 @@ Calibrated on real sessions (Claude Opus 5.5, full cycle incl. release; API-equi
   The Mound 25.9k words, medium, 14 agents -> $70   (UE5.6 locres, all fonts replaced; translation 5 Fable + coordinator parts; no release yet)
   Reshine    5.9k words, simple, 10 agents  -> $22   (UE5.8 locres, fonts OK; one stage = one session; estimate was $49:
                                               coordinator $9 vs 14, glossary audit $1.2 vs 8.2, translation $7 vs 15.4)
+  SILENT HILL f 56.9k words, medium, 26 agents -> $83 (UE5.4 IoStore locres, font swapped to the game's PT Sans Narrow;
+                                              estimate was $91 — within range, no change)
   -> since Reshine: the glossary audit scales with words, simple coordinator lowered (one stage = one session).
 Per-agent overhead (reading guides/glossary, scripts, checks) dominates; words matter less than agent count and
 technical complexity. Accuracy: roughly ±35%. Add new projects' `actual` numbers here to recalibrate.
@@ -161,13 +163,13 @@ def estimate():
     print(f'Діапазон: ${lo:.0f}–{hi:.0f}. Токенів ≈ {fmt_tok(total_tok)}, з них {toks[1] / total_tok:.0%} — дешеве читання з кешу; '
           f'згенеровано ≈ {fmt_tok(toks[2])}')
     if local and other:
-        print(f'{other}: ≈ ${other_usd:.2f} справжніх грошей з його балансу (у РАЗОМ не входить). Економія на перекладачах Claude: ≈ ${saved:.0f}.\n'
+        print(f'{other}: ≈ ${other_usd:.2f} справжніх грошей з його балансу (у РАЗОМ не входить). Економія на перекладачах основного ШІ: ≈ ${saved:.0f}.\n'
               'Редактура такого перекладу може забрати більше, ніж тут пораховано.')
     elif local:
         t = f'{sec / 3600:.1f} год'.replace('.', ',') if sec > 5400 else f'{max(1, round(sec / 60))} хв'
         print(f'Локальна модель: ≈ {t} роботи відеокарти' + (' (за швидкістю на цьому комп\'ютері)' if speed else ' (на слабшій карті довше)') + f'. Економія на перекладі: ≈ ${saved:.0f}.\n'
               'Редактура локального перекладу може забрати більше, ніж тут пораховано.')
-    print('Це API-еквівалент. На підписці Claude окремо не списується, але витрачає ліміти використання:')
+    print('Це API-еквівалент. На підписці окремо не списується, але витрачає ліміти використання:')
     print_quota(tot, lo, hi, fable)
 
 

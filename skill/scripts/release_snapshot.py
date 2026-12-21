@@ -104,6 +104,8 @@ def diff(old, new):
 
 
 def user_edits_since(d, ts):
+    """Lines people changed in ЇҐЄ Studio after ts: the old studio_edits.jsonl and everyone's journal edits/*.jsonl
+    (Claude's fixes through pipeline.py fix are not people's edits)."""
     keys = set()
     p = os.path.join(d, EDITS_LOG)
     if os.path.exists(p):
@@ -111,6 +113,11 @@ def user_edits_since(d, ts):
             try: e = json.loads(line)
             except ValueError: continue
             if e.get('ts', 0) > ts: keys.add(str(e.get('id')))
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path: sys.path.insert(0, here)
+    import pipeline as PL
+    tp = tr_path(d)
+    keys |= {e['id'] for e in PL.journal(os.path.dirname(tp) if tp else d) if e['ts'] > ts and e.get('src') != 'claude'}
     return keys
 
 

@@ -28,9 +28,13 @@ Work dir layout (WORK = folder with units.json):
   python -I pipeline.py qa        <WORK>                     # regenerate qa.json = [{id,en,<refs>,uk}] for qa_check.py / rusisms.py
   python -I pipeline.py split     <WORK> <prefix> <N> [--fields id,en,pl,ru,uk] [--min-words 3] [--gendered]
                                                              # review/proof/gender files <prefix>/<prefix>N.json from current text
+  python -I pipeline.py fix       <WORK> <fixes.json> [--why "..."] [--force]  # [{"id", "uk"[, "why"]}] -> edits/<you>.jsonl and
+                                                             # translation_uk.json: manual / coordinator fixes (overrides.json is read, not written)
 
-translation_uk.json is the MASTER after merge (keep backups). overrides.json = manual / coordinator / user fixes,
-always applied last; rules.py (optional) = RULES = [(compiled_regex, replacement), ...] applied to every value.
+translation_uk.json is the MASTER after merge (keep backups). Manual / coordinator / user fixes are applied last:
+overrides.json (older projects, read only), then edits/<member>.jsonl of every member in time order (`fix`, ЇҐЄ Studio's
+editor) — one file per person, so people working on one game never write the same file. rules.py (optional) =
+RULES = [(compiled_regex, replacement), ...] applied to every value.
 Review outputs are lists of {"id","uk","why"}; edits that break placeholders / newline count / edge spaces are rejected.
 merge re-applies every reviewer file in stage order (REVIEW_DIRS; files inside a folder in numeric order: proof2 before
 proof10), so re-merging never loses editors', proofreaders' or gender checkers' work (it used to keep only overrides).
@@ -151,9 +155,12 @@ def lint(work, rows):
 
 
 def overrides(work):
-    """overrides.json as {key: uk}: a dict, or a list of {id|key, uk[, why]} (ЇҐЄ Studio keeps the project's format)."""
+    """The last word on lines: overrides.json ({key: uk}, or a list of {id|key, uk[, why]}), then every member's journal
+    edits/*.jsonl in time order — the latest edit of a line wins."""
     ov = load(os.path.join(work, 'overrides.json'), {})
-    return {str(x.get('id', x.get('key'))): x['uk'] for x in ov} if isinstance(ov, list) else ov
+    ov = {str(x.get('id', x.get('key'))): x['uk'] for x in ov} if isinstance(ov, list) else dict(ov or {})
+    for x in journal(work): ov[x['id']] = x['new']
+    return ov
 
 
 def weight(x): return len(x['en'].split()) + 3
@@ -232,8 +239,66 @@ def problems(en, uk):
 
 
 def passport(work):
-    """project.json of the project (WORK may be its work/ folder)."""
-    return next((x for d in (work, os.path.dirname(os.path.abspath(work))) if isinstance(x := load(os.path.join(d, 'project.json')), dict)), {})
+    """project.json of the project (WORK may be its work/ folder) with this computer's local.json over it."""
+    for d in (work, os.path.dirname(os.path.abspath(work))):
+        if isinstance(x := load(os.path.join(d, 'project.json')), dict): return with_local(x, d)
+    return {}
+
+
+# ---- one game, several people (ROADMAP.md): what belongs to this computer, who is working here, whose edit is whose
+APPDATA = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'YiGeYe')  # ЇҐЄ Studio's settings of this Windows user
+LOCAL = 'local.json'  # next to project.json: this computer's part of the passport, never handed to anyone
+LOCAL_KEYS = ('game_path', 'translator', 'llm_provider', 'llm_model')
+EDITS = 'edits'  # edits/<member>.jsonl next to translation_uk.json
+
+
+def soft(p):
+    """A small settings file, or {} when it is missing or broken (ЇҐЄ Studio reads these too: no sys.exit here)."""
+    try:
+        with open(p, encoding='utf-8-sig') as f: x = json.load(f)
+    except (OSError, ValueError): return {}
+    return x if isinstance(x, dict) else {}
+
+
+def with_local(p, d):
+    """The passport with local.json of folder d over it (only LOCAL_KEYS)."""
+    loc = soft(os.path.join(d, LOCAL))
+    return {**p, **{k: loc[k] for k in LOCAL_KEYS if k in loc}}
+
+
+def member_id(name):
+    """A name -> the part of a file name: letters, digits, dashes (Cyrillic stays)."""
+    s = re.sub(r'[^\w-]+', '-', str(name).strip().lower()).strip('-_')[:40]
+    return s + '-1' if re.fullmatch(r'(con|prn|aux|nul|com\d|lpt\d)', s) else s or 'me'
+
+
+def me():
+    """Who works at this computer: {'name', 'id'} — the name typed in ЇҐЄ Studio's settings, else the Windows user."""
+    name = str(soft(os.path.join(APPDATA, 'me.json')).get('name') or os.environ.get('USERNAME') or 'me').strip()[:60]
+    return {'name': name, 'id': member_id(name)}
+
+
+def journal(work):
+    """Every member's edits, oldest first: [{t, ts, id, new, old?, why?, by, src, who}] (who = the file's member id)."""
+    rows = []
+    for f in sorted(glob.glob(os.path.join(work, EDITS, '*.jsonl'))):
+        who = os.path.splitext(os.path.basename(f))[0]
+        with open(f, encoding='utf-8', errors='replace') as fh:
+            for line in fh:
+                try: x = json.loads(line)
+                except ValueError: continue  # a line cut by a sudden stop
+                if isinstance(x, dict) and x.get('id') is not None and isinstance(x.get('new'), str):
+                    rows.append({**x, 'id': str(x['id']), 'who': who, 'ts': x.get('ts') if isinstance(x.get('ts'), (int, float)) else 0})
+    rows.sort(key=lambda x: x['ts'])
+    return rows
+
+
+def add_edits(work, rows, src='studio'):
+    """Append [{id, new[, old][, why]}] to this computer's member journal; src: studio (the editor) | claude (`fix`)."""
+    m = me(); t = time.time(); os.makedirs(os.path.join(work, EDITS), exist_ok=True)
+    head = {'t': time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(t)), 'ts': t, 'by': m['name'], 'src': src}
+    with open(os.path.join(work, EDITS, m['id'] + '.jsonl'), 'a', encoding='utf-8') as f:
+        f.writelines(json.dumps({**head, **r}, ensure_ascii=False) + '\n' for r in rows)
 
 
 def share(units, by, pattern):
@@ -291,8 +356,26 @@ def write_qa(work, units, tr):
     save(os.path.join(work, 'qa.json'), [{'id': u['key'], 'en': u['en'], **{l: u.get(l, '') for l in rf}, 'uk': tr.get(u['key'], '')} for u in units])
 
 
+def fix(work, units, src, why, force=False):
+    """Manual fixes [{"id", "uk"[, "why"]}] -> this member's journal + translation_uk.json; broken lines are refused."""
+    en = {u['key']: u['en'] for u in units}; tr = load(os.path.join(work, 'translation_uk.json'), {})
+    if not isinstance(tr, dict): return 'translation_uk.json не є таблицею «ключ → текст» — виправте спершу її'
+    rows, bad = [], []
+    for x in load(src, []) or []:
+        k, v = str(x.get('id', x.get('key'))), x.get('uk')
+        if k not in en or not isinstance(v, str): bad.append(f'{k}: немає в units.json' if k not in en else f'{k}: немає «uk»'); continue
+        if (pr := problems(en[k], v)) and not force: bad.append(f'{k}: {", ".join(pr)}'); continue
+        if tr.get(k) != v: rows.append({'id': k, 'new': v, 'old': tr.get(k, ''), **({'why': x.get('why') or why} if x.get('why') or why else {})})
+    if rows:
+        add_edits(work, rows, 'claude')
+        for r in rows: tr[r['id']] = r['new']
+        save(os.path.join(work, 'translation_uk.json'), tr); write_qa(work, units, tr)
+    print(f'fixed {len(rows)} -> {EDITS}/{me()["id"]}.jsonl' + (f' | REFUSED {len(bad)}:\n  ' + '\n  '.join(bad) if bad else ''))
+    return 1 if bad else 0
+
+
 def main():
-    if len(sys.argv) < 3 or sys.argv[1] not in ('batches', 'merge', 'apply', 'qa', 'split', 'check'):
+    if len(sys.argv) < 3 or sys.argv[1] not in ('batches', 'merge', 'apply', 'qa', 'split', 'check', 'fix'):
         print(__doc__); return
     cmd, work = sys.argv[1], sys.argv[2]
     U = os.path.join(work, 'units.json'); TR = os.path.join(work, 'translation_uk.json')
@@ -305,6 +388,7 @@ def main():
         if any(x.startswith('units.json') or 'пошкоджений' in x for x in bad): sys.exit('Спершу виправте це.')
     if cmd == 'check': sys.exit(check(work, sys.argv[3]))
     units = load(U); rf = ref_langs(units)
+    if cmd == 'fix': why, force = opt('--why') or '', flag('--force'); sys.exit(fix(work, units, sys.argv[3], why, force))
     if cmd == 'batches':
         print('reference localizations:', ', '.join(rf) or 'NONE', '' if 'pl' in rf or not rf else '(no Polish — fallback)')
         by = opt('--by') or passport(work).get('translator') or 'claude'; pattern = opt('--spoken') or passport(work).get('spoken')

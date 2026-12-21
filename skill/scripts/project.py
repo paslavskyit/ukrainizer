@@ -7,11 +7,14 @@
 Format 1 — all files in the project's root, one shape each:
   project.json         {"format": 1, "name", "title", "game_path", "store", "appid", "engine", "created",
                         "mod_dir": where the mod is installed — relative to game_path, or %LOCALAPPDATA%/...,
-                        "translator": "claude" | "mixed" | "local" and "llm_model" — who translates, the user's choice in ЇҐЄ Studio,
+                        "translator": "claude" | "mixed" | "local", "llm_provider" (providers.py; none = ollama) and "llm_model" — who translates, the user's choice in ЇҐЄ Studio,
                         "spoken": regex of key / cat / ctx / file — which lines are dialogue (for "mixed"),
                         "build": the script that builds and installs the mod, e.g. "tools/build.py"}
+  local.json           {"game_path", "translator", "llm_provider", "llm_model"} — this computer's part of the passport (LOCAL_KEYS):
+                        wins over project.json, `set` writes these fields here, it is never handed to anyone else
   units.json           [{"key": "...", "en": "...", "pl"|"cs"|"ru": reference, ...context}]  — the original, in game order
-  translation_uk.json  {"key": "українською"}      overrides.json  {"key": "українською"}  (manual fixes)
+  translation_uk.json  {"key": "українською"}      overrides.json  {"key": "українською"}  (older manual fixes, read only)
+  edits/<member>.jsonl {"t", "ts", "id", "new", "old", "why", "by", "src"} per line — manual fixes, one file per person
   out/ review_out/ proof_out/ gender_out/ *.json   [{"id": key, "uk": "...", "why": "..."}]
 
 Scripts of a game never contain paths of this computer. tools/*.py of a project in <repo>/games/<Name>_UA/ begin with:
@@ -23,6 +26,9 @@ Scripts of a game never contain paths of this computer. tools/*.py of a project 
 Projects without "format" are older: they work as they are and are neither checked nor converted.
 """
 import glob, json, os, re, sys
+
+if (_here := os.path.dirname(os.path.abspath(__file__))) not in sys.path: sys.path.insert(0, _here)
+import pipeline as PL  # noqa: E402  (the same folder: python -I does not add it)
 
 FORMAT = 1
 ROWS = ('out', 'review_out', 'proof_out', 'gender_out')
@@ -47,8 +53,8 @@ def is_new(work):
 
 
 def load(work):
-    """The passport with paths ready to use."""
-    p = read(os.path.join(work, 'project.json')); m = os.path.expandvars(str(p.get('mod_dir') or ''))
+    """The passport (local.json over project.json) with paths ready to use."""
+    p = PL.with_local(read(os.path.join(work, 'project.json')), work); m = os.path.expandvars(str(p.get('mod_dir') or ''))
     p['dir'] = os.path.abspath(work)
     if m: p['mod_dir'] = os.path.normpath(m if os.path.isabs(m) else os.path.join(p['game_path'], m))
     return p
@@ -62,6 +68,7 @@ def check(work):
     except (OSError, ValueError): return ['project.json пошкоджений — його не вдається прочитати']
     if not isinstance(p, dict): return ['project.json має неправильний вигляд']
     if 'format' not in p: return []
+    p = PL.with_local(p, work)
     if p['format'] != FORMAT: return [f'project.json: невідомий формат {p["format"]!r} — оновіть ЇҐЄ Studio']
 
     def get(name, kind, what):
@@ -76,7 +83,7 @@ def check(work):
     for k in ('title', 'game_path'):
         if not isinstance(p.get(k), str) or not p[k].strip(): bad.append(f'project.json: не вказано «{k}»')
     if isinstance(p.get('game_path'), str) and p['game_path'].strip() and not os.path.isdir(p['game_path']):
-        bad.append(f'Теки гри немає: {p["game_path"]}')
+        bad.append(f'Теки гри немає: {p["game_path"]} — вкажіть свою: project.py set <WORK> game_path "<тека>" (піде в local.json)')
     m, b = str(p.get('mod_dir') or ''), str(p.get('build') or '')
     if m and (re.match(r'[A-Za-z]:|[\\/]', m) or '..' in re.split(r'[\\/]', m)):
         bad.append('project.json: «mod_dir» має бути відносно теки гри або починатися з %LOCALAPPDATA%')
@@ -91,6 +98,7 @@ def check(work):
         else:
             keys = {u['key'] for u in units}
             if len(keys) < len(units): bad.append(f'units.json: ключі повторюються ({len(units) - len(keys)})')
+    get(PL.LOCAL, dict, 'таблиця полів цього комп\'ютера')
     for name in ('translation_uk.json', 'overrides.json'):
         t = get(name, dict, 'таблиця «ключ → текст»')
         if t is None: continue
@@ -131,7 +139,8 @@ def main():
                    'appid': opt(a, '--appid'), 'engine': opt(a, '--engine'), 'created': time.strftime('%Y-%m-%d'), 'mod_dir': '', 'build': ''})
     elif cmd == 'set':
         if len(a) != 4: print(__doc__); return
-        p = read(pj); p[a[2]] = int(a[3]) if a[2] in ('words_en', 'format') else a[3]; write(pj, p)
+        f = os.path.join(work, PL.LOCAL) if a[2] in PL.LOCAL_KEYS else pj  # this computer's fields go to local.json
+        p = (read(f) if os.path.exists(f) else {}) if f != pj else read(pj); p[a[2]] = int(a[3]) if a[2] in ('words_en', 'format') else a[3]; write(f, p)
     if not os.path.exists(pj): sys.exit('project.json немає')
     bad = check(work); print('\n'.join('XX ' + x for x in bad) if bad else 'OK' if is_new(work) else 'OK (старий проєкт: формат не перевіряється)')
     sys.exit(1 if bad and cmd == 'check' else 0)
