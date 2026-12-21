@@ -2,7 +2,7 @@
 
 Запуск:  python -I tools\\selftest.py      Код виходу 0 і «OK» — усе гаразд; інакше AssertionError з назвою випадку.
 """
-import shutil, json, os, subprocess, sys, tempfile
+import shutil, json, os, subprocess, sys, tempfile, time
 sys.dont_write_bytecode = True
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'studio'))
@@ -503,6 +503,24 @@ with tempfile.TemporaryDirectory() as tmp:
     assert sorted(x for x in os.listdir(P_('batches')) if x.count('.') == 1) == ['b02.json'] and ids('batches/b02.json') == ['itm_2'], '--missing: нова частина не затирає готової'
     put(P_('out/b02.json'), [{'id': 'itm_2', 'uk': 'Старий щит'}]); pipe('merge', w); assert list(get(P_('translation_uk.json')).values()) == ['Хто там уночі?', 'Іржавий меч', 'Старий щит'], 'merge: обидва перекладачі'
     os.remove(P_('out/b02.json')); pipe('merge', w); assert get(P_('translation_uk.json'))['itm_2'] == 'Старий щит', 'merge не губить рядка, якого немає в частинах'
+
+# the task board: a translator's part is done only with every line; someone's fresh claim is not taken; an old one is free again
+with tempfile.TemporaryDirectory() as w:
+    TK = S.TK; me = S.PL.me()['id']
+    for f in ('batches', 'out', 'review', TK.CLAIMS): os.makedirs(os.path.join(w, f))
+    put(os.path.join(w, 'units.json'), [{'key': 'a', 'en': 'A'}])
+    for n in (1, 2, 3, 4): put(os.path.join(w, 'batches', f'b0{n}.json'), [{'id': f'k{n}', 'en': 'Two words'}, {'id': f'x{n}', 'en': 'One'}])
+    put(os.path.join(w, 'batches', 'bl01.json'), [{'id': 'm', 'en': 'M'}])
+    put(os.path.join(w, 'out', 'b01.json'), [{'id': 'k1', 'uk': 'Два слова'}, {'id': 'x1', 'uk': 'Одне'}]); put(os.path.join(w, 'out', 'b02.json'), [{'id': 'k2', 'uk': 'Два'}])
+    put(os.path.join(w, TK.CLAIMS, 'b03.json'), {'who': 'olena', 'by': 'Олена', 't': time.time()})
+    put(os.path.join(w, TK.CLAIMS, 'b04.json'), {'who': 'olena', 'by': 'Олена', 't': time.time() - TK.STALE - 60})
+    st = {p['id']: p['state'] for p in TK.part_map(w).values()}
+    assert st == {'b01': 'done', 'b02': 'partial', 'b03': 'taken', 'b04': 'free', 'bl01': 'model'}, st
+    assert next(s_ for s_ in TK.board(w) if s_['key'] == 'review')['wait'] == 'Переклад', 'редактура чекає на переклад'
+    got, bad = TK.take(w, ['b03', 'bl01', 'b01']); assert not got and set(bad) == {'b03', 'bl01', 'b01'}, bad
+    got, _ = TK.take_next(w, 'translate'); assert got == ['b02', 'b04'] and TK.part_map(w)['b04']['mine'], got
+    assert [p['id'] for p in TK.mine(w)] == ['b02', 'b04'] and TK.drop(w, ['b03'])[1] and TK.drop(w, ['b02'])[0] == ['b02'], 'віддати можна лише своє'
+    assert TK.take(w, ['b03'], force=True)[0] == ['b03'] and S.PL.soft(os.path.join(w, TK.CLAIMS, 'b03.json'))['who'] == me, '--force забирає чуже'
 
 assert R.next_version('1.9') == '1.10' and R.next_major('1.3') == '2.0', 'номери версій'
 assert [v for v, _ in S.changelog_sections('## 0.2.0 — x\n- b\n\n## 0.1.0 — y\n')] == ['0.2.0', '0.1.0'], 'CHANGELOG.md'

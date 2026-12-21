@@ -204,6 +204,16 @@ textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(74,141,255,.25
 .banner.warn{background:var(--amber-bg);border-color:var(--amber-line)}.banner.blue{background:var(--blue-bg);border-color:var(--blue-line)}.banner button{margin-left:auto}
 .chip2{font-size:12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1px 7px;overflow-wrap:anywhere}.ep-ctx{display:flex;flex-wrap:wrap;gap:5px}
 button.mini{height:24px;font-size:12px;padding:0 7px}
+.tkrow{padding:9px 0;border-top:1px solid var(--line)}.tkrow:first-of-type{border-top:none;padding-top:2px}
+.tkh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}.tkh button{margin-left:auto}
+.tkparts{display:flex;flex-wrap:wrap;gap:5px}
+button.tk{height:24px;min-width:0;padding:0 8px;font-size:12px;border-radius:6px;background:var(--panel2);border:1px solid var(--line2);color:var(--text2);font-variant-numeric:tabular-nums}
+button.tk.done{background:var(--green-bg);border-color:transparent;color:var(--green-text)}
+button.tk.taken{background:var(--blue-bg);border-color:var(--blue-line);color:var(--blue-text)}
+button.tk.taken.mine{background:var(--blue);border-color:var(--blue);color:var(--text)}
+button.tk.partial{background:var(--amber-bg);border-color:var(--amber-line);color:var(--amber-text)}
+button.tk.model{background:transparent;border-style:dashed;color:var(--muted)}
+.tklegend{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}.tklegend span{display:inline-flex;align-items:center;gap:5px}.tklegend i{width:10px;height:10px;border-radius:3px;display:inline-block;border:1px solid var(--line2)}
 tr.grp{cursor:pointer}tr.grp:hover td{background:var(--hover)}
 aside{display:flex;flex-direction:column}#side{flex:1 0 auto}
 .appver{display:flex;flex-direction:column;gap:6px;padding:10px 2px 2px;border-top:1px solid var(--line);margin-top:8px}.appver button{justify-content:center}.appver .ghost{color:var(--muted)}.verrow{display:flex;align-items:center;justify-content:center;gap:2px}.verrow .iconly{flex:none}
@@ -252,6 +262,7 @@ button.imgbtn{display:block;width:100%;height:auto;padding:0;border:0;background
 
 <div class="modal" id="m-text" role="dialog" aria-modal="true" aria-labelledby="t-title"><div class="dlg"><div class="hd"><h2 id="t-title"></h2><button onclick="copy(T_RAW)"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>Скопіювати</button><button class="ghost iconly" onclick="closeM('m-text')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="bd"><div id="t-body"></div></div></div></div>
+<div class="modal" id="m-task" role="dialog" aria-modal="true" aria-labelledby="m-task-h"><div class="dlg" style="width:min(480px,94vw)"><div class="hd"><h2 id="m-task-h"></h2><button class="ghost iconly" onclick="closeM('m-task')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="bd" id="tk-body"></div><div class="ft" id="tk-ft"></div></div></div>
 <div class="modal" id="m-close" role="dialog" aria-modal="true" aria-labelledby="m-close-h"><div class="dlg" style="width:min(460px,94vw)"><div class="hd"><h2 id="m-close-h">Закрити ЇҐЄ Studio?</h2></div><div class="bd" id="c-body"></div><div class="ft"><button id="c-stay" onclick="closeM('m-close')">Залишитися</button><button class="danger" onclick="studioClose()">Закрити Studio</button></div></div></div>
 <div class="modal" id="m-imp" role="dialog" aria-modal="true" aria-labelledby="m-imp-h"><div class="dlg" style="width:min(660px,94vw)"><div class="hd"><h2 id="m-imp-h">Готовий переклад або проєкт</h2><button class="ghost iconly" onclick="closeM('m-imp')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="bd"><p style="margin:0 0 6px"><b>Проєкт Studio</b> від іншого перекладача (архів <span style="font-family:Consolas,monospace">…_UA_дата.zip</span>) відкриється як новий проєкт, і ви продовжите роботу своїм ШІ.</p>
@@ -642,9 +653,44 @@ let sTimer;function renderStrings(){const st=DET.stats,stg=st.stages,trp=st.word
   <div class="card"><h2>Слів (англ.)</h2><div class="big">${st.has_source?fmt(st.words):"—"}</div><div class="muted small">українською: ${fmt(st.uk_words)}</div></div>
   <div class="card"><h2>Перекладено</h2><div class="big">${pct(trp)}</div>${bar(trp)}<div class="muted small" style="margin-top:4px">${fmt(st.tr_lines)} рядків · ${fmt(st.tr_words)} слів</div></div>
   <div class="card"><h2>Перевірки</h2>${sline("Літературна редактура",stg.edit,"edit")}${sline("Коректура",stg.proof,"proof")}${sline("Рід персонажів",stg.gender,"gender")}</div></div>
+ ${tasksCard()}
  <div class="card"><div class="rowflex" style="margin-bottom:7px"><h2 style="margin:0;margin-right:auto">Розділи гри</h2><button class="primary" onclick="edGo('')">${I.edit}Відкрити редактор</button></div>
   <table><tr><th>Розділ <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">— клік відкриває його в редакторі</span></th><th class="num">Рядків</th><th class="num">Слів</th><th style="width:34%">Перекладено</th></tr>
   ${st.groups.map(g=>{const x=g.words?g.tr_words/g.words:0,real=g.name!=="Інше";return `<tr class="${real?"grp":""}" ${real?`onclick="edGo(${esc(JSON.stringify(g.name))})"`:""}><td>${real?`<button class="rowlink" title="Відкрити в редакторі">${esc(g.name)}</button>`:esc(g.name)}</td><td class="num">${fmt(g.lines)}</td><td class="num">${fmt(g.words)}</td><td><div class="rowflex">${bar(x).replace('class="bar"','class="bar" style="flex:1"')}<span class="small muted">${pct(x)}</span></div></td></tr>`}).join("")}</table></div>`);}
+
+/* «Завдання»: every part of every stage — done, someone's, free. Parts you take are yours: your agent does only them,
+   the rest stays for the others (skill/scripts/tasks.py, claims/<part>.json) */
+const TKS={done:"готово",taken:"у роботі",partial:"почато й покинуто — вільна",free:"вільна",model:"перекладає модель (картка в «Огляді»)"};
+const tkFind=id=>(DET.tasks||[]).flatMap(s=>s.parts).find(p=>p.id===id);
+const tkTitle=p=>`${fmt(p.lines)} ${plural(p.lines,"рядок","рядки","рядків")} · ${fmt(p.words)} ${plural(p.words,"слово","слова","слів")} · `+(p.state==="taken"?(p.mine?"у роботі у вас":`у роботі: ${p.by}`):TKS[p.state])+(p.stale?` (брав(-ла) ${p.by})`:"");
+function tasksCard(){const b=DET.tasks;if(!b||!b.some(s=>s.parts.length))return"";
+ const w1=b.find(s=>!s.parts.length&&s.wait);  // only the nearest stage that waits: the ones after it wait for it anyway
+ const rows=b.filter(s=>s.parts.length||s===w1).map(s=>{const n=k=>s.parts.filter(p=>p.state===k).length,free=n("free")+n("partial"),mine=s.parts.filter(p=>p.mine&&p.state!=="done").length;
+  if(!s.parts.length)return `<div class="tkrow"><div class="tkh"><b>${s.title}</b><span class="muted small">чекає, поки закінчиться «${esc(s.wait)}»</span></div></div>`;
+  const go=s.key!=="local"&&(free||mine)?`<button class="ghost mini" onclick="tkDo({next:'${s.key}',ai:true},this)">${I.term}${free?"Взяти вільні й зробити з ШІ":"Продовжити мої з ШІ"}</button>`:"";
+  return `<div class="tkrow"><div class="tkh"><b>${s.title}</b><span class="muted small">готово ${n("done")} з ${s.parts.length}${n("taken")?` · у роботі ${n("taken")}${mine?`, з них ваших ${mine}`:""}`:""}${free?` · вільних ${free}`:""}</span>${go}</div>
+   <div class="tkparts">${s.parts.map(p=>`<button class="tk ${p.state}${p.mine?" mine":""}" onclick="tkOpen('${p.id}',this)" title="${esc(tkTitle(p))}" aria-label="${esc(p.id+": "+tkTitle(p))}">${esc(p.id)}</button>`).join("")}</div></div>`;}).join("");
+ const lg=[["done","готово"],["taken mine","ваша"],["taken","у роботі в іншого"],["free","вільна"],["partial","почата й покинута"]];
+ return `<div class="card" id="tkcard" style="margin-bottom:14px"><h2>Завдання</h2><div class="small muted" style="margin:-4px 0 10px">Частини кожного етапу. Візьміть частини собі — ваш ШІ робитиме лише їх, а решту можуть узяти інші люди, що перекладають цю гру. Ви тут — ${esc(DET.me||"")}.</div>${rows}
+  <div class="tklegend small muted">${lg.map(([c,t])=>`<span><i class="tk ${c}" style="background:var(${c==="done"?"--green-bg":c==="taken mine"?"--blue":c==="taken"?"--blue-bg":c==="partial"?"--amber-bg":"--panel2"})"></i>${t}</span>`).join("")}</div></div>`;}
+function tkOpen(id,el){const p=tkFind(id);if(!p)return;
+ $("m-task-h").textContent=`Частина ${p.id}`;
+ $("tk-body").innerHTML=`<p style="margin:0 0 8px">${esc(tkTitle(p))}</p>`+(p.state==="partial"||p.state==="taken"&&p.done_lines?`<p class="muted small" style="margin:0 0 8px">Уже готово рядків: ${fmt(p.done_lines)} з ${fmt(p.lines)}.</p>`:"")
+  +(p.state==="taken"&&!p.mine?`<p class="small warn" style="margin:0">Забирайте її, лише якщо домовилися з ${esc(p.by)}: інакше ви зробите ту саму роботу двічі.</p>`:"")
+  +(p.mine?`<p class="muted small" style="margin:0">Частина ваша: інші її не візьмуть, поки вона змінюється. Без змін ${TK_STALE} годин вона знову стане вільною.</p>`:"");
+ const b=(t,js,cls="ghost")=>`<button class="${cls}" onclick="${js}">${t}</button>`,q=`'${p.id}'`;let f="";
+ if(p.state==="done"||p.state==="model")f=b("Закрити","closeM('m-task')");
+ else if(p.mine)f=b("Віддати назад",`tkDo({parts:[${q}],drop:true},this)`)+b(I.term+"Зробити з ШІ",`tkDo({parts:[${q}],ai:true},this)`,"primary");
+ else if(p.state==="taken")f=b("Скасувати","closeM('m-task')")+b("Забрати собі",`tkDo({parts:[${q}],force:true},this)`,"danger");
+ else f=b("Взяти собі",`tkDo({parts:[${q}]},this)`)+b(I.term+"Взяти й зробити з ШІ",`tkDo({parts:[${q}],ai:true},this)`,"primary");
+ $("tk-ft").innerHTML=f;openM("m-task",$("tk-ft").querySelector("button:last-child"));}
+const TK_STALE=12;
+async function tkDo(body,btn){if(btn)btn.disabled=true;
+ try{const r=await api("/api/tasks",{id:CUR,...body});DET.tasks=r.tasks;closeM("m-task");if(TAB==="strings")renderStrings();
+  const bad=Object.entries(r.bad||{});if(bad.length)toast("Не взято: "+bad.map(([k,v])=>`${k} — ${v}`).join("; "));
+  else if(!r.prompt)toast(body.drop?"Частину віддано":`Ваші частини: ${r.got.join(", ")}`);
+  if(r.prompt)claudeTask(r.prompt);}
+ catch(e){toast(e.message);}finally{if(btn&&btn.isConnected)btn.disabled=false;}}
 
 /* ---------------------------------------------------------------- string editor (Crowdin-like) */
 const FL=[["all","Усі"],["todo","Неперекладені"],["done","Перекладені"],["warn","З попередженнями"],["reviewed","Змінені на перевірках"],["overrides","Ручні виправлення"],["mine","Мої правки"],["imp","Змінені після імпорту"]];

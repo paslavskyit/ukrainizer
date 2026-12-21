@@ -157,7 +157,29 @@ def test(pg, d):
     assert pg.js("CL.claude=true;clBar();$('clbar').textContent.includes('Почати сесію')"), 'кнопка на вкладці Claude'
     for w in (1024, 1440):
         pg.size(w); time.sleep(0.2); pg.shot(f'session_claude_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: вкладка Claude без горизонтальної прокрутки'
-    # who pays for Claude: the key is kept encrypted, never returned to the page, and reaches only Claude's environment
+    # «Завдання»: parts of every stage, who has taken which; a part taken here is the user's, someone else's is not taken silently
+    for f in ('batches', 'out', S.TK.CLAIMS): os.makedirs(os.path.join(d, f), exist_ok=True)
+    put(os.path.join(d, 'batches', 'b01.json'), [{'id': 'a', 'en': 'One'}]); put(os.path.join(d, 'batches', 'b02.json'), [{'id': 'b', 'en': 'Kill them all'}])
+    put(os.path.join(d, 'batches', 'b03.json'), [{'id': 'c', 'en': 'Two'}]); put(os.path.join(d, 'out', 'b01.json'), [{'id': 'a', 'uk': 'Один'}])
+    put(os.path.join(d, S.TK.CLAIMS, 'b03.json'), {'who': 'olena', 'by': 'Олена', 't': time.time()})
+    pg.js("setTab('overview');setTab('strings');refreshDetails()"); pg.wait("$('tkcard')&&document.querySelectorAll('#tkcard button.tk').length===3", 'картка «Завдання»')
+    assert pg.js("$('tkcard').textContent.includes('Редактура')&&document.querySelector('#tkcard button.tk.done').textContent==='b01'&&document.querySelector('#tkcard button.tk.taken').title.includes('Олена')"), 'стани частин'
+    for w in (1024, 1440):
+        pg.size(w); time.sleep(0.2); pg.shot(f'tasks_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: «Завдання» без горизонтальної прокрутки'
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'завдання: {bad}'
+    pg.js("tkOpen('b03')"); pg.wait("$('m-task').classList.contains('on')&&$('tk-body').textContent.includes('домовилися')", 'чужа частина: попередження'); pg.js("closeM('m-task')")
+    pg.js("tkOpen('b02')"); pg.wait("$('m-task').classList.contains('on')", 'вікно частини'); pg.shot('task_dialog')
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'вікно частини: {bad}'
+    pg.js("[...$('tk-ft').querySelectorAll('button')].find(b=>b.textContent==='Взяти собі').click()")
+    pg.wait("!$('m-task').classList.contains('on')&&document.querySelector('#tkcard button.tk.mine')&&document.querySelector('#tkcard button.tk.mine').textContent==='b02'", 'частину взято')
+    assert S.jload(os.path.join(d, S.TK.CLAIMS, 'b02.json'))['who'] == S.PL.me()['id'], 'захоплення записано на цього учасника'
+    pg.js("window.keepTask=claudeTask;claudeTask=p=>{window.task=p}")
+    pg.js("[...document.querySelectorAll('#tkcard button')].find(b=>b.textContent.includes('Продовжити мої з ШІ')).click()")
+    pg.wait("window.task&&task.includes('лише частини: b02')&&!task.includes('b03')", 'агент отримує лише ваші частини'); pg.js('claudeTask=keepTask;delete window.task')
+    for f in ('batches', 'out', S.TK.CLAIMS): shutil.rmtree(os.path.join(d, f))
+    pg.js("refreshDetails()"); pg.wait("!$('tkcard')", 'без частин картки немає')
+    pg.js("setTab('claude')"); pg.wait("CL&&$('clbar')&&$('clbar').textContent", 'назад на вкладку Claude')
+
     S.PAY_FILE = os.path.join(tempfile.mkdtemp(), 'claude_pay.json'); key = 'sk-ant-api03-' + 'x' * 40 + 'WXYZ'
     pg.js("payOpen()"); pg.wait("$('m-pay').classList.contains('on')&&$('pay-mode')", 'вікно «Хто платить»'); pg.shot('pay')
     bad = json.loads(pg.js(A11Y)); assert not bad, f'оплата: {bad}'

@@ -65,6 +65,7 @@ import ollama_setup as OLL  # noqa: E402  finds and installs Ollama and a local 
 import translate_llm as TL  # noqa: E402  one line or whole parts through a model that is not a Claude session
 import providers as PV  # noqa: E402  who else can translate: local programs and cloud APIs with a key
 import units as UNITS  # noqa: E402
+import tasks as TK  # noqa: E402  the task board: stage + part, who has taken it (claims/)
 import grammar_uk as GRAM  # noqa: E402  (its dictionary part runs in spell_worker.py)
 import conpty  # noqa: E402  built-in terminal (Windows pseudo console)
 _cache, _last_ping = {}, [time.time(), False]
@@ -1384,6 +1385,41 @@ def dir_mtime(d, *names):
     return best
 
 
+# ---- «Завдання» in «Прогрес»: every part of every stage, who has taken it, what is free (skill/scripts/tasks.py)
+TASK_DIRS = ('batches', 'out', 'review', 'review_out', 'proof', 'proof_out', 'gender', 'gender_out', TK.CLAIMS)
+TASK_FILE = {'translate': 'stages/2-translate.md', 'review': 'stages/3-review.md', 'proof': 'stages/3-review.md', 'gender': 'stages/3-review.md'}
+TASK_DO = {'translate': 'переклади', 'review': 'зроби редактуру', 'proof': 'зроби коректуру', 'gender': 'перевір рід у'}
+
+
+def tasks_board(d):
+    w = local_work(d)
+    if not w: return None
+    return cached('tasks:' + w, (dir_mtime(w, *TASK_DIRS), int(time.time() // 600), PL.me()['id']), lambda: TK.board(w))
+
+
+def tasks_prompt(p, stage, ids):
+    """A new agent session that does exactly these parts (already taken under the user's name) and nothing else."""
+    return (start_prompt(p) + f' Етап «{dict((s[0], s[1]) for s in TK.STAGES)[stage]}», інструкція {TASK_FILE[stage]} скіла. {TASK_DO[stage].capitalize()} лише частини: {", ".join(ids)} — '
+            f'вони вже взяті на мене (tasks.py mine). Решту частин не чіпай: їх роблять інші люди або вони ще вільні; нових частин не роби (split/batches) і переклад не збирай заново, '
+            f'якщо їх не взято на мене. Коли мої частини готові — виконай pipeline.py merge і скажи, що зроблено.')
+
+
+def tasks_set(body):
+    """Take or give back parts; take the next free ones of a stage; ai — and hand them to a new agent session."""
+    p = load_project(body.get('id', '')); w = local_work(p['dir'])
+    if not w: raise ValueError('У проєкті ще немає частин')
+    ids = [str(x) for x in body.get('parts') or []]
+    if body.get('next'):
+        try: got, bad = TK.take_next(w, str(body['next']), int(body['n']) if body.get('n') else None)
+        except ValueError as e: raise ValueError(str(e))
+    elif body.get('drop'): got, bad = TK.drop(w, ids, bool(body.get('force')))
+    else: got, bad = TK.take(w, ids, bool(body.get('force')))
+    if bad and not got: raise ValueError('; '.join(f'{k}: {v}' for k, v in bad.items()))
+    stage = next((x['stage'] for x in TK.part_map(w).values() if x['id'] in got), '')
+    return {'got': got, 'bad': bad, 'tasks': tasks_board(p['dir']),
+            'prompt': tasks_prompt(p, stage, got) if body.get('ai') and got and not body.get('drop') else None}
+
+
 def pipeline(p, st, pr=None, act=None):
     d = p['dir']; rel = release_info(p); pr = pr or parts(d)
     def has(*names): return any(first(d, n) for n in names)
@@ -1739,7 +1775,7 @@ def data_version(d):
              os.path.join(d, 'session.json'), first(d, 'imported_uk.json', 'work/imported_uk.json'), first(d, 'import_report.json', 'work/import_report.json'),
              os.path.join(d, IMPORT_DIR, 'import.json'), first(d, 'glossary.md', 'work/glossary.md'),
              first(d, 'characters.md', 'work/characters.md')]
-    dirs = [pre + x for x in ('out', 'review_out', 'proof_out', 'gender_out', PL.EDITS) for pre in ('', 'work/')]
+    dirs = [pre + x for x in ('out', 'review_out', 'proof_out', 'gender_out', PL.EDITS) + TASK_DIRS for pre in ('', 'work/')]
     return format(hash(mtime(*files) + tuple(dir_mtime(d, x) for x in dirs + ['release', 'release_history', 'build', 'mod_final'])) & 0xffffffff, 'x')
 
 
@@ -1778,7 +1814,7 @@ def details(pid):
     return {'project': {k: v for k, v in p.items()}, 'stats': st, 'scan': scan, 'pipeline': pipeline(p, st, pr, act), 'images': images(p),
             'release': rel, 'build': build, 'source_words': src_words, 'activity': act, 'hotfix': hf, 'versions': vers, 'overview': ovw,
             'tags_left': tags_left(p['dir']), 'import': imp, 'health': {'bad': bad, 'prompt': health_prompt(p, bad)} if bad else None, 'received': received_prompt(p) if os.path.exists(os.path.join(p['dir'], RECEIVED)) else None,
-            'claude': start_prompt(p), 'next': next_session(p), 'local': local_info(p), 'ver': ver}
+            'claude': start_prompt(p), 'next': next_session(p), 'local': local_info(p), 'tasks': tasks_board(p['dir']), 'me': PL.me()['name'], 'ver': ver}
 
 
 def start_prompt(p):
@@ -2497,6 +2533,11 @@ def brief(pid):
     if st['lines']: out.append(f'Перекладено рядків: {st["tr_lines"]} з {st["lines"]} ({st["tr_words"]} з {st["words"]} слів оригіналу).')
     if a.get('stage') and a.get('total') and a['done'] < a['total']:
         out.append(f'Незавершений етап: {a["label"]}, частин готово: {a["done"]} з {a["total"]}.')
+    tk = [x for g in d.get('tasks') or [] for x in g['parts'] if x['state'] != 'done']
+    if mine := [x['id'] for x in tk if x['mine']]:
+        out.append(f'Частини, які користувач ({d["me"]}) узяв собі (tasks.py): {", ".join(mine)}. Працюй лише з ними, якщо він не попросить іншого.')
+    if other := [f'{x["id"]} — {x["by"]}' for x in tk if x['state'] == 'taken' and not x['mine']]:
+        out.append(f'Частини, які взяли інші люди, що перекладають цю гру: {", ".join(other)}. Їх не чіпай і не роби заново.')
     lo = d['local']
     if lo['mode'] != 'claude':
         out.append(('Користувач обрав, хто перекладає: ' + ('діалоги й записки — Claude, решту — локальна модель' if lo['mode'] == 'mixed' else 'усе — локальна модель, без помічників-перекладачів'))
@@ -2688,6 +2729,7 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/claude/wt': return self.send(200, open_wt(body))
             if u.path == '/api/pay': return self.send(200, pay_set(body))
             if u.path == '/api/me': return self.send(200, me_set(body))
+            if u.path == '/api/tasks': return self.send(200, tasks_set(body))
             if u.path == '/api/providers/set': return self.send(200, providers_set(body))
             if u.path == '/api/providers/check': return self.send(200, providers_check(body))
             if u.path == '/api/term/start': return self.send(200, term_start(body))

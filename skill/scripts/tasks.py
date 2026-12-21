@@ -1,0 +1,138 @@
+"""The task board of a project: stage + part. What is done, who has taken which part, what is free, what waits.
+
+  python -I tasks.py board <WORK>                          # every stage: its parts, who works on them, what is free
+  python -I tasks.py take  <WORK> <part>... [--force]      # take parts for yourself (pipeline.py me); --force: someone else's
+  python -I tasks.py take  <WORK> --next <stage> [N]       # the next N free parts of a stage (all when N is left out)
+  python -I tasks.py drop  <WORK> <part>... [--force]      # give your parts back; --force: someone else's (they left)
+  python -I tasks.py mine  <WORK>                          # your parts that are not done yet
+
+A part is an input file: batches/b03.json (translate), review/review2.json, proof/proof1.json, gender/gender1.json; batches/bl*.json
+are the model's (ЇҐЄ Studio runs them, nobody takes them). Done = the output with the same name in out/ review_out/ proof_out/
+gender_out/ (a translator's output must have every line). A claim is claims/<part>.json {"who", "by", "t"}: one file per part,
+so two people never write the same file. A claim that has seen no change of its output for STALE hours is free again.
+WORK = the folder with units.json. Studio reads board() for «Прогрес» → «Завдання».
+"""
+import glob, os, re, sys, time
+
+if (_here := os.path.dirname(os.path.abspath(__file__))) not in sys.path: sys.path.insert(0, _here)
+import pipeline as PL  # noqa: E402
+
+STAGES = (  # key, title, input folder, output folder, part names, the stage it waits for
+    ('translate', 'Переклад', 'batches', 'out', r'b\d+', None),
+    ('local', 'Переклад моделлю', 'batches', 'out', r'bl\d+', None),
+    ('review', 'Редактура', 'review', 'review_out', r'review\d+', 'translate'),
+    ('proof', 'Коректура', 'proof', 'proof_out', r'proof\d+', 'review'),
+    ('gender', 'Рід', 'gender', 'gender_out', r'gender\d+', 'proof'),
+)
+TAKE = ('translate', 'review', 'proof', 'gender')  # the model's parts are not taken by people
+CLAIMS = 'claims'
+STALE = 12 * 3600
+
+
+def nat(s): return [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', s)]
+
+
+def rows(p):
+    x = PL.soft_list(p)
+    return [r for r in x if isinstance(r, dict) and r.get('id', r.get('key')) is not None]
+
+
+def board(work, now=None):
+    """[{key, title, wait, parts: [{id, stage, lines, words, state, who, by, t, mine}]}] — state: done | taken | partial | free | model.
+    taken = someone's fresh claim (mine says whose); partial = an output without every line and nobody holds it."""
+    now = now or time.time(); me = PL.me()['id']; out = []
+    for key, title, inp, outp, pat, after in STAGES:
+        parts = []
+        for f in sorted(glob.glob(os.path.join(work, inp, '*.json')), key=lambda f: nat(os.path.basename(f))):
+            pid = os.path.basename(f)[:-5]
+            if not re.fullmatch(pat, pid): continue
+            src, o = rows(f), os.path.join(work, outp, pid + '.json')
+            ids = {str(r.get('id', r.get('key'))) for r in src}
+            done_ids = {str(r.get('id')) for r in rows(o) if str(r.get('uk') or '').strip()} if os.path.exists(o) else set()
+            done = os.path.exists(o) and (key not in ('translate', 'local') or ids <= done_ids)  # reviewers hand in only what they changed
+            c = PL.soft(os.path.join(work, CLAIMS, pid + '.json')); t = float(c['t']) if isinstance(c.get('t'), (int, float)) else 0.0
+            beat = max(t, os.path.getmtime(o) if os.path.exists(o) else 0)
+            held = bool(c.get('who')) and now - beat < STALE
+            state = 'done' if done else 'model' if key == 'local' else 'taken' if held else 'partial' if os.path.exists(o) else 'free'
+            parts.append({'id': pid, 'stage': key, 'lines': len(src), 'words': sum(len(str(r.get('en') or '').split()) for r in src),
+                          'done_lines': len(ids & done_ids), 'state': state, 'who': str(c.get('who') or ''), 'by': str(c.get('by') or c.get('who') or ''),
+                          't': t, 'mine': held and c.get('who') == me, 'stale': bool(c.get('who')) and not held and not done})
+        out.append({'key': key, 'title': title, 'parts': parts, 'after': after})
+    for s in out:  # a stage waits while the one before it has unfinished parts (or none yet, when it has no parts itself)
+        prev = next((x for x in out if x['key'] == s['after']), None)
+        s['wait'] = prev['title'] if prev and not s['parts'] and (not prev['parts'] or any(p['state'] != 'done' for p in prev['parts'])) else ''
+    return out
+
+
+def part_map(work): return {p['id']: p for s in board(work) for p in s['parts']}
+
+
+def take(work, ids, force=False):
+    """-> (taken, refused {id: why}). Your own claims are renewed."""
+    m = PL.me(); ps = part_map(work); got, bad = [], {}
+    for i in ids:
+        i = os.path.basename(str(i)).removesuffix('.json'); p = ps.get(i)
+        if not p: bad[i] = 'такої частини немає'; continue
+        if p['stage'] not in TAKE: bad[i] = 'цю частину перекладає модель у ЇҐЄ Studio'; continue
+        if p['state'] == 'done': bad[i] = 'уже готова'; continue
+        if p['state'] == 'taken' and not p['mine'] and not force: bad[i] = f'її взяв(-ла) {p["by"]}'; continue
+        PL.save(os.path.join(work, CLAIMS, i + '.json'), {'who': m['id'], 'by': m['name'], 't': time.time()}); got.append(i)
+    return got, bad
+
+
+def take_next(work, stage, n=None):
+    s = next((x for x in board(work) if x['key'] == stage), None)
+    if not s or stage not in TAKE: raise ValueError(f'Невідомий етап «{stage}». Є: {", ".join(TAKE)}')
+    free = [p['id'] for p in s['parts'] if p['mine'] or p['state'] in ('free', 'partial')]
+    return take(work, free[:n] if n else free)
+
+
+def drop(work, ids, force=False):
+    me = PL.me()['id']; gone, bad = [], {}
+    for i in ids:
+        i = os.path.basename(str(i)).removesuffix('.json'); f = os.path.join(work, CLAIMS, i + '.json'); c = PL.soft(f)
+        if not c: bad[i] = 'її ніхто не брав'; continue
+        if c.get('who') != me and not force: bad[i] = f'це частина {c.get("by") or c.get("who")}'; continue
+        os.remove(f); gone.append(i)
+    return gone, bad
+
+
+def mine(work): return [p for s in board(work) for p in s['parts'] if p['mine'] and p['state'] != 'done']
+
+
+STATE = {'done': 'готово', 'taken': 'у роботі', 'partial': 'почато, вільна', 'free': 'вільна', 'model': 'модель'}
+
+
+def show(work):
+    for s in board(work):
+        if not s['parts']:
+            if s['wait']: print(f'{s["title"]}: чекає на «{s["wait"]}»')
+            continue
+        done = sum(p['state'] == 'done' for p in s['parts'])
+        print(f'{s["title"]}: готово {done} з {len(s["parts"])}')
+        for p in s['parts']:
+            if p['state'] == 'done': continue
+            who = f' — {p["by"]}' + (' (ви)' if p['mine'] else '') if p['state'] == 'taken' else f' (покинув(-ла) {p["by"]})' if p['stale'] else ''
+            print(f'  {p["id"]:10} {p["lines"]:5} рядків {p["words"]:6} слів  {STATE[p["state"]]}{who}')
+
+
+def main():
+    sys.stdout.reconfigure(encoding='utf-8'); a = sys.argv[1:]
+    if len(a) < 2 or a[0] not in ('board', 'take', 'drop', 'mine'): print(__doc__); return
+    cmd, work = a[0], a[1]; force = '--force' in a; rest = [x for x in a[2:] if x != '--force']
+    if not os.path.isfile(os.path.join(work, 'units.json')): sys.exit(f'{work}: немає units.json — WORK має бути текою з ним')
+    if cmd == 'board': return show(work)
+    if cmd == 'mine':
+        ps = mine(work); print('\n'.join(f'{p["id"]} ({p["stage"]}, {p["lines"]} рядків)' for p in ps) or 'Незавершених частин у вас немає'); return
+    if cmd == 'take' and rest[:1] == ['--next']:
+        if len(rest) < 2: sys.exit('Який етап? --next translate|review|proof|gender [N]')
+        try: got, bad = take_next(work, rest[1], int(rest[2]) if len(rest) > 2 else None)
+        except ValueError as e: sys.exit(str(e))
+    else: got, bad = (take if cmd == 'take' else drop)(work, rest, force)
+    if got: print(('Ваші частини: ' if cmd == 'take' else 'Звільнено: ') + ', '.join(got))
+    elif cmd == 'take' and not bad: print('Вільних частин немає')
+    for i, why in bad.items(): print(f'  {i}: {why}')
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == '__main__': main()

@@ -260,6 +260,14 @@ def soft(p):
     return x if isinstance(x, dict) else {}
 
 
+def soft_list(p):
+    """A list file (a part, an output), or [] when it is missing, half-written or broken."""
+    try:
+        with open(p, encoding='utf-8-sig') as f: x = json.load(f)
+    except (OSError, ValueError): return []
+    return x if isinstance(x, list) else []
+
+
 def with_local(p, d):
     """The passport with local.json of folder d over it (only LOCAL_KEYS)."""
     loc = soft(os.path.join(d, LOCAL))
