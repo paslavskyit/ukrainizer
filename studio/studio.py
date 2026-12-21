@@ -872,6 +872,116 @@ def hints(d, key, en, uk):
     return out[:14] + [{'kind': 'dict', 'text': GTERMS.line(e)} for e in GTERMS.find(en)[:6]]  # the project's own terms go first
 
 
+# ---- «Глосарій»: glossary.md and characters.md as tables to edit in place; the files stay the one source the skill reads
+GLOSS = {'glossary': 'glossary.md', 'characters': 'characters.md'}
+TABLE_SEP = re.compile(r'^\s*\|\s*:?-{2,}')
+md_cells = lambda s: [c.strip() for c in s.strip().strip('|').split('|')]
+
+
+def gloss_path(d, kind, make=False):
+    name = GLOSS[kind]; p = first(d, name, 'work/' + name)
+    return p or (os.path.join(os.path.dirname(overrides_path(d)), name) if make else None)
+
+
+def gloss_parse(text):
+    """-> [{title, level, line, text, tables: [{line, head, rows: [{line, cells}]}]}]; section 0 is what comes before the first heading."""
+    lines = text.split('\n'); secs = [{'title': '', 'level': 0, 'line': -1, 'text': [], 'tables': []}]; i = 0
+    while i < len(lines):
+        l = lines[i]; m = re.match(r'^(#{1,6})\s+(.*)', l)
+        if m: secs.append({'title': m.group(2).strip(), 'level': len(m.group(1)), 'line': i, 'text': [], 'tables': []}); i += 1; continue
+        if l.lstrip().startswith('|') and i + 1 < len(lines) and TABLE_SEP.match(lines[i + 1]):
+            t = {'line': i, 'head': md_cells(l), 'rows': []}; i += 2
+            while i < len(lines) and lines[i].lstrip().startswith('|'): t['rows'].append({'line': i, 'cells': md_cells(lines[i])}); i += 1
+            secs[-1]['tables'].append(t); secs[-1]['text'].append('\x00'); continue  # where the table stood among the notes
+        secs[-1]['text'].append(l); i += 1
+    for x in secs: x['text'] = '\n'.join(x['text']).replace('\x00', '').strip()
+    return [x for x in secs if x['title'] or x['text'] or x['tables']]
+
+
+def term_use(d, cells, chars):
+    """How many lines of the game have the term, and how many of the translated ones do not have its Ukrainian form."""
+    _, en_rx, uk_rx = row_matchers(cells[0], chars)
+    if not en_rx: return None
+    stems = uk_rx or [re.compile(r'(?<![А-Яа-яІіЇїЄєҐґ])' + re.escape(w[:max(4, len(w) - 2)].lower()), re.I)
+                      for v in re.split(r'[/,;]', re.sub(r'\([^)]*\)|\*', ' ', cells[1] if len(cells) > 1 else '')) for w in re.findall(r"[А-Яа-яІіЇїЄєҐґ'’ʼ-]{3,}", v)[:1]]
+    n = miss = 0
+    for r in project_data(d)['rows']:
+        if r['en'] and any(rx.search(r['en']) for rx in en_rx):
+            n += 1
+            if stems and r['uk'].strip() and not any(rx.search(r['uk']) for rx in stems): miss += 1
+    return {'n': n, 'miss': miss if stems else None}
+
+
+def gloss_info(pid, kind):
+    p = load_project(pid); d = p['dir']; f = gloss_path(d, kind); chars = kind == 'characters'
+    if not f: return {'kind': kind, 'exists': False, 'sections': [], 'coord': is_coord(p), 'file': GLOSS[kind]}
+    def run():
+        text = open(f, encoding='utf-8-sig').read(); secs = gloss_parse(text)
+        for x in secs:
+            for t in x['tables']:
+                for r in t['rows']: r['use'] = term_use(d, r['cells'], chars) if r['cells'] and r['cells'][0] else None
+        return {'kind': kind, 'exists': True, 'sections': secs, 'file': os.path.relpath(f, d).replace(os.sep, '/'), 'text': text, 'mtime': os.path.getmtime(f)}
+    return {**cached('gloss:' + f, mtime(f) + pdata_src(d)[3], run), 'coord': is_coord(p)}
+
+
+def gloss_set(body):
+    """One change of glossary.md / characters.md: a row (line + its text as the page saw it), a new row at the end of a table,
+    a row removed, a new table, or the whole file as text. The coordinator's file in a shared game."""
+    p = load_project(body.get('id', '')); d = p['dir']; kind = body.get('kind')
+    if kind not in GLOSS: raise ValueError('Невідомий файл')
+    if not is_coord(p): raise ValueError('Глосарій спільної гри змінює координатор — запропонуйте термін, і він його прийме')
+    f = gloss_path(d, kind, make=True); op = body.get('op')
+    text = open(f, encoding='utf-8-sig').read() if os.path.exists(f) else ''
+    cell = lambda v: re.sub(r'\s+', ' ', str(v)).replace('|', '/').strip()
+    row = lambda cs, n: '|' + '|'.join(f' {c} ' if c else ' ' for c in (list(map(cell, cs)) + [''] * n)[:max(n, len(cs))]) + '|'
+    if op == 'text':
+        if body.get('mtime') and os.path.exists(f) and abs(os.path.getmtime(f) - float(body['mtime'])) > 1e-3: return 409, {'error': f'{GLOSS[kind]} змінився, поки ви редагували (мабуть, ШІ). Перечитайте й повторіть.'}
+        new = str(body.get('text') or '')
+    else:
+        ls = text.split('\n'); i = body.get('line'); cs = [cell(x) for x in body.get('cells') or []]
+        if op in ('row', 'del', 'add') and (not isinstance(i, int) or not 0 <= i < len(ls) or ls[i] != body.get('base')):
+            return 409, {'error': f'{GLOSS[kind]} змінився, поки ви редагували (мабуть, ШІ). Ось як він виглядає тепер — повторіть.'}
+        if op in ('row', 'add', 'new') and not (cs and cs[0]): raise ValueError('Перша колонка не може бути порожньою')
+        if op == 'row': ls[i] = row(cs, len(md_cells(ls[i])))
+        elif op == 'del': del ls[i]
+        elif op == 'add':  # i = the table's header line
+            n, j = len(md_cells(ls[i])), i + 2
+            while j < len(ls) and ls[j].lstrip().startswith('|'): j += 1
+            ls.insert(j, row(cs, n))
+        elif op == 'new':  # a new table at the end
+            title = cell(body.get('title') or ('Персонажі' if kind == 'characters' else 'Терміни'))
+            head = ['Персонаж', 'Українською', 'Рід', 'Примітка'] if kind == 'characters' else ['EN', 'UK', 'Примітка']
+            ls = (text.rstrip('\n') + f'\n\n## {title}\n{row(head, 0)}\n|' + '---|' * len(head) + f'\n{row(cs, len(head))}\n').lstrip('\n').split('\n')
+            if not text.strip(): ls = [f'# {"Персонажі" if kind == "characters" else "Глосарій"}: {p["title"]}', ''] + ls
+        else: raise ValueError('Невідома дія')
+        new = '\n'.join(ls)
+    tmp = f + '.tmp'
+    with open(tmp, 'w', encoding='utf-8', newline='\n') as fh: fh.write(new)
+    os.replace(tmp, f); MERGED[f] = os.path.getmtime(f)  # Studio's own write: not the AI at work
+    return 200, gloss_info(p['id'], kind)
+
+
+def dict_find(q, off=0, n=60, own=False):
+    """The video-game terms dictionary (terms.py) with own additions: entries whose English or Ukrainian has the words."""
+    ws = q.lower().split(); es = GTERMS.entries()
+    hit = [e for e in es if (not own or e.get('own')) and all(w in (e['en'] + ' ' + ' '.join(e['uk'])).lower() for w in ws)]
+    hit.sort(key=lambda e: (not e['en'].lower().startswith(ws[0]) if ws else 0, e['en'].lower()))
+    return {'rows': hit[off:off + n], 'total': len(hit), 'all': len(es), 'own': sum(1 for e in es if e.get('own')),
+            'sections': sorted({e['section'] for e in es if e['section']})}
+
+
+def dict_set(body):
+    """Add or correct a term in extra.csv; remove=True drops the own row (a corrected term returns to the dictionary's own)."""
+    en = re.sub(r'\s+', ' ', str(body.get('en') or '')).strip(); orig = str(body.get('orig') or en).strip().lower()
+    own = [e for e in GTERMS.read(GTERMS.EXTRA) if e['en'].lower() != orig]
+    if not body.get('remove'):
+        uk = [re.sub(r'\s+', ' ', str(x)).strip() for x in body.get('uk') or [] if str(x).strip()][:4]
+        if not en or not uk: raise ValueError('Потрібні англійський термін і хоча б один переклад')
+        if any(e['en'].lower() == en.lower() for e in own): raise ValueError(f'«{en}» у ваших доповненнях уже є')
+        own.append({'en': en, 'uk': uk, 'section': str(body.get('section') or 'Мої доповнення').strip()[:80], 'about': str(body.get('about') or '').strip()[:2000]})
+    GTERMS.save_own(sorted(own, key=lambda e: e['en'].lower())); return dict_find(en if not body.get('remove') else '')
+
+
 def check_seen(d):
     """What the user called fine in «Перевірка» (check_ok.json)."""
     p = os.path.join(d, CHECK_OK)
@@ -2854,6 +2964,8 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/claude': return self.send(200, claude_info(a('id')))
             if u.path == '/api/pay': return self.send(200, pay_info())
             if u.path == '/api/me': return self.send(200, me_info())
+            if u.path == '/api/glossary': return self.send(200, gloss_info(a('id'), a('kind') or 'glossary'))
+            if u.path == '/api/dict': return self.send(200, dict_find(a('q') or '', int(a('o') or 0), own=a('own') == '1'))
             if u.path == '/api/providers': return self.send(200, providers_info())
             if u.path == '/api/mode_prices': return self.send(200, mode_prices(a('id')))
             if u.path == '/api/term/stream': return self.stream(term(a('id')), int(a('from', '0') or 0))
@@ -2891,6 +3003,8 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/share/leave': return self.send(200, share_leave(body))
             if u.path == '/api/share/hand': return self.send(200, share_hand(body))
             if u.path == '/api/propose': return self.send(200, propose(body))
+            if u.path == '/api/glossary/set': return self.send(*gloss_set(body))
+            if u.path == '/api/dict/set': return self.send(200, dict_set(body))
             if u.path == '/api/decide': return self.send(200, decide(body))
             if u.path == '/api/providers/set': return self.send(200, providers_set(body))
             if u.path == '/api/providers/check': return self.send(200, providers_check(body))

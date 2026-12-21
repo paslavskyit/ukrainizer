@@ -178,6 +178,34 @@ def test(pg, d):
     pg.wait("window.task&&task.includes('лише частини: b02')&&!task.includes('b03')", 'агент отримує лише ваші частини'); pg.js('claudeTask=keepTask;delete window.task')
     for f in ('batches', 'out', S.TK.CLAIMS): shutil.rmtree(os.path.join(d, f))
     pg.js("refreshDetails()"); pg.wait("!$('tkcard')", 'без частин картки немає')
+    # «Глосарій»: glossary.md as tables to edit in place; how often a term occurs; the dictionary with own additions
+    gp = os.path.join(d, 'glossary.md'); S.GTERMS.EXTRA = os.path.join(tempfile.mkdtemp(), 'extra.csv')
+    open(gp, 'w', encoding='utf-8').write('# Глосарій\n\n## Бій\n- На «ти».\n\n| EN | UK | Примітка |\n|---|---|---|\n| Kill | вбити | дієслово |\n| Value | значення | |\n\nКінець.\n')
+    pg.js("GL.kind='glossary';GL.q='';setTab('gloss')"); pg.wait("document.querySelectorAll('#glbody table.gl tr.row').length===2", 'вкладка «Глосарій»')
+    assert pg.js("document.querySelector('#glbody tr.row td.use button').textContent.includes('2')&&document.querySelector('#glbody tr.row td.use .warn').textContent.includes('інакше 2')"), 'термін у грі: 2 рядки, обидва інакше'
+    for w in (1024, 1440):
+        pg.size(w); time.sleep(0.2); pg.shot(f'gloss_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1&&document.querySelector(".tabs").scrollWidth<=document.querySelector(".tabs").clientWidth+1'), f'{w}px: «Глосарій» і вкладки вміщуються'
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'глосарій: {bad}'
+    pg.js("document.querySelector('#glbody tr.row td.act button').click()"); pg.wait("document.querySelectorAll('#gl-ed input').length===3", 'рядок у полях')
+    pg.js("{const i=document.querySelectorAll('#gl-ed input');i[1].value='убити';glSave(document.querySelector('#gl-ed .primary'))}"); pg.wait("!$('gl-ed')&&$('glbody').textContent.includes('убити')", 'збережено')
+    assert '| Kill | убити | дієслово |' in open(gp, encoding='utf-8').read() and 'Кінець.' in open(gp, encoding='utf-8').read(), 'рядок замінено на місці, решта файлу ціла'
+    pg.js("glAdd(1,0)"); pg.js("{const i=document.querySelectorAll('#gl-ed input');i[0].value='Boss';i[1].value='бос | головний';glSave(document.querySelector('#gl-ed .primary'))}"); pg.wait("$('glbody').textContent.includes('Boss')", 'додано')
+    assert '| Value | значення | |\n| Boss | бос / головний | |\n\nКінець.' in open(gp, encoding='utf-8').read(), ('новий рядок у кінці таблиці', open(gp, encoding='utf-8').read())
+    open(gp, 'a', encoding='utf-8').write('ШІ дописав\n'); pg.js("glEdit([...document.querySelectorAll('#glbody tr.row td.act button')].map(b=>b.getAttribute('onclick').match(/'(.*)'/)[1]).pop())")
+    g_ = open(gp, encoding='utf-8').read(); open(gp, 'w', encoding='utf-8').write(g_.replace('| Boss |', '| Boss! |'))
+    pg.js("glSave(document.querySelector('#gl-ed .primary'),true)"); pg.wait("!$('gl-ed')&&$('glbody').textContent.includes('Boss!')", 'чужа зміна — не перезаписано, перечитано')
+    pg.js("$('glq').value='значення';$('glq').dispatchEvent(new Event('input'))"); pg.wait("document.querySelectorAll('#glbody tr.row').length===1", 'пошук')
+    pg.js("glFind('Kill')"); pg.wait("TAB==='editor'&&$('edq')&&$('edq').value==='Kill'", 'клік на «У грі» — рядки в редакторі')
+    pg.js("GL.q='';GL.kind='characters';setTab('gloss')"); pg.wait("$('glbody').textContent.includes('Персонажів ще немає')", 'персонажів ще немає')
+    pg.js("glNew()"); pg.js("{const i=document.querySelectorAll('#gl-ed input');i[0].value='Freya';i[1].value='Фрея';i[2].value='ж';glSave(document.querySelector('#gl-ed .primary'))}"); pg.wait("$('glbody').textContent.includes('Фрея')", 'перший персонаж')
+    assert '| Freya | Фрея | ж |' in open(os.path.join(d, 'characters.md'), encoding='utf-8').read(), 'characters.md створено'
+    pg.js("glKind('dict')"); pg.js("$('glq').value='checkpoint';GL.q='checkpoint';glDraw()"); pg.wait("$('glbody').textContent.includes('контрольна точка')", 'словник: пошук')
+    pg.shot('dict'); bad = json.loads(pg.js(A11Y)); assert not bad, f'словник: {bad}'
+    pg.js("[...document.querySelectorAll('#glbody button')].find(b=>b.textContent==='У глосарій').click()"); pg.wait("GL.data.glossary&&GL.data.glossary.text.includes('контрольна точка')", 'зі словника в глосарій')
+    pg.js("dictNew();$('dc-en').value='Zzzterm';$('dc-uk').value='тестик; інший';dictSave(document.querySelector('#dictform .primary'))"); pg.wait("$('glbody').textContent.includes('Zzzterm')&&$('glbody').textContent.includes('ваш')", 'своє доповнення словника')
+    assert [e['uk'] for e in S.GTERMS.entries() if e['en'] == 'Zzzterm'] == [['тестик', 'інший']] and S.GTERMS.find('A zzzterm here'), 'доповнення в extra.csv, підказки його бачать'
+    pg.js("GL.kind='glossary';GL.q=''")
+
     # «Спільна робота»: the project goes to a shared folder, the user is its coordinator; someone else joins from that folder
     cloud = tempfile.mkdtemp(); S._picked.add(os.path.normcase(os.path.abspath(cloud)))
     pg.js("setTab('settings')"); pg.wait("$('sharecard')&&$('sharecard').textContent.includes('Зробити спільним')", 'картка «Спільна робота»')
