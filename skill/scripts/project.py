@@ -5,7 +5,10 @@
   python -I project.py check <WORK>                      # what is wrong with the project's files; exit code 1 if anything is
 
 Format 1 — all files in the project's root, one shape each:
-  project.json         {"format": 1, "name", "title", "game_path", "store", "appid", "engine", "created",
+  project.json         {"format": 1, "uid", "name", "title", "game_path", "store", "appid", "engine", "created",
+                        "uid": this translation's own id ("7KQ2-M9XA", new_uid()): made once, never changed; a copy, a received
+                        archive, a shared or backed-up folder keep it, so «the same translation» is told from «another translation
+                        of the same game» (game_key: store + appid),
                         "mod_dir": where the mod is installed — relative to game_path, or %LOCALAPPDATA%/...,
                         "translator": "claude" | "mixed" | "local", "llm_provider" (providers.py; none = ollama) and "llm_model" — who translates, the user's choice in ЇҐЄ Studio,
                         "spoken": regex of key / cat / ctx / file — which lines are dialogue (for "mixed"),
@@ -43,6 +46,17 @@ def write(p, data):
     tmp = f'{p}.{os.getpid()}.tmp'
     with open(tmp, 'w', encoding='utf-8') as f: json.dump(data, f, ensure_ascii=False, indent=1)
     os.replace(tmp, p)
+
+
+def new_uid():
+    import secrets
+    s = ''.join(secrets.choice('ABCDEFGHJKLMNPQRSTUVWXYZ23456789') for _ in range(8)); return s[:4] + '-' + s[4:]
+
+
+def game_key(p):
+    """Which game a passport is about: 'steam:1234' / 'gog:...', else 'name:<letters of the name>'."""
+    if str(p.get('appid') or '').strip(): return f'{str(p.get("store") or "").lower() or "store"}:{str(p["appid"]).strip()}'
+    return 'name:' + re.sub(r'[^a-z0-9]', '', str(p.get('name') or p.get('title') or '').lower())
 
 
 def is_new(work):
@@ -135,7 +149,7 @@ def main():
         if os.path.exists(pj): sys.exit('project.json уже є — доповніть його через set')
         os.makedirs(work, exist_ok=True); name = re.sub(r'_UA$', '', os.path.basename(os.path.abspath(work)))
         import time
-        write(pj, {'format': FORMAT, 'name': name, 'title': opt(a, '--title', name), 'game_path': opt(a, '--game'), 'store': opt(a, '--store'),
+        write(pj, {'format': FORMAT, 'uid': new_uid(), 'name': name, 'title': opt(a, '--title', name), 'game_path': opt(a, '--game'), 'store': opt(a, '--store'),
                    'appid': opt(a, '--appid'), 'engine': opt(a, '--engine'), 'created': time.strftime('%Y-%m-%d'), 'mod_dir': '', 'build': ''})
     elif cmd == 'set':
         if len(a) != 4: print(__doc__); return

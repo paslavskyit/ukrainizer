@@ -53,8 +53,9 @@ def portable(rel):
 def shared(rel): return portable(rel) and rel.split('/')[-1].lower() not in SHARE_LOCAL and not CONFLICT.search(rel)
 
 
-def walk(root, limit=60 << 20):
-    """{rel: (size, mtime_ns)} of the files that travel; [cloud conflict copies]."""
+def walk(root, limit=60 << 20, keep=None):
+    """{rel: (size, mtime_ns)} of the files that travel (keep: another filter, e.g. portable for a backup); [cloud conflict copies]."""
+    keep = keep or shared
     out, odd = {}, []
     for base, dirs, names in os.walk(root):
         rel = os.path.relpath(base, root).replace('\\', '/'); rel = '' if rel == '.' else rel + '/'
@@ -62,7 +63,7 @@ def walk(root, limit=60 << 20):
         for x in names:
             f = os.path.join(base, x)
             if CONFLICT.search(x) and not x.endswith('.tmp') and portable(rel + x): odd.append(rel + x)
-            if not shared(rel + x) or os.path.islink(f): continue
+            if not keep(rel + x) or os.path.islink(f): continue
             try: s = os.stat(f)
             except OSError: continue
             if s.st_size <= limit: out[rel + x] = (s.st_size, s.st_mtime_ns)
@@ -177,12 +178,21 @@ def hand_over(d, to):
     PL.save(os.path.join(d, MEMBERS), m); return m
 
 
-def create(d, root):
-    """Make the project shared: <root>/<project folder name>/ with members.json; you are the coordinator."""
-    s = os.path.join(root, os.path.basename(os.path.abspath(d)))
-    if os.path.isfile(os.path.join(s, MEMBERS)): raise ValueError(f'У {s} уже є спільний проєкт — до нього можна приєднатися')
+def uid_of(s):
+    """The translation's id a shared or backup folder holds (members.json / backup.json, else its project.json)."""
+    return str(PL.soft(os.path.join(s, MEMBERS)).get('uid') or PL.soft(os.path.join(s, 'backup.json')).get('uid') or PL.soft(os.path.join(s, 'project.json')).get('uid') or '')
+
+
+def create(d, root, uid=''):
+    """Make the project shared: <root>/<project folder name>/ with members.json; you are the coordinator. Another translation of
+    the same game already there gets its own folder (<name>-<first letters of uid>)."""
+    base = os.path.join(root, os.path.basename(os.path.abspath(d)))
+    for s in (base, base + '-' + (uid[:4] if uid else time.strftime('%H%M%S'))):
+        if not os.path.isfile(os.path.join(s, MEMBERS)): break
+        if uid and uid_of(s) == uid: raise ValueError(f'Цей переклад уже лежить у {s} — приєднайте його: «Новий проєкт» → «Приєднатися до спільного…»')
+    else: raise ValueError(f'У {s} уже є спільний проєкт')
     me = PL.me(); os.makedirs(s, exist_ok=True)
-    PL.save(os.path.join(s, MEMBERS), {'coordinator': me['id'], 'coordinator_name': me['name'], 'created': time.strftime('%Y-%m-%d %H:%M')})
+    PL.save(os.path.join(s, MEMBERS), {'coordinator': me['id'], 'coordinator_name': me['name'], 'uid': uid, 'created': time.strftime('%Y-%m-%d %H:%M')})
     f = os.path.join(d, PL.LOCAL); PL.save(f, {**PL.soft(f), 'share': s})
     if os.path.exists(os.path.join(d, STATE)): os.remove(os.path.join(d, STATE))
     return s

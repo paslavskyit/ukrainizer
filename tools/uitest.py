@@ -209,6 +209,7 @@ def test(pg, d):
     # «Спільна робота»: the project goes to a shared folder, the user is its coordinator; someone else joins from that folder
     cloud = tempfile.mkdtemp(); S._picked.add(os.path.normcase(os.path.abspath(cloud)))
     pg.js("setTab('settings')"); pg.wait("$('sharecard')&&$('sharecard').textContent.includes('Зробити спільним')", 'картка «Спільна робота»')
+    uid = S.load_project('T_UA')['uid']; assert pg.js(f"$('page').textContent.includes('Ідентифікатор перекладу: {uid}')"), 'ідентифікатор у «Налаштуваннях»'
     pg.js(f"api('/api/share/create',{{id:CUR,path:{json.dumps(cloud)}}}).then(r=>{{DET.share=r;$('sharecard').innerHTML=shareCard()}})")
     pg.wait("DET.share&&$('sharecard').textContent.includes('Координатор: ви')&&$('sharecard').textContent.includes('надіслано')", 'проєкт спільний, ви — координатор')
     sc = os.path.join(cloud, 'T_UA'); assert os.path.isfile(os.path.join(sc, 'members.json')) and os.path.isfile(os.path.join(sc, 'units.json')) and not os.path.exists(os.path.join(sc, S.PL.LOCAL)), 'файли в спільній теці, local.json — ні'
@@ -233,8 +234,10 @@ def test(pg, d):
     pg.js("setTab('settings')"); pg.wait("$('sharecard')&&$('sharecard').textContent.includes('Відключити')", 'назад до «Налаштувань»')
     pg.js("api('/api/share/leave',{id:CUR}).then(()=>{DET.share=null;$('sharecard').innerHTML=shareCard()})"); pg.wait("$('sharecard').textContent.includes('Зробити спільним')", 'відключено')
     app_was = S.PL.APPDATA; S.PL.APPDATA = tempfile.mkdtemp(); put(os.path.join(S.PL.APPDATA, 'me.json'), {'name': 'Олена'})  # someone else joins
+    lbu = S.local_by_uid; S.local_by_uid = lambda uid: []  # another computer: this translation is not there yet
     S._picked.add(os.path.normcase(os.path.abspath(sc))); j = S.share_join({'path': sc}); jd = S.project_path(j['id'])
     assert j['id'] != 'T_UA' and os.path.isfile(os.path.join(jd, 'units.json')) and 'спільного проєкту' in S.received_prompt(S.load_project(j['id'])), 'приєднання: новий проєкт, ШІ спершу перегляне'
+    S.local_by_uid = lbu
     try: S.share_join({'path': sc}); assert False, 'двічі приєдналися'
     except ValueError as e: assert 'вже приєдналися' in str(e), e
     assert 'Гру перекладають кілька людей' in S.brief(j['id']) and 'не координатор' in S.brief(j['id']), 'бриф учасника'
@@ -270,6 +273,12 @@ def test(pg, d):
     S.PL.APPDATA = tempfile.mkdtemp(); pg.js("$('me-name').value='  Олена   Ткач ';meSave($('me-save'))")
     pg.wait("$('me-name').value==='Олена Ткач'&&$('me-note').textContent===''", "ім'я збережено")
     assert S.PL.me() == {'name': 'Олена Ткач', 'id': 'олена-ткач'}, S.PL.me()
+    pg.wait("$('bkcard')&&$('bkcard').textContent.includes('Обрати теку')", 'картка «Резервні копії в хмару»')
+    bk = tempfile.mkdtemp(); S._picked.add(os.path.normcase(os.path.abspath(bk))); pg.js(f"api('/api/backup/set',{{path:{json.dumps(bk)}}}).then(backupCard)")
+    pg.wait("$('bkcard').textContent.includes('Остання копія')&&$('bkcard').textContent.includes('Зробити зараз')", 'резервну копію зроблено', 30); pg.shot('backup')
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'резервні копії: {bad}'
+    assert any(x.startswith('T_UA.') for x in os.listdir(os.path.join(bk, 'ЇҐЄ Studio — резервні копії'))), 'тека проєкту з ідентифікатором'
+    pg.js("api('/api/backup/set',{off:true})")
     # the provider told 14 models: all of them are in the list, not only those that look like the chosen one
     raw = S.prov_raw(); raw['groq']['models'] = [f'llama-{i}' for i in range(14)]; S.PL.save(S.PROV_FILE, raw)
     pg.js("provOpen(null,'groq')"); pg.wait("$('pv-model')&&$('pv-model').tagName==='SELECT'&&$('pv-model').options.length===16&&$('pv-model').value==='llama-x'", 'усі 14 моделей у списку')

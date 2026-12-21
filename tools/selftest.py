@@ -568,6 +568,27 @@ with tempfile.TemporaryDirectory() as w:
     SH.hand_over(A, 'олена'); SH.sync(A); who('Олена'); SH.sync(B)
     assert SH.team(SH.folder(B))['coordinator'] == 'олена', ('координацію передано', SH.team(SH.folder(B)), S.PL.soft(os.path.join(A, 'members.json')))
     S.ROOT = os.path.join(w, 'B'); assert S.is_coord(S.load_project('G_UA')), 'нова координаторка приймає пропозиції'
+    # the translation's id: one per translation, kept by copies, shared and backup folders; another translation of the game is told apart
+    import re as re_
+    assert re_.fullmatch(r'[A-Z2-9]{4}-[A-Z2-9]{4}', S.PROJ.new_uid()) and S.PROJ.game_key({'store': 'steam', 'appid': '42'}) == 'steam:42', 'формат ідентифікатора'
+    who('Тарас'); S.ROOT = os.path.join(w, 'A'); uid = S.load_project('G_UA')['uid']; assert uid and get(os.path.join(A, 'project.json'))['uid'] == uid, 'старий проєкт отримав ідентифікатор'
+    assert S.load_project('G_UA')['uid'] == uid, 'ідентифікатор не змінюється'
+    cloud2 = os.path.join(w, 'cloud2'); os.makedirs(cloud2); S._picked.update({os.path.normcase(os.path.abspath(x)) for x in (cloud2, cloud)})
+    os.makedirs(os.path.join(cloud2, 'G_UA')); put(os.path.join(cloud2, 'G_UA', 'members.json'), {'coordinator': 'x', 'uid': 'ZZZZ-ZZZZ'})
+    S.share_leave({'id': 'G_UA'}); S.share_create({'id': 'G_UA', 'path': cloud2}); assert S.SH.folder(A).endswith('G_UA-' + uid[:4]), ('інший переклад тієї самої гри — своя тека', S.SH.folder(A))
+    try: S.SH.create(A, cloud2, uid); assert False, 'двічі в ту саму теку'
+    except ValueError as e: assert 'приєднайте' in str(e), e
+    S.share_leave({'id': 'G_UA'}); sc2 = S.SH.folder(A) or os.path.join(cloud2, 'G_UA-' + uid[:4]); S._picked.add(os.path.normcase(os.path.abspath(sc2)))
+    j = S.share_join({'path': sc2}); assert (j['id'], j['attached']) == ('G_UA', True) and S.SH.folder(A) == sc2, ('той самий переклад приєднано, а не скопійовано', j)
+    assert any(f.startswith('G_UA_') for f in os.listdir(os.path.join(S.ROOT, S.EXPORT_DIR))), 'перед приєднанням — архів колишнього стану'
+    # a backup in a cloud folder and a project made of it again: the same id, a copy next to the original
+    bk = os.path.join(w, 'bk'); os.makedirs(bk); S._picked.add(os.path.normcase(os.path.abspath(bk))); S.PL.save(os.path.join(S.PL.APPDATA, 'backup.json'), {'root': bk})
+    S.backup_run(); bd = os.path.join(bk, f'G_UA.{uid}')
+    assert get(os.path.join(bd, 'backup.json'))['uid'] == uid and os.path.isfile(os.path.join(bd, 'glossary.md')) and not os.path.exists(os.path.join(bd, S.PL.LOCAL)), 'резервна копія'
+    assert S.backup_run()['copied'] == 0, 'без змін — нічого не копіюється'
+    S._picked.add(os.path.normcase(os.path.abspath(bd))); r = S.backup_restore({'path': bd})
+    assert r['id'] == 'G2_UA' and r['same'] == ['G_UA'] and S.load_project('G2_UA')['uid'] == uid and S.kin(S.load_project('G_UA'))['twins'][0]['id'] == 'G2_UA', ('відновлено копією', r)
+    z = S.export_project({'id': 'G_UA', 'show': False})['path']; assert S.project_zip(z)['same'] == ['G2_UA', 'G_UA'] or sorted(S.project_zip(z)['same']) == ['G2_UA', 'G_UA'], 'архів знає, що це той самий переклад'
 
 assert R.next_version('1.9') == '1.10' and R.next_major('1.3') == '2.0', 'номери версій'
 assert [v for v, _ in S.changelog_sections('## 0.2.0 — x\n- b\n\n## 0.1.0 — y\n')] == ['0.2.0', '0.1.0'], 'CHANGELOG.md'

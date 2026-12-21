@@ -318,10 +318,39 @@ def first(d, *names):
     return None
 
 
+def give_uid(d, pjf, raw):
+    """An older project gets its translation id once (project.py new_uid). In a shared game only the coordinator writes it."""
+    f = SH.folder(d)
+    if f and os.path.isdir(f) and SH.team(f)['coordinator'] not in ('', PL.me()['id']): return raw
+    raw = {**raw, 'uid': PROJ.new_uid()}
+    try: PL.save(pjf, raw)
+    except OSError: pass
+    return raw
+
+
+def kin(p):
+    """Other local projects: the same translation (a copy: the same uid) and other translations of the same game."""
+    me, uid, gk, out = p['id'], p.get('uid'), PROJ.game_key(p), {'twins': [], 'same_game': []}
+    for d in project_dirs():
+        pid = os.path.basename(d)
+        if pid == me: continue
+        x = jload(os.path.join(d, 'project.json'), {}) or {}
+        if not isinstance(x, dict): continue
+        x.setdefault('name', pid[:-3]); item = {'id': pid, 'title': str(x.get('title') or pid)}
+        if uid and x.get('uid') == uid: out['twins'].append(item)
+        elif PROJ.game_key(x) == gk: out['same_game'].append(item)
+    return out
+
+
+def local_by_uid(uid): return [os.path.basename(d) for d in project_dirs() if uid and (jload(os.path.join(d, 'project.json'), {}) or {}).get('uid') == uid]
+
+
 def load_project(pid):
     d = project_path(pid) if pid.endswith('_UA') and not re.search(r'[\\/:]', pid) else None  # an id is a bare folder name
     if not d: raise KeyError(pid)
-    p = PL.with_local(jload(os.path.join(d, 'project.json'), {}) or {}, d)  # local.json: this computer's game folder and translator
+    pjf = os.path.join(d, 'project.json'); raw = jload(pjf, {}) or {}
+    if isinstance(raw, dict) and not raw.get('uid') and os.path.isfile(pjf): raw = give_uid(d, pjf, raw)
+    p = PL.with_local(raw, d)  # local.json: this computer's game folder and translator
     p.setdefault('name', pid[:-3]); p.setdefault('title', p['name']); p['id'] = pid; p['dir'] = d
     if not p.get('game_path'):  # infer from installed games by name
         key = re.sub(r'[^a-z0-9]', '', p['name'].lower())
@@ -662,7 +691,7 @@ def export_project(body):
     if not files: raise ValueError('У проєкті ще немає чого передавати')
     if total > EXPORT_TOTAL_MAX or len(files) > EXPORT_COUNT_MAX: raise ValueError('Проєкт завеликий для передачі архівом')
     st = stats(p)
-    mark = {'title': p['title'], 'name': p['name'], 'appid': p.get('appid', ''), 'date': time.strftime('%Y-%m-%d %H:%M'), 'game_build': current_build(p),
+    mark = {'title': p['title'], 'name': p['name'], 'uid': p.get('uid', ''), 'store': p.get('store', ''), 'appid': p.get('appid', ''), 'date': time.strftime('%Y-%m-%d %H:%M'), 'game_build': current_build(p),
             'lines': st['lines'], 'tr_lines': st['tr_lines']}
     root = os.path.join(ROOT, EXPORT_DIR); os.makedirs(root, exist_ok=True)
     path = os.path.join(root, f'{p["id"]}_{time.strftime("%Y-%m-%d")}.zip'); tmp = path + '.tmp'
@@ -690,7 +719,14 @@ def project_zip(path):
             src = mark if mark in names else pj if pj in names else None
             if not src or z.getinfo(src).file_size > 1 << 20: return None
             m = json.loads(z.read(src).decode('utf-8-sig'))
-            return {'id': pid, **{k: str(m.get(k) or '')[:200] for k in ('title', 'date', 'lines', 'tr_lines', 'appid')}} if isinstance(m, dict) else None
+            if not isinstance(m, dict): return None
+            if not m.get('uid') and src == mark and pj in names and z.getinfo(pj).file_size < 1 << 20:  # older archives: the passport has it
+                try: m['uid'] = (json.loads(z.read(pj).decode('utf-8-sig')) or {}).get('uid', '')
+                except ValueError: pass
+            out = {'id': pid, **{k: str(m.get(k) or '')[:200] for k in ('title', 'date', 'lines', 'tr_lines', 'appid', 'uid', 'store', 'name')}}
+            same = local_by_uid(out['uid']); gk = PROJ.game_key(out)
+            return {**out, 'same': same, 'same_game': [os.path.basename(d) for d in project_dirs() if os.path.basename(d) not in same
+                                                       and PROJ.game_key({**(jload(os.path.join(d, 'project.json'), {}) or {}), 'name': os.path.basename(d)[:-3]}) == gk]}
     except (OSError, ValueError, zipfile.BadZipFile, RuntimeError, NotImplementedError): return None
 
 
@@ -729,7 +765,8 @@ def receive_project(body):
     except (OSError, zipfile.BadZipFile, RuntimeError, NotImplementedError) as e:
         raise ValueError(f'Не вдалося розпакувати архів: {e}')
     finally: shutil.rmtree(tmp, ignore_errors=True)
-    return {'id': pid, 'renamed': pid != mark['id'], 'skipped': len(infos) - len(good), 'game': bool(load_project(pid).get('game_path'))}
+    return {'id': pid, 'renamed': pid != mark['id'], 'skipped': len(infos) - len(good), 'game': bool(load_project(pid).get('game_path')),
+            'same': [x for x in local_by_uid(mark.get('uid', '')) if x != pid]}
 
 
 def add_import(body):
@@ -1898,7 +1935,7 @@ def data_version(d):
 def summary(pid):
     p = load_project(pid)
     return {'id': pid, 'name': p['name'], 'title': p['title'], 'status': project_status(p), 'img': images(p)['portrait'],
-            'engine': p.get('engine') or ''}
+            'engine': p.get('engine') or '', 'uid': p.get('uid') or '', 'game': PROJ.game_key(p)}
 
 
 def details(pid):
@@ -1931,7 +1968,7 @@ def details(pid):
             'release': rel, 'build': build, 'source_words': src_words, 'activity': act, 'hotfix': hf, 'versions': vers, 'overview': ovw,
             'tags_left': tags_left(p['dir']), 'import': imp, 'health': {'bad': bad, 'prompt': health_prompt(p, bad)} if bad else None, 'received': received_prompt(p) if os.path.exists(os.path.join(p['dir'], RECEIVED)) else None,
             'claude': start_prompt(p), 'next': next_session(p), 'local': local_info(p), 'tasks': tasks_board(p['dir']), 'me': PL.me()['name'], 'share': share_info(p),
-            'proposals': proposals(p['dir']), 'clashes': len(clashes(p['dir'])), 'ver': ver}
+            'proposals': proposals(p['dir']), 'clashes': len(clashes(p['dir'])), 'kin': kin(p), 'game_key': PROJ.game_key(p), 'ver': ver}
 
 
 def start_prompt(p):
@@ -2295,17 +2332,23 @@ def picked(path):
 def share_create(body):
     p = load_project(body.get('id', '')); root = picked(str(body.get('path') or ''))
     if os.path.isfile(os.path.join(root, SH.MEMBERS)): raise ValueError('Це вже тека спільного проєкту — оберіть теку, у якій вона буде створена (наприклад, «Мій диск»)')
-    SH.create(p['dir'], root); SHARE.pop(p['id'], None); share_run(p['id']); return share_info(load_project(p['id']))
+    SH.create(p['dir'], root, p.get('uid') or ''); SHARE.pop(p['id'], None); share_run(p['id']); return share_info(load_project(p['id']))
 
 
 def share_join(body):
     """A new local project from someone's shared folder; it is checked by Claude first, like a received archive."""
     path = picked(str(body.get('path') or '')); name = os.path.basename(os.path.normpath(path))
     if not os.path.isfile(os.path.join(path, SH.MEMBERS)): raise ValueError('У цій теці немає спільного проєкту (members.json). Оберіть теку гри, яку вам відкрили, — наприклад «Norse_UA»')
-    if not re.fullmatch(r'[A-Za-z0-9]+_UA', name): raise ValueError('Тека спільного проєкту має зватися як проєкт: «Назва_UA»')
+    if not (m := re.fullmatch(r'([A-Za-z0-9]+)_UA(-[A-Z0-9]{4})?', name)): raise ValueError('Тека спільного проєкту має зватися як проєкт: «Назва_UA»')
     if other := next((x for x in project_dirs() if os.path.normcase(SH.folder(x)) == os.path.normcase(path)), None):
         raise ValueError(f'Ви вже приєдналися до цього проєкту: «{os.path.basename(other)}»')
-    pid, d = new_project_path(name[:-3]); os.makedirs(d)
+    uid = SH.uid_of(path)
+    if mine := next((x for x in local_by_uid(uid) if not SH.folder(project_path(x))), None):  # this very translation is already here
+        d = project_path(mine); export_project({'id': mine, 'show': False})  # an archive of it first: the first sync takes the coordinator's files
+        f = os.path.join(d, PL.LOCAL); PL.save(f, {**PL.soft(f), 'share': path}); r = share_run(mine)
+        if r.get('error'): f_ = PL.soft(f); f_.pop('share', None); PL.save(f, f_); raise ValueError(r['error'])
+        return {'id': mine, 'game': bool(load_project(mine).get('game_path')), 'attached': True}
+    pid, d = new_project_path(m.group(1)); os.makedirs(d)
     PL.save(os.path.join(d, PL.LOCAL), {'share': path}); r = share_run(pid)
     if r.get('error'): shutil.rmtree(d, ignore_errors=True); raise ValueError(r['error'])
     pj = jload(os.path.join(d, 'project.json'), {}) or {}; appid = str(pj.get('appid') or '')
@@ -2320,6 +2363,82 @@ def share_leave(body):
     st = os.path.join(p['dir'], SH.STATE)
     if os.path.exists(st): os.remove(st)
     SHARE.pop(p['id'], None); return {'ok': True}
+
+
+# ---- backups in a cloud folder (Studio's settings): what «Передати проєкт» would take, of every project, mirrored every 30
+# minutes into <folder>/<Name>_UA.<uid>/ with backup.json; files are only added and updated there, never deleted, and the cloud
+# program keeps its own history of versions. «Новий проєкт» → «Відновити з резервної копії…» makes a project of one again.
+BACKUP = {'t': 0, 'running': False, 'done': {}, 'error': ''}
+
+
+def backup_root(): return str(PL.soft(os.path.join(PL.APPDATA, 'backup.json')).get('root') or '')
+
+
+def backup_one(p, root):
+    d = p['dir']; dst = os.path.join(root, f'{p["id"]}.{p.get("uid") or "no-id"}'); files, _ = SH.walk(d, keep=SH.portable); n = 0
+    for rel, (size, mt) in files.items():
+        t = os.path.join(dst, *rel.split('/'))
+        try:
+            st = os.stat(t)
+            if st.st_size == size and st.st_mtime_ns == mt: continue
+        except OSError: pass
+        SH.copy(os.path.join(d, *rel.split('/')), t); n += 1
+    PL.save(os.path.join(dst, 'backup.json'), {'uid': p.get('uid', ''), 'name': p['name'], 'title': p['title'], 'store': p.get('store', ''), 'appid': p.get('appid', ''),
+                                              'game': PROJ.game_key(p), 'date': time.strftime('%Y-%m-%d %H:%M'), 'files': len(files)})
+    return n
+
+
+def backup_run():
+    root = backup_root()
+    if not root or BACKUP['running']: return backup_info()
+    if not os.path.isdir(root): BACKUP['error'] = f'Теки для резервних копій немає: {root}'; return backup_info()
+    BACKUP['running'] = True; BACKUP['error'] = ''
+    try:
+        for d in project_dirs():
+            pid = os.path.basename(d)
+            try: BACKUP['done'][pid] = {'t': time.time(), 'n': backup_one(load_project(pid), root), 'error': ''}
+            except (OSError, ValueError) as e: BACKUP['done'][pid] = {'t': time.time(), 'n': 0, 'error': str(e)}
+        BACKUP['t'] = time.time()
+    finally: BACKUP['running'] = False
+    return backup_info()
+
+
+def backup_loop():
+    while True:
+        time.sleep(60)
+        if backup_root() and time.time() - BACKUP['t'] > 1800:
+            try: backup_run()
+            except Exception: log_error('backup')
+
+
+def backup_info():
+    bad = {k: v['error'] for k, v in BACKUP['done'].items() if v['error']}
+    return {'root': backup_root(), 't': BACKUP['t'] or None, 'running': BACKUP['running'], 'error': BACKUP['error'], 'bad': bad,
+            'copied': sum(v['n'] for v in BACKUP['done'].values()), 'projects': len(BACKUP['done'])}
+
+
+def backup_set(body):
+    f = os.path.join(PL.APPDATA, 'backup.json'); os.makedirs(PL.APPDATA, exist_ok=True)
+    if body.get('off'): PL.save(f, {}); return backup_info()
+    root = picked(str(body.get('path') or ''))
+    if os.path.isfile(os.path.join(root, 'backup.json')) or os.path.isfile(os.path.join(root, 'project.json')): raise ValueError('Це тека одного проєкту — оберіть ту, де лежатимуть копії всіх (наприклад, «Мій диск»)')
+    root = os.path.join(root, 'ЇҐЄ Studio — резервні копії') if not os.path.basename(root).startswith('ЇҐЄ') else root
+    os.makedirs(root, exist_ok=True); PL.save(f, {'root': root}); BACKUP['t'] = 0
+    threading.Thread(target=backup_run, daemon=True).start(); return {**backup_info(), 'running': True}
+
+
+def backup_restore(body):
+    """A project again from a backup folder (<Name>_UA.<uid> with backup.json): a new local project, the same translation id."""
+    path = picked(str(body.get('path') or '')); b = PL.soft(os.path.join(path, 'backup.json'))
+    if not b: raise ValueError('У цій теці немає резервної копії (backup.json). Оберіть теку проєкту в теці резервних копій, наприклад «Norse_UA.7KQ2-M9XA»')
+    name = re.sub(r'[^A-Za-z0-9]', '', str(b.get('name') or '')) or 'Game'; same = local_by_uid(str(b.get('uid') or ''))
+    pid, d = new_project_path(name); files, _ = SH.walk(path, keep=SH.portable)
+    try:
+        for rel in files:
+            if rel != 'backup.json': SH.copy(os.path.join(path, *rel.split('/')), os.path.join(d, *rel.split('/')))
+    except OSError as e: shutil.rmtree(d, ignore_errors=True); raise ValueError(f'Не вдалося скопіювати: {e}')
+    if g := next((g for g in installed_games() if b.get('appid') and g['appid'] == str(b['appid'])), None): PL.save(os.path.join(d, PL.LOCAL), {'game_path': g['path']})
+    return {'id': pid, 'same': same, 'date': b.get('date', ''), 'game': bool(g)}
 
 
 # ---- glossary proposals: a member suggests a term (proposals/<id>.jsonl), the coordinator accepts it into glossary.md or leaves it
@@ -2929,7 +3048,10 @@ class H(BaseHTTPRequestHandler):
                 if os.path.splitext(p.lower())[1] not in ('.jpg', '.jpeg', '.png', '.webp') or not allowed_path(p) or not os.path.exists(p):
                     return self.send(404, {'error': 'no image'})
                 return self.send(200, open(p, 'rb').read(), 'image/png' if p.lower().endswith('.png') else 'image/jpeg', cache=True)
-            if u.path == '/api/projects': return self.send(200, [summary(os.path.basename(d)) for d in project_dirs()])
+            if u.path == '/api/projects':
+                ps = [summary(os.path.basename(d)) for d in project_dirs()]
+                for x in ps: x['twins'] = [y['id'] for y in ps if y is not x and x['uid'] and y['uid'] == x['uid']]  # copies of one translation
+                return self.send(200, ps)
             if u.path == '/api/project': return self.send(200, details(a('id')))
             if u.path == '/api/rows':
                 return self.send(200, rows_query(a('id'), a('q'), a('f', 'all'), a('g'), int(a('o', '0') or 0), min(int(a('n', '100') or 100), 500)))
@@ -2964,6 +3086,7 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/claude': return self.send(200, claude_info(a('id')))
             if u.path == '/api/pay': return self.send(200, pay_info())
             if u.path == '/api/me': return self.send(200, me_info())
+            if u.path == '/api/backup': return self.send(200, backup_info())
             if u.path == '/api/glossary': return self.send(200, gloss_info(a('id'), a('kind') or 'glossary'))
             if u.path == '/api/dict': return self.send(200, dict_find(a('q') or '', int(a('o') or 0), own=a('own') == '1'))
             if u.path == '/api/providers': return self.send(200, providers_info())
@@ -3004,6 +3127,9 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/share/hand': return self.send(200, share_hand(body))
             if u.path == '/api/propose': return self.send(200, propose(body))
             if u.path == '/api/glossary/set': return self.send(*gloss_set(body))
+            if u.path == '/api/backup/set': return self.send(200, backup_set(body))
+            if u.path == '/api/backup/run': threading.Thread(target=backup_run, daemon=True).start(); return self.send(200, {**backup_info(), 'running': True})
+            if u.path == '/api/backup/restore': return self.send(200, backup_restore(body))
             if u.path == '/api/dict/set': return self.send(200, dict_set(body))
             if u.path == '/api/decide': return self.send(200, decide(body))
             if u.path == '/api/providers/set': return self.send(200, providers_set(body))
@@ -3094,6 +3220,7 @@ def main():
     threading.Thread(target=watchdog, daemon=True).start()
     threading.Thread(target=check_updates, daemon=True).start()
     threading.Thread(target=share_loop, daemon=True).start()
+    threading.Thread(target=backup_loop, daemon=True).start()
     if window: open_window(f'http://127.0.0.1:{port}/')
     srv.serve_forever()
 

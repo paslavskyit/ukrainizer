@@ -265,7 +265,7 @@ button.imgbtn{display:block;width:100%;height:auto;padding:0;border:0;background
 <div class="modal" id="m-new" role="dialog" aria-modal="true" aria-labelledby="m-new-h"><div class="dlg"><div class="hd"><h2 id="m-new-h">Новий проєкт</h2><input id="g-q" aria-label="Пошук гри" placeholder="Пошук гри…" oninput="renderGames()" style="width:240px"><button class="ghost iconly" onclick="closeM('m-new')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="bd"><div id="games" class="games"></div></div>
 <div class="ft small" style="justify-content:flex-start;flex-wrap:wrap;gap:8px"><label for="g-mode">Перекладає</label><select id="g-mode" onchange="newTr()"><option value="claude">Агент</option><option value="mixed">Агент + модель</option><option value="local">Модель</option></select>
-<span id="g-provw" class="rowflex" style="gap:8px"><label for="g-prov">модель від</label><select id="g-prov" onchange="newTr()"></select></span><span style="margin-left:auto;display:flex;gap:4px;flex-wrap:wrap"><button class="ghost" onclick="closeM('m-new');openImport()">Отримали проєкт чи готовий переклад?</button><button class="ghost" onclick="shareJoin(this)">Приєднатися до спільного…</button></span><span id="g-hint" class="muted" style="flex-basis:100%;min-height:3.1em;line-height:1.55"></span></div>
+<span id="g-provw" class="rowflex" style="gap:8px"><label for="g-prov">модель від</label><select id="g-prov" onchange="newTr()"></select></span><span style="margin-left:auto;display:flex;gap:4px;flex-wrap:wrap"><button class="ghost" onclick="closeM('m-new');openImport()">Отримали проєкт чи готовий переклад?</button><button class="ghost" onclick="shareJoin(this)">Приєднатися до спільного…</button><button class="ghost" onclick="backupRestore(this)">Відновити з резервної копії…</button></span><span id="g-hint" class="muted" style="flex-basis:100%;min-height:3.1em;line-height:1.55"></span></div>
 <div class="ft"><span class="muted small" id="g-sel" style="margin-right:auto">Оберіть встановлену гру або теку вручну</span>
 <button class="ghost" onclick="pickFolder(this)">Обрати теку вручну…</button><input id="g-name" aria-label="Назва проєкту (латиницею)" placeholder="Назва проєкту (латиницею)" style="width:220px"><button class="primary" id="g-create" onclick="createProject()" disabled>Створити</button></div></div></div>
 
@@ -431,7 +431,7 @@ async function loadProjects(keep){PROJECTS=await api("/api/projects");renderSide
   select(PROJECTS.some(p=>p.id===last)?last:PROJECTS[0].id);}else if(!PROJECTS.length)$("main").innerHTML=`<div class="empty"><div>Проєктів ще немає</div><button class="primary" onclick="openNew()">${I.plus}Створити перший</button></div>`;}
 function renderSide(){$("side").innerHTML=PROJECTS.map(p=>`<div class="pcard ${p.id===CUR?"on":""}" role="button" tabindex="0" title="${esc(p.title)}" ${p.id===CUR?'aria-current="true"':""} onclick="select('${p.id}')">
  ${fadeImg(p.img,"thumb")}<div><div class="pname">${esc(p.title)}</div>
- <div class="pmeta">${esc(shortEng(p.engine))}</div>${pillHTML(p).replace('<span class="pill','<span id="pill-'+p.id+'" class="pill')}</div></div>`).join("");}
+ <div class="pmeta">${esc(shortEng(p.engine))}${p.twins&&p.twins.length?` · <span title="Той самий переклад, що й ${esc(p.twins.join(", "))}: копія з тим самим ідентифікатором">копія</span>`:""}</div>${pillHTML(p).replace('<span class="pill','<span id="pill-'+p.id+'" class="pill')}</div></div>`).join("");}
 async function select(id){if(CUR!==id&&edDirty()){toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни в рядку");return;}
  if(CUR!==id)termDetach();
  const same=CUR===id;if(!same)ED=edNew();CUR=id;LAST_SIG="";try{localStorage.lastProject=id;}catch(e){}document.querySelectorAll(".pcard").forEach(c=>{const on=c.getAttribute("onclick")===`select('${id}')`;c.classList.toggle("on",on);if(on)c.setAttribute("aria-current","true");else c.removeAttribute("aria-current");});
@@ -1003,9 +1003,10 @@ async function openGlobal(focus){if(edDirty()){toast("Спершу збереж�
   <div class="card" id="provset">${cardHead("Провайдери ШІ: ключі, ціни й ліміти",`<button class="primary" id="prov-save" onclick="provSave(this)">${I.check}Зберегти</button>`)}
    <div class="small muted" style="margin:-4px 0 12px">Для всіх ігор. Ключі зберігаються зашифрованими лише на цьому комп'ютері. Хто перекладає конкретну гру — у її вкладці «Налаштування», скільки витрачено — у «Витратах».</div><div id="prov-body"><span class="spin"></span></div></div>
   <div class="card" style="margin-top:14px"><h2>Хто платить за ШІ</h2><div class="rowflex"><span class="small muted" style="flex:1">Підписка (акаунт, з яким зроблено /login) чи баланс API з ключа Console — для сесій ШІ й рецензента у «Перевірці».</span><button class="ghost" onclick="payOpen(this)">Змінити…</button></div></div>
+  <div class="card" style="margin-top:14px" id="bkcard"><h2>Резервні копії в хмару</h2><span class="spin"></span></div>
   <div class="card" style="margin-top:14px"><h2><label for="me-name">Ваше ім'я</label></h2><div class="small muted" style="margin:-4px 0 10px">Ним підписані ваші правки й витрати в проєктах — щоб у грі, яку перекладають кілька людей, було видно, чия правка чия.</div>
    <div class="rowflex"><input id="me-name" maxlength="60" spellcheck="false" style="flex:0 1 320px" placeholder="Ім'я"><button class="ghost" id="me-save" onclick="meSave(this)">${I.check}Зберегти</button><span class="small muted" id="me-note"></span></div></div></div>`;
- api("/api/me").then(m=>{const i=$("me-name");if(!i||CUR)return;i.value=m.set?m.name:"";i.placeholder=m.default||"Ім'я";$("me-note").textContent=m.set?"":"Поки що — ім'я користувача Windows";}).catch(()=>{});
+ backupCard();api("/api/me").then(m=>{const i=$("me-name");if(!i||CUR)return;i.value=m.set?m.name:"";i.placeholder=m.default||"Ім'я";$("me-note").textContent=m.set?"":"Поки що — ім'я користувача Windows";}).catch(()=>{});
  await provLoad();if(CUR||!$("prov-body"))return;
  if(!PROV){$("prov-body").innerHTML=`<span class="muted">Не вдалося прочитати налаштування провайдерів.</span>`;return;}
  if(!PSEL||!PROV.providers.some(p=>p.name===PSEL))PSEL=(PROV.providers.find(p=>p.kind==="cloud"&&p.key)||PROV.providers.find(p=>p.name==="anthropic")).name;
@@ -1016,9 +1017,30 @@ async function meSave(b){const i=$("me-name");b.disabled=true;
 async function renderSettings(){const pid=CUR;
  $("page").innerHTML=`<div class="card" style="margin-bottom:14px">${cardHead("Хто перекладає цю гру",`<button class="ghost" onclick="provOpen(this)">${I.gear}Ключі API й ліміти…</button>`)}<div id="trset"><span class="spin"></span></div></div>
  <div class="card" style="margin-bottom:14px" id="sharecard">${shareCard()}</div>
- <div class="card"><h2>Проєкт</h2><div class="rowflex"><span class="small muted" style="flex:1">Робоча тека проєкту піде в кошик Windows, звідти її можна відновити. Гра не зачіпається.</span>
+ <div class="card"><h2>Проєкт</h2>${kinHTML()}<div class="rowflex"><span class="small muted" style="flex:1">Робоча тека проєкту піде в кошик Windows, звідти її можна відновити. Гра не зачіпається.</span>
   <button class="ghost" onclick="trashProject(this)" title="Робоча тека проєкту піде в кошик Windows (звідти її можна відновити). Гра не зачіпається.">${I.trash}Видалити проєкт</button></div></div>`;
  await provLoad();if(pid!==CUR||TAB!=="settings")return;trSet();}
+/* which translation this is: its own id (the same in a copy, a received archive, a shared or backed-up folder) and the game's */
+function kinHTML(){const d=DET,k=d.kin||{twins:[],same_game:[]},link=x=>`<button class="rowlink" style="display:inline;width:auto" onclick="select('${x.id}')">«${esc(x.title)}» (${esc(x.id)})</button>`;
+ return `<div class="small" style="margin-bottom:6px">Ідентифікатор перекладу: <b style="font-family:Consolas,monospace">${esc(d.project.uid||"—")}</b> · гра: <span class="muted">${esc(d.game_key||"")}</span></div>
+  <div class="small muted" style="margin-bottom:10px">Ідентифікатор лишається в копіях, отриманих архівах, спільній теці й резервних копіях: так Studio відрізняє той самий переклад від іншого перекладу тієї самої гри.</div>
+  ${k.twins.length?`<div class="small warn" style="margin-bottom:6px">Той самий переклад є ще тут: ${k.twins.map(link).join(", ")}. Це копії: зміни в одній не потрапляють в іншу.</div>`:""}
+  ${k.same_game.length?`<div class="small" style="margin-bottom:10px">Інші переклади цієї гри: ${k.same_game.map(link).join(", ")}.</div>`:""}`;}
+/* backups in a cloud folder: every project mirrored there every 30 minutes; restored from «Новий проєкт» */
+async function backupCard(){const b=$("bkcard");if(!b)return;let r;try{r=await api("/api/backup");}catch(e){return;}if(!$("bkcard"))return;
+ $("bkcard").innerHTML=`${cardHead("Резервні копії в хмару",r.root?`<button class="ghost" onclick="backupDo('run',this)">${I.refresh}Зробити зараз</button>`:"")}
+  ${r.root?`<div class="small" style="overflow-wrap:anywhere">Тека: <span class="muted">${esc(r.root)}</span></div><div class="small muted" style="margin-top:4px">${r.running?`<span class="spin"></span> Копіюю…`:r.t?`Остання копія ${ago(Date.now()/1000-r.t)} тому: проєктів ${r.projects}, оновлено файлів ${fmt(r.copied)}.`:"Ще не копіювала."} Studio робить це сама раз на 30 хвилин, поки відкрита.</div>
+   ${r.error?`<div class="small warn" style="margin-top:6px">${esc(r.error)}</div>`:""}${Object.entries(r.bad||{}).map(([k,v])=>`<div class="small warn" style="margin-top:4px">${esc(k)}: ${esc(v)}</div>`).join("")}
+   <div class="rowflex" style="margin-top:10px"><span class="small muted" style="flex:1">Відновити — «Новий проєкт» → «Відновити з резервної копії…». Копії лише доповнюються, а старі версії файлів зберігає сама хмара.</span><button class="ghost" onclick="backupDo('pick',this)">Інша тека…</button><button class="ghost" onclick="backupDo('off',this)">Вимкнути</button></div>`
+  :`<div class="rowflex"><span class="small muted" style="flex:1">Оберіть теку в Google Drive, OneDrive чи Dropbox для комп'ютера, і Studio раз на 30 хвилин класиме туди всі ваші проєкти: переклад, глосарій, частини, правки, релізи. Без файлів гри й програм. Кожен проєкт лягає у власну теку з його ідентифікатором.</span><button class="ghost" onclick="backupDo('pick',this)">${I.folder}Обрати теку…</button></div>`}`;
+ if(r.running)setTimeout(backupCard,2000);}
+async function backupDo(what,b){
+ try{if(what==="pick"){toast("Оберіть теку у своїй хмарі");const r=await busy(b,()=>api("/api/share/pick",{title:"Куди класти резервні копії (Google Drive, OneDrive, Dropbox…)"}));if(!r.path)return;await api("/api/backup/set",{path:r.path});}
+  else if(what==="off")await busy(b,()=>api("/api/backup/set",{off:true}));else await busy(b,()=>api("/api/backup/run",{}));backupCard();}catch(e){toast(e.message);}}
+async function backupRestore(b){toast("Оберіть теку проєкту в резервних копіях, наприклад «Norse_UA.7KQ2-M9XA»");
+ try{const r=await busy(b,()=>api("/api/share/pick",{title:"Тека проєкту в резервних копіях"}));if(!r.path)return;const j=await busy(b,()=>api("/api/backup/restore",{path:r.path}));
+  closeM("m-new");await loadProjects();select(j.id);toast(`Відновлено копію від ${j.date}`+(j.same.length?`. Цей переклад у вас уже є: «${j.same.join("», «")}» — відновлене лягло поруч`:""));}catch(e){toast(e.message);}}
+
 /* «Спільна робота»: the project in a shared cloud folder; Studio syncs it every minute (skill/scripts/share.py) */
 function shareCard(){const sh=DET&&DET.share;
  if(!sh)return `<h2>Спільна робота</h2><div class="rowflex"><span class="small muted" style="flex:1">Перекладайте гру разом. Проєкт ляже у спільну теку Google Drive, OneDrive чи Dropbox, і Studio щохвилини надсилатиме туди ваші зміни й забиратиме чужі. Ви будете координатором: аналіз, глосарій, поділ на частини, збірка й реліз — ваші, а інші беруть частини в «Прогрес» → «Завдання». Відкрийте цю теку людям у своїй хмарі — і вони приєднаються через «Новий проєкт».</span><button class="ghost" onclick="shareCreate(this)">${I.folder}Зробити спільним…</button></div>`;
@@ -1045,7 +1067,7 @@ async function shareSync(b){try{DET.share=await busy(b,()=>api("/api/share/sync"
 async function shareLeave(b){try{await busy(b,()=>api("/api/share/leave",{id:CUR}));DET.share=null;$("sharecard").innerHTML=shareCard();toast("Синхронізацію вимкнено");}catch(e){toast(e.message);}}
 async function shareJoin(b){toast("Оберіть теку гри, яку вам відкрили у хмарі, — наприклад «Norse_UA»");
  try{const r=await busy(b,()=>api("/api/share/pick",{title:"Тека спільного проєкту (наприклад, Norse_UA у Google Drive)"}));if(!r.path)return;
-  const j=await busy(b,()=>api("/api/share/join",{path:r.path}));closeM("m-new");await loadProjects();select(j.id);toast(j.game?"Приєдналися. Спершу ШІ перегляне проєкт — кнопка в «Огляді»":"Приєдналися. Гру на цьому комп'ютері не знайдено — ШІ спитає, де вона");}
+  const j=await busy(b,()=>api("/api/share/join",{path:r.path}));closeM("m-new");await loadProjects();select(j.id);toast(j.attached?"Цей переклад у вас уже був — його приєднано до спільної теки, а архів колишнього стану лежить у теці exports":j.game?"Приєдналися. Спершу ШІ перегляне проєкт — кнопка в «Огляді»":"Приєдналися. Гру на цьому комп'ютері не знайдено — ШІ спитає, де вона");}
  catch(e){toast(e.message);}}
 /* glossary proposals: a member suggests a term, the coordinator accepts it into glossary.md (its own table) or leaves it */
 function propList(d){const ps=(d.proposals||[]).filter(x=>x.state==="open"),coord=!d.share||d.share.coord;if(!ps.length)return"";
@@ -1213,7 +1235,9 @@ function renderImp(){const mb=n=>n>=1048576?(n/1048576).toFixed(1)+" МБ":Math.
  $("imp-list").innerHTML=IMP.length?IMP.map(x=>`<div class="check"><span>${x.dir?I.folder:I.file}</span><span class="lbl">${esc(x.name)}<span class="note">${esc(x.path)} · ${mb(x.size)}${x.auto?" · додано самостійно: частина того самого мода":""}</span></span></div>`).join("")
   :"Нічого не обрано";
  const pr=IMP.length===1&&IMP[0].project,go=$("imp-go");$("imp-own").style.display=pr?"none":"";
- if(pr)$("imp-list").innerHTML+=`<div class="banner blue" style="margin:8px 0 0">${I.check}<span>Це проєкт Studio: <b>${esc(pr.title||pr.id)}</b>${+pr.lines?`, перекладено ${fmt(+pr.tr_lines)} з ${fmt(+pr.lines)} рядків`:""}${pr.date?`, зібрано ${esc(pr.date)}`:""}.</span></div><div class="banner warn" style="margin:6px 0 0">${I.warn}<span>У проєкті є скрипти, які ШІ запускатиме на вашому комп'ютері. Відкривайте лише від людини, якій довіряєте.</span></div>`;
+ if(pr)$("imp-list").innerHTML+=`<div class="banner blue" style="margin:8px 0 0">${I.check}<span>Це проєкт Studio: <b>${esc(pr.title||pr.id)}</b>${+pr.lines?`, перекладено ${fmt(+pr.tr_lines)} з ${fmt(+pr.lines)} рядків`:""}${pr.date?`, зібрано ${esc(pr.date)}`:""}.</span></div>
+  ${pr.same&&pr.same.length?`<div class="banner warn" style="margin:6px 0 0">${I.warn}<span>Це <b>той самий переклад</b>, що вже є у вас: «${esc(pr.same.join("», «"))}» (ідентифікатор ${esc(pr.uid)}). Отриманий ляже окремою копією поруч, і зміни між копіями самі не переходять. Щоб працювати над одним перекладом разом, краще спільна тека («Налаштування» гри → «Спільна робота»).</span></div>`
+   :pr.same_game&&pr.same_game.length?`<div class="banner blue" style="margin:6px 0 0">${I.info}<span>Це <b>інший переклад</b> гри, яку ви вже перекладаєте («${esc(pr.same_game.join("», «"))}»): ляже окремим проєктом.</span></div>`:""}<div class="banner warn" style="margin:6px 0 0">${I.warn}<span>У проєкті є скрипти, які ШІ запускатиме на вашому комп'ютері. Відкривайте лише від людини, якій довіряєте.</span></div>`;
  else if(IMP.length)$("imp-list").innerHTML+=DET&&CUR?`<div style="margin-top:6px">Буде додано до проєкту «${esc(DET.project.title)}».</div>`:`<div class="warn" style="margin-top:6px">Спершу створіть проєкт цієї гри.</div>`;
  go.lastChild.textContent=pr?"Відкрити проєкт":"Додати й перевірити з ШІ";go.disabled=!IMP.length||!pr&&!(DET&&CUR);}
 async function impPick(kind,btn){toast(kind==="folder"?"Відкриваю вікно вибору теки…":"Відкриваю вікно вибору файлів…");
@@ -1222,7 +1246,7 @@ async function impDrop(btn){const id=CUR;try{await busy(btn,()=>api("/api/import
 async function impGo(btn){if(!IMP.length)return;
  if(IMP.length===1&&IMP[0].project){if(edDirty())return toast("Спершу збережіть або скасуйте зміни в редакторі");
   try{const r=await busy(btn,()=>api("/api/receive",{path:IMP[0].path}));closeM("m-imp");termDetach();CUR=r.id;DET=null;ED=edNew();TAB="overview";await loadProjects(true);
-   toast(r.renamed?`Такий проєкт у вас уже є, тож отриманий додано окремо: ${r.id}`:"Проєкт додано");}catch(e){toast(e.message);}return;}
+   toast(r.same&&r.same.length?`Той самий переклад уже є («${r.same.join("», «")}»), отриманий додано копією: ${r.id}`:r.renamed?`Проєкт із такою назвою у вас уже є, тож отриманий додано окремо: ${r.id}`:"Проєкт додано");}catch(e){toast(e.message);}return;}
  try{const r=await busy(btn,()=>api("/api/import/add",{id:CUR,paths:IMP.map(x=>x.path),author:$("imp-author").value,url:$("imp-url").value}));
   closeM("m-imp");toast("Скопійовано в "+r.dir);claudeTask(r.prompt);refreshDetails();}catch(e){toast(e.message);}}
 async function openDir(what,btn){try{await busy(btn,()=>api("/api/open",{id:CUR,what}));}catch(e){toast(e.message);}}
