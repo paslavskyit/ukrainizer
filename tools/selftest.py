@@ -321,7 +321,80 @@ with tempfile.TemporaryDirectory() as tmp:
     try: TL.translate(cl, rows, out, gl); assert False, 'translate_llm: квота'
     except TL.Quota: assert len(get(out)) == 3, 'translate_llm: після квоти готове лишилося'
     srv.shutdown(); srv.server_close()
-two = [{'en': 'We have <b>staked</b> it'}, {'en': 'No'}]
+
+# a cloud API with a key (OpenAI-compatible): dollars, the run's budget, rate limits, an empty balance, a model without temperature
+class FakeAPI(BaseHTTPRequestHandler):
+    mode, bodies = '', []
+    def log_message(self, *a): pass
+    def out(self, code, x, h=()):
+        b = json.dumps(x).encode(); self.send_response(code); self.send_header('Content-Length', str(len(b)))
+        for k, v in h: self.send_header(k, v)
+        self.end_headers(); self.wfile.write(b)
+    def do_POST(self):
+        q = json.loads(self.rfile.read(int(self.headers['Content-Length']))); FakeAPI.bodies.append(q)
+        if FakeAPI.mode == 'broke': return self.out(402, {'error': 'Insufficient credits'})
+        if FakeAPI.mode == 'reasoning' and 'temperature' in q: return self.out(400, {'error': "Unsupported value: 'temperature'"})
+        rows = [json.loads(x) for x in q['messages'][-1]['content'].split('# Перекласти\n')[1].split('\n\n# Увага')[0].splitlines()]
+        ans = {str(r['n']): {'en': r['en'][:9], 'uk': 'Слово ' + r['en'][-1]} for r in rows} if len(rows) > 1 else {'1': 'Слово ' + rows[0]['en'][-1]}
+        u = {'prompt_tokens': 1000, 'completion_tokens': 100, **({'cost': 0.25} if FakeAPI.mode == 'cost' else {})}
+        self.out(200, {'choices': [{'message': {'content': json.dumps(ans)}}], 'usage': u}, [('x-ratelimit-remaining-tokens', '5000'), ('x-ratelimit-reset-requests', '2s')])
+with tempfile.TemporaryDirectory() as tmp:
+    srv = HTTPServer(('127.0.0.1', 0), FakeAPI); threading.Thread(target=srv.serve_forever, daemon=True).start(); url = f'http://127.0.0.1:{srv.server_port}'
+    rows = [{'id': f'r{i}', 'en': f'Word {i}'} for i in range(6)]; gl = TL.Glossary(None, rows, 0); out = os.path.join(tmp, 'out', 'b.json')
+    cl = TL.Client('custom', 'm', url=url, key='', price=(1.0, 10.0), budget_usd=0.0035)
+    try: TL.translate(cl, rows, out, gl, size=2, work=tmp); assert False, 'бюджет'
+    except TL.Budget as e: assert '$0.00' in str(e) or 'ліміту витрат' in str(e), e
+    assert len(get(out)) == 4 and abs(cl.usd - 0.004) < 1e-9, ('бюджет: два запити по $0.002, третій не пішов', cl.usd, get(out))
+    x = [json.loads(l) for l in open(os.path.join(tmp, TL.LOG), encoding='utf-8')]
+    assert x[-1]['by'] == 'custom' and x[-1]['usd'] == 0.002 and x[-1]['rl'] == {'remaining-tokens': '5000', 'reset-requests': '2s'}, ('журнал: ціна й ліміти', x[-1])
+    cl = TL.Client('openrouter', 'm', url=url, key='k'); FakeAPI.mode = 'cost'; FakeAPI.bodies.clear(); TL.translate(cl, rows, out, gl, size=2)
+    assert cl.usd == 0.25 and FakeAPI.bodies[0]['usage'] == {'include': True}, 'OpenRouter: ціну каже сам'
+    cl = TL.Client('custom', 'm', url=url, key='', budget_tokens=1000); os.remove(out); FakeAPI.mode = ''
+    try: TL.translate(cl, rows, out, gl, size=2); assert False, 'ліміт токенів'
+    except TL.Budget as e: assert 'токенів' in str(e) and len(get(out)) == 2, e
+    FakeAPI.mode = 'reasoning'; os.remove(out); FakeAPI.bodies.clear(); TL.translate(TL.Client('custom', 'm', url=url, key=''), rows[:2], out, gl)
+    assert len(get(out)) == 2 and 'temperature' not in FakeAPI.bodies[-1], 'модель без temperature'
+    FakeAPI.mode = 'broke'; os.remove(out)
+    try: TL.translate(TL.Client('custom', 'm', url=url, key=''), rows, out, gl); assert False, '402'
+    except TL.Budget as e: assert 'закінчилися гроші' in str(e), e
+    assert TL.Client('custom', 'm', url=url, key='').price is None and TL.Client('anthropic', 'claude-haiku-5-5', key='k').price == (0.1, 0.5), 'ціни'
+    try: TL.Client('openai', 'm', key=''); assert False, 'без ключа'
+    except SystemExit as e: assert 'Немає ключа OpenAI' in str(e), e
+    srv.shutdown(); srv.server_close()
+
+# Anthropic through the official SDK, against a made-up /v1/messages: dollars from the price list, effort, limits, an empty balance
+class FakeClaude(BaseHTTPRequestHandler):
+    mode, bodies = '', []
+    def log_message(self, *a): pass
+    def out(self, code, x, h=()):
+        b = json.dumps(x).encode(); self.send_response(code); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b)))
+        for k, v in h: self.send_header(k, v)
+        self.end_headers(); self.wfile.write(b)
+    def do_POST(self):
+        q = json.loads(self.rfile.read(int(self.headers['Content-Length']))); FakeClaude.bodies.append(q)
+        if FakeClaude.mode == 'broke': return self.out(400, {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API.'}})
+        rows = [json.loads(x) for x in q['messages'][-1]['content'].split('# Перекласти\n')[1].split('\n\n# Увага')[0].splitlines()]
+        ans = {str(r['n']): {'en': r['en'][:9], 'uk': 'Слово ' + r['en'][-1]} for r in rows}
+        self.out(200, {'id': 'msg_1', 'type': 'message', 'role': 'assistant', 'model': q['model'], 'stop_reason': 'end_turn', 'stop_sequence': None,
+                       'content': [{'type': 'thinking', 'thinking': '', 'signature': 's'}, {'type': 'text', 'text': json.dumps(ans)}],
+                       'usage': {'input_tokens': 2000, 'output_tokens': 200, 'cache_creation_input_tokens': 0, 'cache_read_input_tokens': 0}},
+                 [('anthropic-ratelimit-tokens-remaining', '79000')])
+try: import anthropic as _sdk  # noqa: F401  (venv_uk; Studio itself runs without it)
+except ImportError: _sdk = None
+if _sdk:
+    with tempfile.TemporaryDirectory() as tmp:
+        srv = HTTPServer(('127.0.0.1', 0), FakeClaude); threading.Thread(target=srv.serve_forever, daemon=True).start(); url = f'http://127.0.0.1:{srv.server_port}'
+        rows = [{'id': f'r{i}', 'en': f'Word {i}'} for i in range(4)]; gl = TL.Glossary(None, rows, 0); out = os.path.join(tmp, 'b.json')
+        cl = TL.Client('anthropic', 'claude-sonnet-5-5', url=url, key='sk-ant-test'); assert TL.translate(cl, rows, out, gl, work=tmp) == [] and len(get(out)) == 4, 'Anthropic: переклад'
+        q = FakeClaude.bodies[-1]; x = [json.loads(l) for l in open(os.path.join(tmp, TL.LOG), encoding='utf-8')][-1]
+        assert q['output_config'] == {'effort': 'low'} and 'temperature' not in q and q['system'].startswith('Ти —'), ('Anthropic: запит', q)
+        assert abs(cl.usd - (2000 * 2 + 200 * 10) / 1e6) < 1e-12 and x['by'] == 'anthropic' and x['rl'] == {'tokens-remaining': '79000'}, ('Anthropic: ціна й ліміти', cl.usd, x)
+        FakeClaude.mode = 'broke'; os.remove(out)
+        try: TL.translate(TL.Client('anthropic', 'claude-haiku-5-5', url=url, key='sk-ant-test'), rows, out, gl); assert False, 'Anthropic: баланс'
+        except TL.Budget as e: assert 'Billing' in str(e), e
+        srv.shutdown(); srv.server_close()
+else: print('! пакета anthropic немає у venv_uk: Anthropic API не перевірено (setup.bat)')
+two =[{'en': 'We have <b>staked</b> it'}, {'en': 'No'}]
 assert TL.parse('{"1": {"en": "I know what", "uk": "чуже"}, "2": {"en": "No", "uk": "Ні"}}', two) == {2: 'Ні'}, 'translate_llm: зсув рядка'
 assert TL.parse('{"1": "Ні"}', two[1:]) == {1: 'Ні'} == TL.parse('{"1": {"en": "Ні", "uk": "Ні"}}', two[1:]), 'translate_llm: один рядок'
 assert TL.rewrap('aa bb\ncc dd', 'раз два три чотири') == 'раз два\nтри чотири' and TL.rewrap('aa', 'а\nб') == 'а\nб', 'translate_llm: переноси субтитрів'

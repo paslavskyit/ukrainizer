@@ -10,7 +10,7 @@ overrides.json next to it (dict {key: uk} or list [{id, uk, why}] — whatever t
 `pipeline.py apply` keeps it; every edit is also logged in <project>/studio_edits.jsonl. Dictionary checks run in
 a long-lived helper (spell_worker.py) inside venv_uk.
 """
-import ast, fnmatch, glob, html, json, os, re, secrets, shutil, subprocess, tempfile, sys, threading, time, traceback, webbrowser, zipfile, zlib
+import ast, ctypes, fnmatch, glob, html, json, os, re, secrets, shutil, subprocess, tempfile, sys, threading, time, traceback, webbrowser, zipfile, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -63,6 +63,7 @@ import session as SESS  # noqa: E402  one stage — one Claude session: session.
 import terms as GTERMS  # noqa: E402  the skill's dictionary of video-game terms
 import ollama_setup as OLL  # noqa: E402  finds and installs Ollama and a local model
 import translate_llm as TL  # noqa: E402  one line or whole parts through a model that is not a Claude session
+import providers as PV  # noqa: E402  who else can translate: local programs and cloud APIs with a key
 import units as UNITS  # noqa: E402
 import grammar_uk as GRAM  # noqa: E402  (its dictionary part runs in spell_worker.py)
 import conpty  # noqa: E402  built-in terminal (Windows pseudo console)
@@ -1836,17 +1837,31 @@ def local_info(p):
     if on and (quiet := time.time() - mtime(run['log'])[0]) > STALL:  # every wait of translate_llm.py is shorter and prints a line
         run['stalled'] = True; local_kill(run); on = False
     mode = p.get('translator') if p.get('translator') in MODES else 'claude'; tp = tr_path(d); note = ''; left = None
+    prov = project_provider(p); cfg = prov_cfg(prov); model = p.get('llm_model') or ('' if prov == 'ollama' else cfg['model'])
     if on and done > run['done0']: left = round((total - done) * (time.time() - run['t']) / (done - run['done0']))
     if run and not on and not run.get('stopped'):
         code = run['proc'].poll() if not run.get('stalled') else None
         if run.get('stalled'): note = f'Переклад не відповідав {STALL // 60} хв, тож Studio його зупинила. Готове збережено, можна продовжити.'
         if code == 2: note = f'Рядків, які модель не подолала: {total - done}. Спробуйте ще раз або виправте їх у редакторі.'
-        elif code: note = 'Переклад зупинився: ' + ((read_tail(run['log']) or ['невідома помилка'])[-1])[:300]
-    return {'mode': mode, 'model': p.get('llm_model') or '', 'ready': bool(w), 'done': done, 'total': total, 'running': on, 'left': left, 'note': note, 'warn': local_warn(run['log']) if on else '',
+        elif code == 3: note = 'Квоту провайдера вичерпано (запити чи токени на хвилину або день). Готове збережено — продовжте пізніше.'
+        elif code: note = ('' if code == 6 else 'Переклад зупинився: ') + run_reason(run['log'])[:300]
+    return {'mode': mode, 'provider': prov, 'ptitle': cfg['title'], 'pkind': cfg['kind'], 'why': '' if prov == 'ollama' else prov_ready(prov),
+            'month_usd': ((spent().get(prov) or {}).get('month') or {}).get('usd', 0), 'budget_usd': cfg['budget_usd'],
+            'model': model, 'ready': bool(w), 'done': done, 'total': total, 'running': on, 'left': left, 'note': note, 'warn': local_warn(run['log']) if on else '',
             'merged': bool(outs and tp and os.path.getmtime(tp) >= max(map(os.path.getmtime, outs)))}
 
 
 STALL = 1200  # seconds without a line in the log
+
+
+def project_provider(p):
+    return p.get('llm_provider') if p.get('llm_provider') in PV.CATALOG else 'ollama'
+
+
+def run_reason(log):
+    """Why translate_llm.py stopped: its «Зупинено: …» line, else its last line that is not a report of single lines."""
+    t = [x for x in read_tail(log, 40) if not x.startswith(('НЕ ПЕРЕКЛАДЕНО', '! ', '!! ')) and 'токенів відповіді за' not in x]
+    return next((x for x in reversed(t) if x.startswith('Зупинено:')), t[-1] if t else 'невідома помилка')
 
 
 def local_warn(log):
@@ -1860,7 +1875,9 @@ def local_kill(run):
     try: run['proc'].stdin.close()
     except OSError: pass
     try: run['proc'].wait(8)
-    except subprocess.TimeoutExpired: run['proc'].kill(); run['proc'].wait(5); OLL.unload(run['model'], OLLAMA)
+    except subprocess.TimeoutExpired:
+        run['proc'].kill(); run['proc'].wait(5)
+        if run.get('provider', 'ollama') == 'ollama': OLL.unload(run['model'], OLLAMA)
 
 
 def read_tail(path, n=5):
@@ -1896,7 +1913,7 @@ LAST_ROW = [0, 0]  # local model on one line for the editor: how many now, when 
 
 def gpu_status():
     """The graphics card while a local model works on it (and a little after a single line), else None."""
-    on = [x for x in list(RUNS) if local_running(x)]
+    on = [x for x in list(RUNS) if local_running(x) and RUNS[x].get('provider', 'ollama') == 'ollama']
     if not on and not LAST_ROW[0] and time.time() - LAST_ROW[1] > 15: return None
     g = cached('gpu_load', int(time.time() // 2), OLL.load)
     return {**(g or {'name': ''}), 'project': on[0] if on else ''}
@@ -1912,22 +1929,40 @@ def local_set(body):
     if 'mode' in body:
         if body['mode'] not in MODES: raise ValueError('Невідомий вибір')
         raw['translator'] = body['mode']
+    if 'provider' in body:
+        if body['provider'] not in PV.CATALOG: raise ValueError('Невідомий провайдер')
+        if body['provider'] != raw.get('llm_provider', 'ollama') and 'model' not in body: raw.pop('llm_model', None)  # the model of another provider means nothing here
+        raw['llm_provider'] = body['provider']
     if 'model' in body: raw['llm_model'] = str(body['model'])
     PL.save(f, raw); return local_info(load_project(p['id']))
 
 
 def local_start(body):
     """Translate batches/bl*.json; in «лише локально» the parts are made here too, so no Claude is needed for it."""
-    p = load_project(body.get('id', '')); d = p['dir']; w = local_work(d); i = local_info(p); have = local_models()
+    p = load_project(body.get('id', '')); d = p['dir']; w = local_work(d); i = local_info(p); prov = i['provider']; cfg = prov_cfg(prov)
     if i['running']: return i
-    if other := next((x for x in list(RUNS) if local_running(x)), None): raise ValueError(f'Відеокарта вже перекладає «{load_project(other)["title"]}». Дві гри одразу вона не потягне — дочекайтеся або зупиніть')
+    if other := next((x for x in list(RUNS) if local_running(x) and RUNS[x].get('provider', 'ollama') == prov), None):
+        raise ValueError(f'Відеокарта вже перекладає «{load_project(other)["title"]}». Дві гри одразу вона не потягне — дочекайтеся або зупиніть' if prov == 'ollama'
+                         else f'{cfg["title"]} вже перекладає «{load_project(other)["title"]}». Одна гра за раз, щоб ліміт витрат рахувався точно')
     if shutil.disk_usage(d).free < 1 << 30: raise ValueError('На диску з проєктом менше ніж 1 ГБ — звільніть місце')
-    if i['mode'] == 'claude': raise ValueError('Спершу оберіть «Змішано» або «Лише локально»')
+    if i['mode'] == 'claude': raise ValueError('Спершу оберіть «Змішано» або «Без Claude»')
     if not w: raise ValueError('Рядків гри ще немає: спершу аналіз')
-    if not have['ok']: raise ValueError('Ollama не запущено')
-    model = i['model'] or (have['models'] or [''])[0]
-    if model not in have['models']: raise ValueError(f'Моделі «{model}» немає в Ollama')
-    if not body.get('force') and (bad := OLL.obstacles(model, OLLAMA)): return {**i, 'ask': 'Зараз краще не починати: ' + '; '.join(bad) + '.'}
+    env, extra = None, ['--url', OLLAMA]
+    if prov == 'ollama':
+        have = local_models()
+        if not have['ok']: raise ValueError('Ollama не запущено')
+        model = i['model'] or (have['models'] or [''])[0]
+        if model not in have['models']: raise ValueError(f'Моделі «{model}» немає в Ollama')
+        if not body.get('force') and (bad := OLL.obstacles(model, OLLAMA)): return {**i, 'ask': 'Зараз краще не починати: ' + '; '.join(bad) + '.'}
+    else:
+        key = prov_key(prov); model = i['model']
+        if why := prov_ready(prov, key): raise ValueError(why[0].upper() + why[1:] + ': «Витрати» → «Провайдери й ліміти»')
+        if not model: raise ValueError(f'Оберіть модель {cfg["title"]}')
+        pr = prov_price(cfg, model); lu, lt = prov_left(prov); extra = ['--url', cfg['url']]
+        if pr: extra += ['--price-in', str(pr[0]), '--price-out', str(pr[1])]
+        if lu is not None: extra += ['--budget-usd', f'{lu:.6f}']
+        if lt is not None: extra += ['--budget-tokens', str(lt)]
+        env = {**os.environ, **({cfg['env']: key} if cfg['env'] and key else {})}
     py = VENV_PY if os.path.exists(VENV_PY) else sys.executable
     if not i['total']:
         if i['mode'] == 'mixed': raise ValueError('Частини для локальної моделі підготує Claude в сесії «Глосарій і переклад»')
@@ -1939,9 +1974,9 @@ def local_start(body):
         if not i['total']: raise ValueError('Перекладати нічого: усі рядки вже мають переклад')
     log = os.path.join(w, 'llm_log.txt')
     with open(log, 'w', encoding='utf-8') as f:
-        proc = subprocess.Popen([py, '-I', os.path.join(SKILL, 'scripts', 'translate_llm.py'), 'run', w, '--model', model, '--only', 'bl*', '--url', OLLAMA, '--with-parent'],
-                                stdin=subprocess.PIPE, stdout=f, stderr=subprocess.STDOUT, creationflags=0x08000000)
-    RUNS[p['id']] = {'proc': proc, 't': time.time(), 'done0': i['done'], 'log': log, 'model': model}
+        proc = subprocess.Popen([py, '-I', os.path.join(SKILL, 'scripts', 'translate_llm.py'), 'run', w, '--provider', prov, '--model', model, '--only', 'bl*', '--with-parent'] + extra,
+                                stdin=subprocess.PIPE, stdout=f, stderr=subprocess.STDOUT, creationflags=0x08000000, env=env)
+    RUNS[p['id']] = {'proc': proc, 't': time.time(), 'done0': i['done'], 'log': log, 'model': model, 'provider': prov}
     return local_info(p)
 
 
@@ -1956,7 +1991,7 @@ class ClaudeOnce:
         t = time.time()
         try:
             r = subprocess.run(argv, input='\n\n'.join(m['content'] for m in messages), capture_output=True, encoding='utf-8', errors='replace',
-                               timeout=180, cwd=tempfile.gettempdir(), creationflags=0x08000000)
+                               timeout=180, cwd=tempfile.gettempdir(), creationflags=0x08000000, env=claude_env())
         except subprocess.TimeoutExpired: raise ValueError('Claude не відповів за 3 хвилини') from None
         try: d = json.loads(r.stdout)
         except ValueError: d = {}
@@ -1977,6 +2012,7 @@ def usage(pid):
                 try: x = json.loads(line); g = res.setdefault((x['by'], x['model']), {'by': x['by'], 'model': x['model'], 'lines': 0, 'words': 0, 'in': 0, 'out': 0, 'sec': 0, 'wh': 0, 'usd': 0, 'first': x['t'], 'last': 0})
                 except (ValueError, KeyError, TypeError): continue  # a line cut by a sudden stop
                 for k in ('lines', 'words', 'in', 'out', 'sec', 'wh', 'usd'): g[k] += x.get(k) or 0
+                if x.get('unpriced'): g['unpriced'] = True
                 g['first'] = min(g['first'], x['t']); g['last'] = max(g['last'], x['t'])
     return sorted(res.values(), key=lambda g: -g['lines'])
 
@@ -1987,7 +2023,7 @@ def ai_row(body):
     if i is None: raise KeyError(key)
     r = pd['rows'][i]; u = {**(r['unit'] or {}), 'en': r['en']}
     if not has_letters(r['en']): raise ValueError('У цьому рядку немає тексту для перекладу')
-    gp = first(d, 'glossary.md', 'work/glossary.md'); local = body.get('engine') == 'local'
+    gp = first(d, 'glossary.md', 'work/glossary.md'); prov = project_provider(p) if body.get('engine') == 'local' else 'claude'; local = prov == 'ollama'
     full = lambda x: {**(x['unit'] or {}), 'en': x['en']}
     many, gl = cached(f'ai:{d}:{local}', mtime(gp, units_path(d)), lambda: (UNITS.senses([full(x) for x in pd['rows']]), TL.Glossary(gp, [full(x) for x in pd['rows']], 2500 if local else 6000)))
     x = {'id': key, 'en': r['en'], **{l: u[l] for l in REF_ORDER if u.get(l)}, **UNITS.context(u, many)}
@@ -1996,16 +2032,23 @@ def ai_row(body):
         ms = OLL.models(OLLAMA)
         if not ms: raise ValueError('Локальної моделі немає або Ollama не запущено: «Огляд» → плитка «Переклад» → «Лише локально»')
         model = p.get('llm_model') if p.get('llm_model') in ms else ms[0]; cl = TL.Client('ollama', model, url=OLLAMA)
+    elif prov != 'claude':
+        cfg = prov_cfg(prov); key = prov_key(prov); model = p.get('llm_model') or cfg['model']
+        if why := prov_ready(prov, key): raise ValueError(why[0].upper() + why[1:] + ': «Витрати» → «Провайдери й ліміти»')
+        if not model: raise ValueError(f'Оберіть модель {cfg["title"]} в «Огляді», у картці перекладача')
+        lu, lt = prov_left(prov)
+        try: cl = TL.Client(prov, model, url=cfg['url'], key=key, price=prov_price(cfg, model) or (None, None), budget_usd=lu, budget_tokens=lt)
+        except SystemExit as e: raise ValueError(str(e)) from None
     else: model, cl = 'Claude', ClaudeOnce()
     LAST_ROW[0] += local
     try: uk, bad = TL.one(cl, x, gl, before, ('pl', 'cs') if local else REF_ORDER, 3 if local else 2)
-    except (SystemExit, TL.Quota, TL.Trouble) as e: raise ValueError(str(e)) from None  # translate_llm.py is a program: it ends with a text for the user
+    except (SystemExit, TL.Quota, TL.Trouble, TL.Budget) as e: raise ValueError(str(e)) from None  # translate_llm.py is a program: it ends with a text for the user
     finally:
         if local: LAST_ROW[0] -= 1; LAST_ROW[1] = time.time()
         try: TL.log_usage(cl, local_work(d) or d, 'row', [x])
         except OSError: pass
     if uk is None: raise ValueError('ШІ не зміг перекласти рядок без помилок (' + ', '.join(bad) + '). Спробуйте ще раз або перекладіть вручну')
-    return {'uk': uk, 'by': re.sub(r'^hf\.co/[^/]+/|:[^:]*$', '', model) if local else model}
+    return {'uk': uk, 'by': re.sub(r'^hf\.co/[^/]+/|:[^:]*$', '', model) if local else model, 'usd': round(cl.usd, 5)}
 
 
 def local_stop(body):
@@ -2055,9 +2098,29 @@ def estimate(pid, cx):
             talk = [UNITS.spoken(x, p.get('spoken')) for x in us]; whole = sum(words(x['en']) for x in us)
             if us and any(talk) and not all(talk): part = round(w * sum(words(x['en']) for x, t in zip(us, talk) if not t) / max(1, whole))
             else: part = w // 2; note = '\nЯку частину візьме локальна модель, ще не видно (це вирішить поділ рядків), тож узято половину.'
-        mine = [g for g in usage(pid) if g['by'] == 'local' and g['words'] > 300]
-        args += ['--local-words', str(part)] + (['--local-speed', f'{sum(g["words"] for g in mine) / sum(g["sec"] for g in mine):.2f}'] if mine else [])
+        prov = d['local']['provider']
+        if prov == 'ollama':
+            mine = [g for g in usage(pid) if g['by'] == 'local' and g['words'] > 300]
+            args += ['--local-words', str(part)] + (['--local-speed', f'{sum(g["words"] for g in mine) / sum(g["sec"] for g in mine):.2f}'] if mine else [])
+        else:
+            usd, how = prov_estimate(prov, d['local']['model'], part); args += ['--local-words', str(part), '--local-name', PV.CATALOG[prov]['title'], '--local-usd', f'{usd:.2f}']
+            note += '\n' + how
     return run_script(args) + note
+
+
+def prov_estimate(prov, model, words_n):
+    """(dollars, how it was counted) for words_n English words through a cloud provider."""
+    a = (spent().get(prov) or {}).get('all') or {}
+    if a.get('words', 0) > 300 and a.get('usd') and not a.get('unpriced'):
+        return words_n * a['usd'] / a['words'], f'Ціну {PV.CATALOG[prov]["title"]} взято з того, скільки вже коштував переклад ({fmt_n(a["words"])} слів).'
+    pr = prov_price(prov_cfg(prov), model)
+    if not pr: return 0.0, f'Ціни моделі «{model}» Studio не знає: впишіть її у «Провайдери й ліміти», щоб бачити гроші.'
+    # a rough guess until this provider has translated something (not measured yet): per English word about 6 tokens of request
+    # (rules, glossary, references, the lines before) and 2.5 of answer (Ukrainian takes more tokens than English)
+    return words_n * (6 * pr[0] + 2.5 * pr[1]) / 1e6, f'Ціна {PV.CATALOG[prov]["title"]} приблизна: за ціною моделі, бо цей провайдер ще нічого не перекладав.'
+
+
+def fmt_n(n): return f'{n:,}'.replace(',', ' ')
 
 
 def actual_sessions(pid):
@@ -2099,6 +2162,210 @@ def claude_exe():
     c = find_claude()
     if not c: raise ValueError('Claude Code не знайдено (немає команди claude). Встановіть Claude Code і перезапустіть Studio.')
     return ['cmd.exe', '/c', c] if c.lower().endswith(('.cmd', '.bat')) else [c]
+
+
+# ---- who pays for Claude: the subscription of /login, or the prepaid balance of an Anthropic Console API key.
+# The key lives outside the repo and the projects, encrypted for this Windows user (DPAPI); the page never gets it back.
+PAY_FILE = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'YiGeYe', 'claude_pay.json')
+API_KEY = re.compile(r'sk-ant-[A-Za-z0-9_\-]{20,200}')
+
+
+class _Blob(ctypes.Structure):  # DATA_BLOB
+    _fields_ = [('n', ctypes.c_uint32), ('p', ctypes.POINTER(ctypes.c_char))]
+
+
+def _dpapi(data, protect):
+    src = _Blob(len(data), ctypes.cast(ctypes.create_string_buffer(data, len(data)), ctypes.POINTER(ctypes.c_char))); out = _Blob()
+    fn = ctypes.windll.crypt32.CryptProtectData if protect else ctypes.windll.crypt32.CryptUnprotectData
+    if not fn(ctypes.byref(src), None, None, None, None, 0x1, ctypes.byref(out)):  # 0x1: CRYPTPROTECT_UI_FORBIDDEN
+        raise ValueError('Windows не змогла ' + ('зашифрувати' if protect else 'розшифрувати') + ' ключ API')
+    try: return ctypes.string_at(out.p, out.n)
+    finally: ctypes.windll.kernel32.LocalFree(ctypes.cast(out.p, ctypes.c_void_p))
+
+
+def pay_raw():
+    return jload(PAY_FILE, {}) or {}
+
+
+def pay_key():
+    k = pay_raw().get('key')
+    if not k: return ''
+    try: return _dpapi(bytes.fromhex(k), False).decode()
+    except (ValueError, OSError): return ''  # another Windows user or a damaged file: as if there were no key
+
+
+def pay_info():
+    r = pay_raw(); k = pay_key()
+    return {'mode': 'api' if r.get('mode') == 'api' and k else 'sub', 'key': bool(k), 'tail': k[-4:] if k else ''}
+
+
+def pay_set(body):
+    """The user's choice in «Оплата Claude»: mode sub/api, a new key, or forget the key."""
+    r = pay_raw()
+    if body.get('forget'): r.pop('key', None); r['mode'] = 'sub'
+    if body.get('key'):
+        k = str(body['key']).strip()
+        if not API_KEY.fullmatch(k): raise ValueError('Це не схоже на ключ API: він починається з «sk-ant-». Скопіюйте його з platform.claude.com → API keys')
+        r['key'] = _dpapi(k.encode(), True).hex()
+    if 'mode' in body:
+        if body['mode'] not in ('sub', 'api'): raise ValueError('Невідомий вибір')
+        if body['mode'] == 'api' and not (r.get('key')): raise ValueError('Спершу вставте ключ API')
+        r['mode'] = body['mode']
+    os.makedirs(os.path.dirname(PAY_FILE), exist_ok=True); PL.save(PAY_FILE, r); return pay_info()
+
+
+def claude_env():
+    """Environment for every Claude that Studio starts. «Баланс API»: the key goes in ANTHROPIC_API_KEY (it outranks /login);
+    «Підписка»: a key left in Windows' variables is taken out, so the choice on the page is what pays."""
+    env = {k: v for k, v in os.environ.items() if k.upper() != 'ANTHROPIC_API_KEY'}
+    if pay_info()['mode'] == 'api': env['ANTHROPIC_API_KEY'] = pay_key()
+    return env
+
+
+# ---- other translators: local programs and cloud APIs with a key (skill/scripts/providers.py), «Витрати» → «Провайдери й ліміти».
+# Keys, prices and monthly limits live next to the Claude key, keys encrypted the same way; the page never gets a key back.
+# What was spent is counted from llm_usage.jsonl of every game, so a monthly limit holds across all of them.
+PROV_FILE = os.path.join(os.path.dirname(PAY_FILE), 'providers.json')
+URL_EDIT = ('ollama', 'lmstudio', 'custom')  # the others have one address
+
+
+def prov_raw():
+    return jload(PROV_FILE, {}) or {}
+
+
+def prov_key(name):
+    """The key: the one typed in Studio; else, for Anthropic, the key of «Хто платить за Claude»; else the Windows variable."""
+    k = (prov_raw().get(name) or {}).get('key')
+    if k:
+        try: return _dpapi(bytes.fromhex(k), False).decode()
+        except (ValueError, OSError): return ''
+    if name == 'anthropic' and pay_key(): return pay_key()
+    env = PV.CATALOG[name]['env']
+    return os.environ.get(env, '').strip() if env else ''
+
+
+def prov_cfg(name):
+    c = PV.CATALOG[name]; r = prov_raw().get(name) or {}
+    return {**c, 'name': name, 'url': (r.get('url') or c['url']).rstrip('/'), 'model': r.get('model') or c.get('model') or '',
+            **{k: r.get(k) for k in ('price_in', 'price_out', 'budget_usd', 'budget_tokens', 'balance', 'checked')},
+            'models': r.get('models') or [], 'listed': r.get('listed') or {}}
+
+
+def prov_price(cfg, model):
+    return PV.price(cfg['name'], model, (cfg['price_in'], cfg['price_out']), cfg['listed'])
+
+
+def month_start():
+    t = time.localtime(); return time.mktime((t.tm_year, t.tm_mon, 1, 0, 0, 0, 0, 0, -1))
+
+
+def usage_files():
+    fs = set()
+    for d in project_dirs():
+        for f in (os.path.join(local_work(d) or d, TL.LOG), os.path.join(d, TL.LOG)):
+            if os.path.isfile(f): fs.add(f)
+    return sorted(fs)
+
+
+def spent():
+    """{provider: {'month': {usd, tokens, lines, words, unpriced}, 'all': {...}, 'rl': last rate limits, 'rl_t': when}} over every game.
+    Ollama's rows say «local»; single lines and checks by Claude Code say «claude»."""
+    fs = usage_files(); m0 = month_start()
+    def run():
+        res = {}
+        for f in fs:
+            with open(f, encoding='utf-8', errors='replace') as fh:
+                for line in fh:
+                    try: x = json.loads(line); name = PV.by_name(x['by']); t = x['t']
+                    except (ValueError, KeyError, TypeError): continue  # a line cut by a sudden stop
+                    g = res.setdefault(name, {'month': {}, 'all': {}, 'rl': None, 'rl_t': 0})
+                    for part in ('all',) + (('month',) if t >= m0 else ()):
+                        s = g[part]
+                        for k, v in (('usd', x.get('usd') or 0), ('tokens', (x.get('in') or 0) + (x.get('out') or 0)), ('lines', x.get('lines') or 0), ('words', x.get('words') or 0)):
+                            s[k] = s.get(k, 0) + v
+                        if x.get('unpriced'): s['unpriced'] = True
+                    if x.get('rl') and t >= g['rl_t']: g['rl'], g['rl_t'] = x['rl'], t
+        return res
+    return cached('spent', (m0,) + tuple(fs) + mtime(*fs), run)
+
+
+def prov_left(name):
+    """(dollars, tokens) still allowed this month; None where no limit is set."""
+    cfg = prov_cfg(name); m = (spent().get(name) or {}).get('month') or {}
+    return (None if cfg['budget_usd'] is None else max(0.0, cfg['budget_usd'] - m.get('usd', 0)),
+            None if cfg['budget_tokens'] is None else max(0, cfg['budget_tokens'] - m.get('tokens', 0)))
+
+
+def prov_ready(name, key=None):
+    """'' when the provider can work, else what is missing (for the user)."""
+    cfg = prov_cfg(name); key = prov_key(name) if key is None else key
+    if PV.needs_key(name) and not key: return f'немає ключа {cfg["title"]}'
+    if not cfg['url']: return 'не вказано адресу сервера'
+    lu, lt = prov_left(name)
+    if lu is not None and lu <= 0 or lt is not None and lt <= 0: return f'місячний ліміт {cfg["title"]} вичерпано'
+    return ''
+
+
+def providers_info():
+    sp = spent(); raw = prov_raw(); out = []
+    for n, c in PV.CATALOG.items():
+        cfg = prov_cfg(n); k = prov_key(n); s = sp.get(n) or {}; lu, lt = prov_left(n)
+        own = bool((raw.get(n) or {}).get('key')); src = 'own' if own else 'claude' if n == 'anthropic' and k and k == pay_key() else 'env' if k else ''
+        out.append({'name': n, 'title': c['title'], 'kind': c['kind'], 'note': c.get('note', ''), 'keys': c.get('keys', ''), 'billing': c.get('billing', ''),
+                    'env': c['env'] or '', 'needs_key': PV.needs_key(n), 'key': bool(k), 'tail': k[-4:] if k else '', 'key_from': src,
+                    'url': cfg['url'], 'url_edit': n in URL_EDIT, 'model': cfg['model'], 'models': cfg['models'][:500],
+                    'price_in': cfg['price_in'], 'price_out': cfg['price_out'], 'price': prov_price(cfg, cfg['model']),
+                    'budget_usd': cfg['budget_usd'], 'budget_tokens': cfg['budget_tokens'], 'left_usd': lu, 'left_tokens': lt,
+                    'month': s.get('month') or {}, 'all': s.get('all') or {}, 'rl': s.get('rl'), 'rl_t': s.get('rl_t'),
+                    'balance': cfg['balance'], 'checked': cfg['checked'], 'ready': not prov_ready(n, k), 'why': prov_ready(n, k),
+                    'running': [load_project(x)['title'] for x, r in list(RUNS.items()) if r.get('provider', 'ollama') == n and local_running(x)]})
+    return {'providers': out, 'claude': (sp.get('claude') or {}).get('month') or {}, 'month': time.strftime('%m.%Y')}
+
+
+def _num(v, kind=float):
+    if v is None or str(v).strip() == '': return None
+    try: x = kind(str(v).replace(',', '.').replace(' ', ''))
+    except ValueError: raise ValueError(f'«{v}» — не число') from None
+    if x < 0: raise ValueError('Число не може бути від\'ємним')
+    return x
+
+
+def providers_set(body):
+    """The user's changes to one provider: key (or forget it), address, model, own price, monthly limits. Empty = not set."""
+    n = body.get('name')
+    if n not in PV.CATALOG: raise ValueError('Невідомий провайдер')
+    raw = prov_raw(); e = raw.setdefault(n, {})
+    if body.get('forget'): e.pop('key', None)
+    if body.get('key'):
+        k = str(body['key']).strip()
+        if n == 'anthropic' and not API_KEY.fullmatch(k): raise ValueError('Це не схоже на ключ Anthropic API: він починається з «sk-ant-». Скопіюйте його з platform.claude.com → API keys')
+        if not re.fullmatch(r'\S{8,500}', k): raise ValueError('Це не схоже на ключ API: скопіюйте його цілим, без пробілів')
+        e['key'] = _dpapi(k.encode(), True).hex()
+    if 'url' in body and n in URL_EDIT:
+        u = str(body['url']).strip().rstrip('/')
+        if u and not re.match(r'https?://[^\s/]+', u): raise ValueError('Адреса має починатися з http:// або https://')
+        e['url'] = u
+    if 'model' in body: e['model'] = str(body['model']).strip()[:200]
+    for k in ('price_in', 'price_out', 'budget_usd'):
+        if k in body: e[k] = _num(body[k])
+    if 'budget_tokens' in body: e['budget_tokens'] = None if (t := _num(body['budget_tokens'])) is None else int(t)
+    os.makedirs(os.path.dirname(PROV_FILE), exist_ok=True); PL.save(PROV_FILE, raw); return providers_info()
+
+
+def providers_check(body):
+    """The user's button: ask the provider which models it has (and their prices) and, where it can tell, the money left."""
+    n = body.get('name')
+    if n not in PV.CATALOG: raise ValueError('Невідомий провайдер')
+    cfg = prov_cfg(n); key = prov_key(n)
+    if PV.needs_key(n) and not key: raise ValueError('Спершу вставте ключ і збережіть')
+    ms, listed = PV.models(n, key, cfg['url']); bal = None
+    try: bal = PV.balance(n, key)
+    except ValueError as x: bal = {'error': str(x)}
+    raw = prov_raw(); e = raw.setdefault(n, {}); e.update(models=ms[:2000], listed={m: listed[m] for m in ms[:2000] if m in listed}, checked=round(time.time()))
+    if bal is not None: e['balance'] = {**bal, 't': round(time.time())}
+    if ms and not e.get('model'): e['model'] = cfg.get('model') if cfg.get('model') in ms else ms[0]
+    os.makedirs(os.path.dirname(PROV_FILE), exist_ok=True); PL.save(PROV_FILE, raw)
+    return {**providers_info(), 'found': len(ms)}
 
 
 def hook_python():  # the hook prints its answer, so never pythonw (it has no stdout)
@@ -2232,15 +2499,16 @@ def claude_argv(p, sid=None, prompt=None):
 
 def claude_info(pid):
     p = load_project(pid)
-    return {'sessions': sessions(p), 'running': term_running(pid), 'wt': bool(shutil.which('wt')), 'claude': bool(find_claude())}
+    return {'sessions': sessions(p), 'running': term_running(pid), 'wt': bool(shutil.which('wt')), 'claude': bool(find_claude()), 'pay': pay_info()}
 
 
 def open_wt(body):
     """Point 1: the session in a Windows Terminal tab (or a console window when Windows Terminal is missing)."""
     p = load_project(body['id']); argv, cwd = claude_argv(p, body.get('session'))
-    wt = shutil.which('wt')
+    wt = shutil.which('wt'); env = claude_env()
+    if 'ANTHROPIC_API_KEY' in env: wt = None  # a tab of a running Windows Terminal takes its environment, not ours: the key would not reach Claude
     if wt: subprocess.Popen([wt, '-w', '0', 'nt', '-d', cwd, '--title', p['title']] + [x.replace(';', r'\;') for x in argv])
-    else: subprocess.Popen(argv, cwd=cwd, creationflags=subprocess.CREATE_NEW_CONSOLE)
+    else: subprocess.Popen(argv, cwd=cwd, creationflags=subprocess.CREATE_NEW_CONSOLE, env=env)
     return {'ok': True}
 
 
@@ -2252,7 +2520,7 @@ def term_start(body):
     p = load_project(body['id'])
     if term_running(p['id']): return {'ok': True, 'already': True}
     argv, cwd = claude_argv(p, body.get('session'), body.get('prompt'))
-    TERMS[p['id']] = conpty.Pty(argv, cwd, int(body.get('cols') or 120), int(body.get('rows') or 30))
+    TERMS[p['id']] = conpty.Pty(argv, cwd, int(body.get('cols') or 120), int(body.get('rows') or 30), env=claude_env())
     return {'ok': True}
 
 
@@ -2336,6 +2604,8 @@ class H(BaseHTTPRequestHandler):
                 if a('wait'): _update_checked.wait(130)  # the page's first call waits for the start-up check (2 git calls, 60 s each)
                 return self.send(200, app_info())
             if u.path == '/api/claude': return self.send(200, claude_info(a('id')))
+            if u.path == '/api/pay': return self.send(200, pay_info())
+            if u.path == '/api/providers': return self.send(200, providers_info())
             if u.path == '/api/term/stream': return self.stream(term(a('id')), int(a('from', '0') or 0))
             if u.path == '/api/idle': return self.send(200, {'idle': idle()})
             if u.path == '/api/ping': client_ping(a('cid')); return self.send(200, {'ok': True})
@@ -2361,6 +2631,9 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/check': return self.send(200, check_text(body))
             if u.path == '/api/trash': return self.send(200, trash_project(body))
             if u.path == '/api/claude/wt': return self.send(200, open_wt(body))
+            if u.path == '/api/pay': return self.send(200, pay_set(body))
+            if u.path == '/api/providers/set': return self.send(200, providers_set(body))
+            if u.path == '/api/providers/check': return self.send(200, providers_check(body))
             if u.path == '/api/term/start': return self.send(200, term_start(body))
             if u.path == '/api/term/input': term(body['id']).write(body.get('data', '')); return self.send(200, {'ok': True})
             if u.path == '/api/term/resize': term(body['id']).resize(body['cols'], body['rows']); return self.send(200, {'ok': True})

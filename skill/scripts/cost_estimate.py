@@ -5,6 +5,7 @@
                                       [--models tr=fable,ed=fable,pr=opus]   # per role; default ../references/models.json
                                       [--model opus|sonnet|fable]            # one model for every role
                                       [--local-words N [--local-speed W]]    # N words go to a local model (translate_llm.py), W words/s
+                                      [--local-name Gemini --local-usd 1.2] # ...or to a cloud API: its name and what it will cost
   python -I cost_estimate.py actual  [<session.jsonl> | --latest]      # real usage of a Claude Code session + its subagents
   python -I cost_estimate.py calibrate --plan pro|max|ultra [--session-pct 34 --session-reset "2026-12-09 14:30"]
                                        [--week-pct 18 --week-reset "2026-12-14 10:00"]      # numbers from /usage, LOCAL time
@@ -128,6 +129,7 @@ def estimate():
         k, v = kv.split('='); counts[k.strip()] = int(v)
     sub_extra = 1.0 if manual else TABLE_EXTRA
     local = min(words, int(opt('--local-words', '0'))); speed = float(opt('--local-speed', '0')); saved = 0.0
+    other, other_usd = opt('--local-name', ''), float(opt('--local-usd', '0'))  # a cloud API instead of the graphics card
     rows, tot, lo, hi, toks, fable = [], 0.0, 0.0, 0.0, [0.0, 0.0, 0.0], 0.0
     for key, label in ROLES:
         p = PRICES[models[key]]
@@ -153,12 +155,15 @@ def estimate():
         print(f'{label:52} {mname:>11} {n:>7} {fmt_tok(t[0]) + " / " + fmt_tok(t[1]) + " / " + fmt_tok(t[2]):>30} {c:>8.2f}')
     if local:
         sec = local / (speed or 12)  # 12 words/s: Lapa 12B on an RTX 4070 SUPER with checks and repeats
-        print(f'{"Переклад локальною моделлю":52} {"—":>11} {"—":>7} {f"{local:,} слів".replace(",", " "):>30} {0:>8.2f}')
+        print(f'{("Переклад: " + other) if other else "Переклад локальною моделлю":52} {"—":>11} {"—":>7} {f"{local:,} слів".replace(",", " "):>30} {other_usd:>8.2f}')
     total_tok = sum(toks)
     print(f'{"РАЗОМ":52} {"":>11} {sum(r[1] for r in rows):>7} {fmt_tok(total_tok):>30} {tot:>8.2f}')
     print(f'Діапазон: ${lo:.0f}–{hi:.0f}. Токенів ≈ {fmt_tok(total_tok)}, з них {toks[1] / total_tok:.0%} — дешеве читання з кешу; '
           f'згенеровано ≈ {fmt_tok(toks[2])}')
-    if local:
+    if local and other:
+        print(f'{other}: ≈ ${other_usd:.2f} справжніх грошей з його балансу (у РАЗОМ не входить). Економія на перекладачах Claude: ≈ ${saved:.0f}.\n'
+              'Редактура такого перекладу може забрати більше, ніж тут пораховано.')
+    elif local:
         t = f'{sec / 3600:.1f} год'.replace('.', ',') if sec > 5400 else f'{max(1, round(sec / 60))} хв'
         print(f'Локальна модель: ≈ {t} роботи відеокарти' + (' (за швидкістю на цьому комп\'ютері)' if speed else ' (на слабшій карті довше)') + f'. Економія на перекладі: ≈ ${saved:.0f}.\n'
               'Редактура локального перекладу може забрати більше, ніж тут пораховано.')

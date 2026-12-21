@@ -1,11 +1,11 @@
-"""Free translation of batches without Claude: a local model (Ollama) or the free quota of a cloud provider.
+"""Translation of batches without Claude Code: a local model (Ollama, LM Studio) or a cloud API with your key (providers.py).
 
 Reads the same batches/bNN.json as a translator helper and writes the same out/bNN.json, so `pipeline.py merge` and
 everything after it does not care who translated.
 
   python -I translate_llm.py run  <WORK> --model <model> [--provider ollama] [--only bl01,bl02]
   python -I translate_llm.py file <in.json> <out.json> --model <model> [--glossary glossary.md] [--provider …]
-  python -I translate_llm.py providers                  # names, addresses, which key each one needs
+  python -I translate_llm.py providers                  # names, addresses, which key each one needs (providers.py)
 
   --only bl*      which parts; by default blNN (made for a local model by pipeline.py batches), without them all bNN
   --size 20       lines per request (cloud models with a small daily number of requests: 60-100)
@@ -15,16 +15,21 @@ everything after it does not care who translated.
   --rpm 10        not more than so many requests a minute
   --with-parent   stop when the program that started this one is gone (ЇҐЄ Studio)
   --limit 100     stop after so many new lines (a trial)
+  --url URL       another address of the provider (LM Studio on another port, «custom»: required)
+  --price-in 0.5 --price-out 2     $ per million tokens, when providers.py does not know the model's price
+  --budget-usd 3 --budget-tokens 2000000   stop before a request once this run has spent so much (ЇҐЄ Studio passes what is left of the month)
+  --effort low    Anthropic only: how much the model thinks (low is plenty for translation; medium, high cost more)
 
 Safe to stop and run again: the output is saved after each request and finished lines are never asked or overwritten.
 The model repeats the first words of each original, so a translation that slipped to a neighbour line is caught. Every line is
 checked as pipeline.py does (tags, line breaks, Russian letters); a broken one is asked again on its own, and
 if it stays broken it is NOT written: the report lists it, `pipeline.py batches --missing` gives it to a better translator.
 Exit code: 0 all done, 2 some lines are left, 3 the quota is over (run again later), 5 stopped to spare the computer or because the
-model does not answer (the reason is printed; what is done is saved).
+model does not answer, 6 the money limit is reached (yours or the provider's balance); the reason is the last line, what is done is saved.
 A local run looks after the computer: it pauses when the card is hot or memory runs out, gives up when the model hangs or answers
 rubbish, keeps Windows from falling asleep, and takes the model out of the card when it ends, however it ends.
 Keys are read only from the environment (see `providers`). Free cloud tiers may train on what you send.
+Every request goes to llm_usage.jsonl with its tokens, dollars and the rate limits the provider reported (ЇҐЄ Studio, «Витрати»).
 """
 import ctypes, fnmatch, glob, json, os, re, sys, threading, time, urllib.error, urllib.request
 
@@ -33,13 +38,9 @@ if HERE not in sys.path: sys.path.insert(0, HERE)  # python -I does not add the 
 import glossary as G  # noqa: E402
 import ollama_setup as OS_  # noqa: E402
 import pipeline as PL  # noqa: E402
+import providers as PV  # noqa: E402
 
-PROVIDERS = {  # name: (address, environment variable with the key)
-    'ollama': (OS_.address(), None),
-    'gemini': ('https://generativelanguage.googleapis.com/v1beta/openai', 'GEMINI_API_KEY'),
-    'openrouter': ('https://openrouter.ai/api/v1', 'OPENROUTER_API_KEY'),
-    'groq': ('https://api.groq.com/openai/v1', 'GROQ_API_KEY'),
-}
+PROVIDERS = {n: (c['url'], c['env']) for n, c in PV.CATALOG.items()}  # name: (address, environment variable with the key)
 SYSTEM = '''Ти — досвідчений перекладач відеоігор з англійської українською. Перекладай живою, природною українською, у стилі гри.
 Правила:
 - Перекладай поле "en" кожного рядка. "ref" — офіційний переклад іншою мовою: дивись у нього ЛИШЕ щоб зрозуміти зміст, рід мовця і «ти» чи «ви». Не копіюй його слів і будови.
@@ -55,6 +56,7 @@ ANSWER_ONE = 'Відповідь — лише JSON: {"1": "<повний пер�
 
 class Quota(Exception): pass
 class Trouble(Exception): """The computer or the model cannot go on: the text is for the user."""
+class Budget(Exception): """The money or token limit is reached: the text is for the user."""
 
 
 HOT, COOL, MIN_RAM = 85, 76, 1.5  # °C of the card: pause / go on; GB of free memory
@@ -85,6 +87,8 @@ def log_usage(cl, work, kind, rows):
     if not sec: return
     row = {'t': round(time.time()), 'by': cl.by, 'model': cl.model, 'kind': kind, 'lines': len(rows), 'words': sum(len(x['en'].split()) for x in rows),
            'in': tin, 'out': out, 'sec': round(sec, 1), 'wh': round(wh, 3), 'usd': round(usd, 5)}
+    if getattr(cl, 'limits', None): row['rl'] = cl.limits  # what the provider said about its limits in the last answer
+    if getattr(cl, 'price', 1) is None and (tin or out) and not usd: row['unpriced'] = True
     with open(os.path.join(work, LOG), 'a', encoding='utf-8') as f: f.write(json.dumps(row, ensure_ascii=False) + '\n')
 
 
@@ -151,27 +155,58 @@ class Glossary:
 LINE = {'type': 'object', 'properties': {'en': {'type': 'string'}, 'uk': {'type': 'string'}}, 'required': ['en', 'uk']}
 
 
+LIMIT_HEADERS = ('x-ratelimit-', 'anthropic-ratelimit-')
+
+
+def rate_limits(headers):
+    """{limit name: value} of the rate-limit headers (requests and tokens left, when they reset)."""
+    out = {}
+    for k, v in (headers or {}).items():
+        k = k.lower(); p = next((x for x in LIMIT_HEADERS if k.startswith(x)), None)
+        if p and len(out) < 16: out[k[len(p):]] = str(v)[:40]
+    return out
+
+
 class Client:
-    def __init__(self, provider, model, rpm=0, url=None):
-        base, env = PROVIDERS[provider]
-        self.url = (url or base).rstrip('/'); self.local = provider == 'ollama'; self.model = model
+    def __init__(self, provider, model, rpm=0, url=None, key=None, price=None, budget_usd=None, budget_tokens=None, effort='low'):
+        c = PV.CATALOG[provider]; env = c['env']
+        self.url = (url or c['url']).rstrip('/'); self.local = provider == 'ollama'; self.model = model; self.api = c['api']; self.name = provider
+        if not self.url: sys.exit(f'{c["title"]}: вкажіть адресу сервера (--url)')
+        rpm = rpm or c.get('rpm', 0)
         self.gap = 60 / rpm if rpm else 0; self.last = 0; self.by = 'local' if self.local else provider
-        self.warm = False
-        self.tin = self.tokens = self.seconds = self.wh = 0  # tokens of requests and of answers, time, energy
+        self.warm = False; self.ac = None; self.effort = effort
+        self.tin = self.tokens = self.seconds = self.wh = self.usd = 0  # tokens of requests and of answers, time, energy, dollars
+        self.price = PV.price(provider, model, price); self.limits = {}
+        self.budget_usd, self.budget_tokens = budget_usd, budget_tokens  # what this run may spend; None: no limit
         self.headers = {'Content-Type': 'application/json', 'User-Agent': 'translate-llm'}
-        if env:
-            key = os.environ.get(env, '').strip()
-            if not key: sys.exit(f'Немає ключа: задайте змінну середовища {env}')
-            self.headers['Authorization'] = 'Bearer ' + key
+        self.key = (key if key is not None else os.environ.get(env, '') if env else '').strip()
+        if PV.needs_key(provider) and not self.key: sys.exit(f'Немає ключа {c["title"]}: задайте змінну середовища {env} або додайте ключ у Studio')
+        if self.key and self.api == 'openai': self.headers['Authorization'] = 'Bearer ' + self.key
+
+    def spend(self):
+        """Before every request: stop once the run has used what it may."""
+        if self.budget_usd is not None and self.usd >= self.budget_usd:
+            raise Budget(f'Досягнуто ліміту витрат: ${self.usd:.2f} з дозволених ${self.budget_usd:.2f}. Підніміть ліміт у «Витрати» → «Провайдери й ліміти» або продовжіть наступного місяця')
+        if self.budget_tokens is not None and self.tin + self.tokens >= self.budget_tokens:
+            raise Budget(f'Досягнуто ліміту токенів: {self.tin + self.tokens} з дозволених {self.budget_tokens}. Підніміть ліміт у «Витрати» → «Провайдери й ліміти»')
+
+    def cost(self, tin, out, reported=None):
+        """Dollars of one answer: what the provider says it cost, else tokens × price; an unknown price counts as 0 (marked in the log)."""
+        if reported is not None: return float(reported)
+        return (tin * self.price[0] + out * self.price[1]) / 1e6 if self.price else 0
 
     def post(self, path, body):
         data = json.dumps(body, ensure_ascii=False).encode('utf-8'); err = None
         for n in range(5):
             time.sleep(max(0, self.last + self.gap - time.time())); self.last = time.time()
             try:
-                with urllib.request.urlopen(urllib.request.Request(self.url + path, data, self.headers), timeout=900) as r: return json.load(r)
+                with urllib.request.urlopen(urllib.request.Request(self.url + path, data, self.headers), timeout=900) as r:
+                    self.limits = rate_limits(r.headers) or self.limits; return json.load(r)
             except urllib.error.HTTPError as e:
-                text = e.read().decode('utf-8', 'replace')[:400]; err = f'HTTP {e.code}: {text}'
+                text = e.read().decode('utf-8', 'replace')[:400]; err = f'HTTP {e.code}: {text}'; self.limits = rate_limits(e.headers) or self.limits
+                if e.code == 400 and 'temperature' in text and 'temperature' in body:  # reasoning models take only their own
+                    body = {k: v for k, v in body.items() if k != 'temperature'}; data = json.dumps(body, ensure_ascii=False).encode('utf-8'); self.last = 0; continue
+                if e.code == 402: raise Budget(f'{PV.CATALOG[self.name]["title"]}: на балансі закінчилися гроші ({text[:160]})')
                 if e.code == 429:
                     try: wait = float(e.headers.get('Retry-After') or 20 * (n + 1))
                     except ValueError: wait = 20 * (n + 1)
@@ -209,10 +244,36 @@ class Client:
     def close(self):
         if self.local: OS_.unload(self.model, self.url)
 
+    def anthropic(self, messages):
+        """Claude through the official SDK (it retries overloads and short rate limits itself)."""
+        if not self.ac:
+            try: self.sdk, self.ac = PV.anthropic_client(self.key, base_url=self.url, max_retries=4, timeout=600)
+            except ValueError as e: sys.exit(str(e))
+        A = self.sdk; kw = {'model': self.model, 'max_tokens': 16000, 'system': messages[0]['content'], 'messages': messages[1:]}
+        if self.effort and not re.match(r'claude-(haiku-4|sonnet-4-5|opus-4-[01]|3)', self.model): kw['output_config'] = {'effort': self.effort}
+        try: raw = self.ac.messages.with_raw_response.create(**kw)
+        except (A.EnforcedSpendLimitReachedError, A.ContractSpendLimitReachedError, A.PaymentRequiredError) as e:  # before RateLimitError: they are its kind
+            raise Budget(f'Anthropic: досягнуто ліміту витрат організації ({e.message}). Підніміть його в platform.claude.com → Limits') from None
+        except A.RateLimitError as e: self.limits = rate_limits(e.response.headers) or self.limits; raise Quota(e.message) from None
+        except A.AuthenticationError: sys.exit('Anthropic: ключ API не підходить. Перевірте його у «Витрати» → «Провайдери й ліміти»')
+        except A.PermissionDeniedError as e: sys.exit(f'Anthropic: ключ не має доступу ({e.message})')
+        except A.NotFoundError: sys.exit(f'Anthropic: моделі «{self.model}» немає')
+        except A.BadRequestError as e:
+            if 'credit balance' in e.message.lower(): raise Budget('На балансі Anthropic API закінчилися гроші: поповніть його в platform.claude.com → Billing') from None
+            sys.exit(f'Anthropic: {e.message}')
+        except A.APIStatusError as e: sys.exit(f'Anthropic: {e.status_code} {e.message}')
+        except A.APIConnectionError: sys.exit('Немає зв\'язку з Anthropic. Перевірте інтернет і продовжіть')
+        self.limits = rate_limits(raw.headers) or self.limits; m = raw.parse(); u = m.usage
+        tin = u.input_tokens + (u.cache_creation_input_tokens or 0) + (u.cache_read_input_tokens or 0)
+        text = '' if m.stop_reason == 'refusal' else ''.join(b.text for b in m.content if b.type == 'text')
+        return text, tin, u.output_tokens
+
     def ask(self, messages, keys=None, temperature=0.3):
         """Answer text. keys: the JSON object must have exactly these."""
-        t = time.time()
-        if self.local:
+        self.spend(); t = time.time()
+        if self.api == 'anthropic':
+            out, tin, tout = self.anthropic(messages); self.tin += tin; self.tokens += tout; self.usd += self.cost(tin, tout)
+        elif self.local:
             body = {'model': self.model, 'messages': messages, 'stream': False, 'keep_alive': '2m', 'options': {'temperature': temperature, 'num_ctx': 8192, 'num_predict': 4096}}
             if keys: body['format'] = {'type': 'object', 'properties': {k: LINE if len(keys) > 1 else {'type': 'string'} for k in keys}, 'required': keys}
             with Watts() as w: r = self.local_post(body)
@@ -220,8 +281,10 @@ class Client:
         else:
             body = {'model': self.model, 'messages': messages, 'temperature': temperature}
             if keys: body['response_format'] = {'type': 'json_object'}
+            if self.name == 'openrouter': body['usage'] = {'include': True}  # the answer then says what it cost
             r = self.post('/chat/completions', body); out = (r.get('choices') or [{}])[0].get('message', {}).get('content') or ''
-            u = r.get('usage') or {}; self.tokens += u.get('completion_tokens', 0); self.tin += u.get('prompt_tokens', 0)
+            u = r.get('usage') or {}; tin, tout = u.get('prompt_tokens') or 0, u.get('completion_tokens') or 0
+            self.tokens += tout; self.tin += tin; self.usd += self.cost(tin, tout, u.get('cost'))
         self.seconds += time.time() - t
         return out
 
@@ -318,10 +381,9 @@ def opt(name, default=None, kind=str):
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
     cmd = sys.argv[1] if len(sys.argv) > 1 else ''
-    if cmd == 'providers':
-        for n, (u, env) in PROVIDERS.items(): print(f'{n:11} {u}  ' + (f'ключ: {env} ({"є" if os.environ.get(env) else "немає"})' if env else 'без ключа'))
-        return 0
+    if cmd == 'providers': sys.argv[1:] = []; return PV.main()
     provider, model = opt('--provider', 'ollama'), opt('--model'); size, limit = opt('--size', 20, int), opt('--limit', 0, int)
+    pin, pout, bu, bt = opt('--price-in', None, float), opt('--price-out', None, float), opt('--budget-usd', None, float), opt('--budget-tokens', None, int)
     rules, rpm, only, gpath, url = opt('--rules', 2500, int), opt('--rpm', 0, float), opt('--only', ''), opt('--glossary'), opt('--url')
     parent = PL.flag('--with-parent'); refs = tuple(opt('--refs', 'pl,cs').split(','))
     if cmd not in ('run', 'file') or not model or provider not in PROVIDERS or len(sys.argv) != (3 if cmd == 'run' else 4): print(__doc__); return 1
@@ -334,16 +396,17 @@ def main():
     else: jobs = [(sys.argv[2], sys.argv[3])]
     loaded = [(PL.load(a) or [], b) for a, b in jobs]
     gl = Glossary(gpath, [x for rows, _ in loaded for x in rows], rules)
-    cl = Client(provider, model, rpm, url); failed = []; code = 0
+    cl = Client(provider, model, rpm, url, price=(pin, pout), budget_usd=bu, budget_tokens=bt, effort=opt('--effort', 'low')); failed = []; code = 0
     if parent: threading.Thread(target=lambda: (sys.stdin.read(), cl.close(), os._exit(4)), daemon=True).start()  # the pipe closes when Studio stops us or is gone
     if cl.local and os.name == 'nt': ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)  # no sleep in the middle; ends with the process
     try:
         for rows, out in loaded: failed += translate(cl, rows, out, gl, size, refs, limit, sys.argv[2] if cmd == 'run' else None)
-    except Quota as e: print(f'Квоту вичерпано, готове збережено. Запустіть ту саму команду пізніше.\n{e}'); code = 3
+    except Quota as e: print(f'{e}\nКвоту провайдера вичерпано (запити чи токени на хвилину або день), готове збережено. Продовжте пізніше.'); code = 3
+    except Budget as e: print(f'Зупинено: {e}. Готове збережено.'.replace('..', '.')); code = 6
     except Trouble as e: print(f'Зупинено: {e}. Готове збережено.'.replace('..', '.')); code = 5
     except OSError as e: print(f'Зупинено: не вдалося записати файл ({e}). Перевірте місце на диску.'); code = 5
     finally: cl.close()
-    if cl.seconds: print(f'{cl.tokens} токенів відповіді за {cl.seconds:.0f} с ({cl.tokens / cl.seconds:.0f}/с)')
+    if cl.seconds: print(f'{cl.tokens} токенів відповіді за {cl.seconds:.0f} с ({cl.tokens / cl.seconds:.0f}/с)' + (f', ${cl.usd:.3f}' if cl.usd else ''))
     for k, pr in failed: print('НЕ ПЕРЕКЛАДЕНО', k, ', '.join(pr))
     return code or (2 if failed else 0)
 

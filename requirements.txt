@@ -22,3 +22,6 @@ pycryptodome==4.6.0
 
 # Unity: читання й правка ресурсів гри (bundle, assets).
 UnityPy==1.25.4
+
+# Переклад через Anthropic API з вашим ключем (translate_llm.py, providers.py). Studio імпортує його лише тоді, коли обрано цього провайдера.
+anthropic==2.23.0

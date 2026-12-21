@@ -156,6 +156,43 @@ def test(pg, d):
     assert pg.js("CL.claude=true;clBar();$('clbar').textContent.includes('Почати сесію')"), 'кнопка на вкладці Claude'
     for w in (1024, 1440):
         pg.size(w); time.sleep(0.2); pg.shot(f'session_claude_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: вкладка Claude без горизонтальної прокрутки'
+    # who pays for Claude: the key is kept encrypted, never returned to the page, and reaches only Claude's environment
+    S.PAY_FILE = os.path.join(tempfile.mkdtemp(), 'claude_pay.json'); key = 'sk-ant-api03-' + 'x' * 40 + 'WXYZ'
+    pg.js("payOpen()"); pg.wait("$('m-pay').classList.contains('on')&&$('pay-mode')", 'вікно «Хто платить»'); pg.shot('pay')
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'оплата: {bad}'
+    pg.js(f"$('pay-mode').value='api';$('pay-key').value='{key}';paySave($('pay-save'))"); pg.wait("!$('m-pay').classList.contains('on')&&$('clbar').textContent.includes('баланс API')", 'оплата з API')
+    assert key not in open(S.PAY_FILE, encoding='utf-8').read() and S.claude_env().get('ANTHROPIC_API_KEY') == key, 'ключ зашифровано й передається Claude'
+    assert key not in pg.js("JSON.stringify(CL)+document.body.innerHTML"), 'сторінка ключа не бачить'
+    pg.js("payOpen()"); pg.wait("$('m-pay').classList.contains('on')&&$('pay-key').placeholder.includes('WXYZ')", 'ключ збережено'); pg.js("payForget(document.querySelector('#pay-body .danger'))")
+    pg.wait("$('clbar').textContent.includes('Оплата: підписка')", 'ключ забуто'); assert 'ANTHROPIC_API_KEY' not in S.claude_env(), 'з підписки — без ключа'
+    # other providers: the key is kept encrypted and never shown; the monthly limit counts every game and does not let a run start
+    S.PROV_FILE = os.path.join(tempfile.mkdtemp(), 'providers.json'); gk = 'gsk_' + 'y' * 40 + 'QRST'; os.environ.pop('GROQ_API_KEY', None)
+    pg.js("setTab('cost')"); pg.wait("$('provcard')&&$('provcard').textContent.includes('Окрім Claude Code')", 'картка провайдерів')
+    pg.js("provOpen(null,'groq')"); pg.wait("$('m-prov').classList.contains('on')&&$('pv-key')", 'вікно провайдерів'); pg.shot('providers')
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'провайдери: {bad}'
+    pg.js(f"$('pv-key').value='{gk}';$('pv-model').value='llama-x';$('pv-bu').value='1';$('pv-pin').value='0,5';$('pv-pout').value='1';provSave($('prov-save'))")
+    pg.wait("PROV&&PROV.providers.find(p=>p.name==='groq').key", 'ключ Groq збережено')
+    assert gk not in open(S.PROV_FILE, encoding='utf-8').read() and S.prov_key('groq') == gk, 'ключ Groq зашифровано'
+    assert gk not in pg.js("JSON.stringify(PROV)+document.body.innerHTML"), 'сторінка ключа Groq не бачить'
+    g = S.prov_cfg('groq'); assert (g['model'], g['budget_usd'], g['price_in']) == ('llama-x', 1.0, 0.5), g
+    ul = os.path.join(d, 'llm_usage.jsonl'); ul_was = open(ul, encoding='utf-8').read() if os.path.exists(ul) else None
+    with open(ul, 'a', encoding='utf-8') as f:
+        f.write(json.dumps({'t': round(time.time()), 'by': 'groq', 'model': 'llama-x', 'kind': 'batch', 'lines': 10, 'words': 50, 'in': 9000, 'out': 900,
+                            'sec': 3, 'wh': 0, 'usd': 1.5, 'rl': {'remaining-requests': '13', 'remaining-tokens': '4000'}}) + '\n')
+    pg.js("closeM('m-prov');provLoad().then(provCard)")
+    pg.wait("$('provcard').textContent.includes('$1,50 з $1,00')&&$('provcard').textContent.includes('13 запитів')&&$('provcard').querySelector('.bar i.over')", 'витрати й ліміт у картці')
+    for w in (1024, 1440):
+        pg.size(w); time.sleep(0.2); pg.shot(f'providers_card_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: «Витрати» без горизонтальної прокрутки'
+    S.local_set({'id': 'T_UA', 'mode': 'local', 'provider': 'groq'})
+    try: S.local_start({'id': 'T_UA'}); assert False, 'ліміт вичерпано, а переклад почався'
+    except ValueError as e: assert 'вичерпано' in str(e), e
+    pg.js("setTab('overview')"); pg.wait("DET.local&&DET.local.provider==='groq'", 'проєкт перекладає Groq')
+    pg.js("$('page').insertAdjacentHTML('afterbegin',localCard(DET,0.5))")  # the test game is translated: the card shows only while there is work
+    pg.wait("$('loccard')&&$('loccard').textContent.includes('вичерпано')&&$('lprov').value==='groq'&&$('lmodel').value==='llama-x'", 'картка перекладача: Groq, ліміт')
+    pg.shot('translator_card'); bad = json.loads(pg.js(A11Y)); assert not bad, f'картка перекладача: {bad}'
+    S.local_set({'id': 'T_UA', 'mode': 'claude', 'provider': 'ollama'})
+    if ul_was is None: os.remove(ul)
+    else: open(ul, 'w', encoding='utf-8').write(ul_was)
     os.remove(sj); pg.js("setTab('overview')"); pg.wait("DET.next===null", 'сесію почато')
 
     # «Передати проєкт» -> «Отриманий проєкт»
