@@ -199,7 +199,12 @@ def test(pg, d):
     pg.js("GL.q='';GL.kind='characters';setTab('gloss')"); pg.wait("$('glbody').textContent.includes('Персонажів ще немає')", 'персонажів ще немає')
     pg.js("glNew()"); pg.js("{const i=document.querySelectorAll('#gl-ed input');i[0].value='Freya';i[1].value='Фрея';i[2].value='ж';glSave(document.querySelector('#gl-ed .primary'))}"); pg.wait("$('glbody').textContent.includes('Фрея')", 'перший персонаж')
     assert '| Freya | Фрея | ж |' in open(os.path.join(d, 'characters.md'), encoding='utf-8').read(), 'characters.md створено'
-    pg.js("glKind('dict')"); pg.js("$('glq').value='checkpoint';GL.q='checkpoint';glDraw()"); pg.wait("$('glbody').textContent.includes('контрольна точка')", 'словник: пошук')
+    pg.js("setTab('overview')"); pg.wait("[...document.querySelectorAll('#page button')].some(b=>b.textContent==='Персонажі')", 'кнопки глосарія в «Огляді»')
+    pg.js("[...document.querySelectorAll('#page button')].find(b=>b.textContent==='Персонажі').click()"); pg.wait("TAB==='gloss'&&GL.kind==='characters'", '«Персонажі» з «Огляду» — у вкладку')
+    pg.js("glKind('dict')"); pg.wait("GL.dict&&GL.dict.rows.length===100&&GL.dict.rows.every(e=>/^[^a-z]*a/i.test(e.en))&&$('glbody').textContent.includes('Показати ще')", 'словник: літера A, 100 і «Показати ще»')
+    pg.js("dictLetter('S')"); pg.wait("GL.dict.rows.length&&GL.dict.rows.every(e=>/^[^a-z]*s/i.test(e.en))", 'словник: літера S')
+    n = pg.js("GL.dict.total"); pg.js("[...document.querySelectorAll('#glbody button')].find(b=>b.textContent==='Показати ще').click()"); pg.wait(f"GL.dict.rows.length===Math.min({n},200)", 'ще 100')
+    pg.js("$('glq').value='checkpoint';GL.q='checkpoint';glDraw()"); pg.wait("$('glbody').textContent.includes('контрольна точка')", 'словник: пошук')
     pg.shot('dict'); bad = json.loads(pg.js(A11Y)); assert not bad, f'словник: {bad}'
     pg.js("[...document.querySelectorAll('#glbody button')].find(b=>b.textContent==='У глосарій').click()"); pg.wait("GL.data.glossary&&GL.data.glossary.text.includes('контрольна точка')", 'зі словника в глосарій')
     pg.js("dictNew();$('dc-en').value='Zzzterm';$('dc-uk').value='тестик; інший';dictSave(document.querySelector('#dictform .primary'))"); pg.wait("$('glbody').textContent.includes('Zzzterm')&&$('glbody').textContent.includes('ваш')", 'своє доповнення словника')
@@ -231,6 +236,16 @@ def test(pg, d):
     pg.js("edOpen('c')"); pg.wait("ED.row&&ED.row.id==='c'&&$('page').textContent.includes('Двоє змінили цей рядок водночас')&&$('page').textContent.includes('Варіант Олени')", 'банер конфлікту'); pg.shot('clash')
     bad = json.loads(pg.js(A11Y)); assert not bad, f'конфлікт: {bad}'
     shutil.rmtree(os.path.join(d, S.SH.PROPOSALS), ignore_errors=True); os.remove(os.path.join(jd, 'olena.jsonl')); os.remove(os.path.join(jd, 'petro.jsonl')); pg.js("ED.f='all'")
+    # a translator's edit is a suggestion; an editor / the coordinator accepts it in the same panel
+    keep_role = S.my_role; S.my_role = lambda d_: 'translator'
+    pg.js("ED.f='all';edOpen('v',true)"); pg.wait("ED.row&&ED.row.id==='v'&&$('edsave').textContent.includes('Запропонувати')", 'перекладач: «Запропонувати»')
+    pg.js("$('eduk').value='Значення {0} нове';edInput();edSave(false,false)"); pg.wait("ED.row.suggestions&&ED.row.suggestions.length===1&&$('page').textContent.includes('чекають рішення редактора')", 'пропозиція збережена, рядок не змінено')
+    assert S.project_data(d)['rows'][S.project_data(d)['index']['v']]['uk'] != 'Значення {0} нове', 'переклад не змінився'
+    S.my_role = keep_role; pg.js("edOpen('v',true)"); pg.wait("[...document.querySelectorAll('#page button')].some(b=>b.textContent==='Прийняти')", 'координатор бачить «Прийняти»'); pg.shot('suggestion')
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'пропозиції: {bad}'
+    pg.js("[...document.querySelectorAll('#page button')].find(b=>b.textContent==='Прийняти').click()"); pg.wait("$('toast').textContent==='Прийнято'", 'прийнято')
+    assert S.project_data(d)['rows'][S.project_data(d)['index']['v']]['uk'] == 'Значення {0} нове' and not S.suggestions(d), 'пропозицію прийнято в переклад'
+    assert pg.js("!document.documentElement.innerHTML.replace(/<script[\\s\\S]*?<\\/script>/g,'').includes('${')"), 'на сторінці немає неопрацьованих ${…}'
     pg.js("setTab('settings')"); pg.wait("$('sharecard')&&$('sharecard').textContent.includes('Відключити')", 'назад до «Налаштувань»')
     pg.js("api('/api/share/leave',{id:CUR}).then(()=>{DET.share=null;$('sharecard').innerHTML=shareCard()})"); pg.wait("$('sharecard').textContent.includes('Зробити спільним')", 'відключено')
     app_was = S.PL.APPDATA; S.PL.APPDATA = tempfile.mkdtemp(); put(os.path.join(S.PL.APPDATA, 'me.json'), {'name': 'Олена'})  # someone else joins

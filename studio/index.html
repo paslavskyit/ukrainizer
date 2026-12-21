@@ -276,7 +276,7 @@ button.imgbtn{display:block;width:100%;height:auto;padding:0;border:0;background
 <div class="ft"><button onclick="closeM('m-prop')">Скасувати</button><button class="primary" onclick="propSend(this)">Запропонувати</button></div></div></div>
 <div class="modal" id="m-gltext" role="dialog" aria-modal="true" aria-labelledby="m-gltext-h"><div class="dlg" style="width:min(980px,96vw)"><div class="hd"><h2 id="m-gltext-h"></h2><button class="ghost iconly" onclick="closeM('m-gltext')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="bd"><textarea id="gl-text" aria-label="Текст файлу" spellcheck="false" style="width:100%;height:min(62vh,640px);font-family:Consolas,monospace;font-size:13px"></textarea></div>
-<div class="ft"><span class="small muted" style="margin-right:auto">Markdown: розділи «## …», таблиці «| EN | UK | Примітка |». ШІ читає цей файл як є.</span><button onclick="closeM('m-gltext')">Скасувати</button><button class="primary" onclick="glTextSave(this)">${I.check}Зберегти</button></div></div></div>
+<div class="ft"><span class="small muted" style="margin-right:auto">Markdown: розділи «## …», таблиці «| EN | UK | Примітка |». ШІ читає цей файл як є.</span><button onclick="closeM('m-gltext')">Скасувати</button><button class="primary" onclick="glTextSave(this)">Зберегти</button></div></div></div>
 <div class="modal" id="m-task" role="dialog" aria-modal="true" aria-labelledby="m-task-h"><div class="dlg" style="width:min(480px,94vw)"><div class="hd"><h2 id="m-task-h"></h2><button class="ghost iconly" onclick="closeM('m-task')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="bd" id="tk-body"></div><div class="ft" id="tk-ft"></div></div></div>
 <div class="modal" id="m-close" role="dialog" aria-modal="true" aria-labelledby="m-close-h"><div class="dlg" style="width:min(460px,94vw)"><div class="hd"><h2 id="m-close-h">Закрити ЇҐЄ Studio?</h2></div><div class="bd" id="c-body"></div><div class="ft"><button id="c-stay" onclick="closeM('m-close')">Залишитися</button><button class="danger" onclick="studioClose()">Закрити Studio</button></div></div></div>
 <div class="modal" id="m-imp" role="dialog" aria-modal="true" aria-labelledby="m-imp-h"><div class="dlg" style="width:min(660px,94vw)"><div class="hd"><h2 id="m-imp-h">Готовий переклад або проєкт</h2><button class="ghost iconly" onclick="closeM('m-imp')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -447,7 +447,7 @@ function renderMain(keepHero){const d=DET,p=d.project,st=d.stats,im=d.images;
   <h1>${im.logo?fadeImg(im.logo,"logo",p.title):esc(p.title)}</h1>
   <div class="chips"><span class="chip">Рушій: <b>${esc(shortEng(p.engine)||"?")}</b></span><span class="chip">${esc((p.store||"").toUpperCase()||"тека")}${d.build?` · збірка <b>${esc(d.build)}</b>`:""}</span><span class="chip"><b>${w}</b></span></div></div></div>
  <div id="livebox"></div><div class="stepsbox" id="stepsbox" ${TAB==="editor"||TAB==="claude"?'style="display:none"':""}></div>
- <div class="toolbar"><nav class="tabs" aria-label="Розділи проєкту">${[["overview","Огляд"],["strings","Прогрес"],["editor","Редактор"],["gloss","Глосарій"],["check","Перевірка"],["cost","Витрати"],["release","Реліз"],["settings","Налаштування"]].map(([k,t])=>`<button class="tab ${TAB===k?"on":""}" ${TAB===k?'aria-current="page"':""} onclick="setTab('${k}')" ${k==="settings"?`title="${t}: хто перекладає, ключі API й ліміти" aria-label="${t}"`:""}>${k==="settings"?`${I.gear}<span class="tl">${t}</span>`:t}</button>`).join("")}</nav>
+ <div class="toolbar"><nav class="tabs" aria-label="Розділи проєкту">${[["overview","Огляд"],["strings","Прогрес"],["gloss","Глосарій"],["editor","Редактор"],["check","Перевірка"],["cost","Витрати"],["release","Реліз"],["settings","Налаштування"]].map(([k,t])=>`<button class="tab ${TAB===k?"on":""}" ${TAB===k?'aria-current="page"':""} onclick="setTab('${k}')" ${k==="settings"?`title="${t}: хто перекладає, ключі API й ліміти" aria-label="${t}"`:""}>${k==="settings"?`${I.gear}<span class="tl">${t}</span>`:t}</button>`).join("")}</nav>
   <span class="tabsep"></span>${clTabHTML()}
   <div class="tools"><button class="ghost" onclick="openDir('game',this)" title="Відкрити теку гри в Провіднику">${I.folder}<span class="tl">Гра</span></button><button class="ghost" onclick="openDir('project',this)" title="Відкрити робочу теку проєкту">${I.folder}<span class="tl">Проєкт</span></button>
   <button class="ghost" onclick="busy(this,refreshDetails)" title="Перечитати дані проєкту">${I.refresh}<span class="tl">Оновити</span></button></div></div>
@@ -559,8 +559,8 @@ function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats,ov=d.over
    ${line("Рушій",esc([shortEng(p.engine)||"?",sc?sc.evidence.join(" · "):""].filter(Boolean).join(" · ")))}
    ${line("Довідка для роду й ти/ви",refTxt)}${line("Шрифтів у теці гри",sc?sc.fonts:"—")}
    <div style="margin-top:6px">${langs}</div></div>`;
- const glos=`<div class="card"><h2>Глосарій і персонажі</h2>${line("Термінів",fmt(ov.terms||0))}${line("Персонажів",fmt(ov.chars||0))}
-   <div class="rowflex" style="margin-top:8px">${act("GL.kind='glossary';setTab('gloss')",I.book+(ov.glossary?"Відкрити глосарій":"Почати глосарій"))}${ov.glossary?act("openDir('glossary',this)",I.ext+"glossary.md"):""}${ov.characters?act("openDir('characters',this)",I.book+"characters.md"):""}${!ov.glossary&&!ov.characters?'<span class="muted small">Глосарій ШІ складе перед перекладом.</span>':""}${d.share?act("propOpen(this)",I.plus+"Запропонувати термін…"):""}</div>${propList(d)}</div>`;
+ const glos=`<div class="card"><h2>Глосарій і персонажі</h2>${line("Термінів",fmt(ov.terms||0),"glOpen('glossary')")}${line("Персонажів",fmt(ov.chars||0),"glOpen('characters')")}
+   <div class="rowflex" style="margin-top:8px">${act("glOpen('glossary')",I.book+(ov.glossary?"Глосарій":"Почати глосарій"))}${act("glOpen('characters')",I.book+(ov.characters?"Персонажі":"Додати персонажів"))}${!ov.glossary&&!ov.characters?'<span class="muted small">Їх складе ШІ перед перекладом, або почніть самі.</span>':""}${d.share?act("propOpen(this)",I.plus+"Запропонувати термін…"):""}</div>${propList(d)}</div>`;
  const files=`<div class="card"><h2>Файли проєкту</h2>${(ov.files||[]).map(f=>`<div class="check"><span class="lbl"><span style="font-family:Consolas,monospace;font-size:12px">${esc(f.name)}</span><span class="note">${esc(f.note)}${f.note?" · ":""}змінено ${date(f.mtime)}</span></span></div>`).join("")||'<span class="muted small">Файлів перекладу ще немає.</span>'}
    <div class="rowflex" style="margin-top:8px">${act("openDir('project',this)",I.folder+"Робоча тека")}${act("exportGo(this)",I.ext+"Передати проєкт")}<span class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="${esc(p.dir)}">${esc(p.dir)}</span></div>
    ${im?"":`<div class="rowflex" style="margin-top:4px">${act("openImport()",I.plus+"Додати готовий переклад")}<span class="small muted">щоб перевірити й покращити його</span></div>`}</div>`;
@@ -683,6 +683,7 @@ function renderGloss(){const k=GL.kind,d=DET,sh=d.share,member=sh&&!sh.coord;
   ${member&&k!=="dict"?`<div class="banner blue">${I.info}<span>Глосарій цієї гри змінює координатор — ${esc(sh.coordinator)}. Ви можете запропонувати термін: він побачить пропозицію в «Огляді».</span></div>`:""}
   <div id="glbody"><span class="spin"></span></div></div>`;
  glLoad();}
+function glOpen(k){GL.kind=k;GL.q="";GL.edit=null;if(TAB==="gloss")renderGloss();else setTab("gloss");}
 function glKind(k){if(GL.edit&&!confirmLeave())return;GL.kind=k;GL.edit=null;GL.dictEdit=null;renderGloss();}
 const confirmLeave=()=>{toast("Спершу збережіть або скасуйте правку рядка");return false;};
 async function glLoad(){const k=GL.kind,pid=CUR;
@@ -730,12 +731,19 @@ function glText(){const g=GL.data[GL.kind];$("m-gltext-h").textContent=(g&&g.fil
 async function glTextSave(b){const g=GL.data[GL.kind];try{GL.data[GL.kind]=await busy(b,()=>api("/api/glossary/set",{id:CUR,kind:GL.kind,op:"text",text:$("gl-text").value,mtime:g&&g.mtime}));closeM("m-gltext");glDraw();toast("Збережено");}catch(e){toast(e.message);}}
 function propFill(cells){propOpen();$("pr-en").value=(cells[0]||"").replace(/[`*]/g,"");$("pr-uk").value=(cells[1]||"").replace(/[`*]/g,"");$("pr-uk").focus();}
 /* the dictionary: search, add to the game's glossary, own additions and corrections (dicts/videogame_terms/extra.csv) */
-async function dictLoad(){try{GL.dict=await api(`/api/dict?q=${encodeURIComponent(GL.q)}`);}catch(e){toast(e.message);return;}dictDraw();}
+const dictUrl=o=>`/api/dict?q=${encodeURIComponent(GL.q)}&l=${encodeURIComponent(GL.q.trim()?"":GL.letter||"A")}&s=${encodeURIComponent(GL.section||"")}&o=${o||0}`;
+async function dictLoad(){try{GL.dict=await api(dictUrl(0));}catch(e){toast(e.message);return;}dictDraw();}
+async function dictMore(b){try{const r=await busy(b,()=>api(dictUrl(GL.dict.rows.length)));GL.dict.rows=GL.dict.rows.concat(r.rows);dictDraw();}catch(e){toast(e.message);}}
+function dictLetter(l){GL.letter=l;GL.q="";if($("glq"))$("glq").value="";dictLoad();}
+function dictSection(v){GL.section=v;dictLoad();}
 function dictDraw(){const b=$("glbody"),r=GL.dict;if(!b||!r)return;const member=DET.share&&!DET.share.coord,e=GL.dictEdit;
- b.innerHTML=`${e?dictForm(e):""}<div class="card dict"><div class="small muted" style="margin-bottom:8px">«Відеоігрова та коловідеоігрова термінологія» (CC BY-NC-SA): ${fmt(r.all)} термінів, з них ваших доповнень і виправлень — ${fmt(r.own)}. Знайдено: ${fmt(r.total)}${r.total>r.rows.length?`, показано ${r.rows.length} — уточніть пошук`:""}.</div>
+ b.innerHTML=`${e?dictForm(e):""}<div class="card dict"><div class="small muted" style="margin-bottom:8px">«Відеоігрова та коловідеоігрова термінологія» (CC BY-NC-SA): ${fmt(r.all)} термінів, з них ваших доповнень і виправлень — ${fmt(r.own)}.</div>
+  <div class="rowflex" style="flex-wrap:wrap;gap:3px;margin-bottom:8px">${GL.q.trim()?`<span class="small">Пошук «${esc(GL.q.trim())}»: знайдено ${fmt(r.total)}</span>`:Object.keys(r.letters).sort((a,b)=>a==="#"?-1:b==="#"?1:a.localeCompare(b)).map(l=>`<button class="${(GL.letter||"A")===l?"primary":"ghost"} mini" onclick="dictLetter('${l}')" title="${l==="#"?"Цифри й знаки":l}: ${r.letters[l]}" aria-pressed="${(GL.letter||"A")===l}">${l}</button>`).join("")}
+   <select aria-label="Розділ словника" style="margin-left:auto;max-width:260px" onchange="dictSection(this.value)"><option value="">Усі розділи</option>${r.sections.map(x=>`<option ${GL.section===x?"selected":""}>${esc(x)}</option>`).join("")}</select></div>
   <table class="gl"><thead><tr><th>Англійською</th><th>Українською</th><th>Розділ</th><th class="act"><span class="vh">Дії</span></th></tr></thead><tbody>
   ${r.rows.map((x,i)=>`<tr class="row"><td><b>${esc(x.en)}</b>${x.own?` <span class="tag">ваш</span>`:""}${x.about?`<div class="about">${esc(x.about.length>220?x.about.slice(0,220)+"…":x.about)}</div>`:""}</td><td class="uk">${esc(x.uk.join("; "))}</td><td class="small muted">${esc(x.section)}</td>
-   <td class="act">${!member?`<button class="ghost mini" onclick="dictToGloss(${i},this)" title="Дописати в таблицю термінів glossary.md цієї гри">У глосарій</button>`:""}<button class="ghost mini iconly" onclick="dictEditOpen(${i})" title="Змінити" aria-label="Змінити: ${esc(x.en)}">${I.edit}</button></td></tr>`).join("")}</tbody></table></div>`;
+   <td class="act">${!member?`<button class="ghost mini" onclick="dictToGloss(${i},this)" title="Дописати в таблицю термінів glossary.md цієї гри">У глосарій</button>`:""}<button class="ghost mini iconly" onclick="dictEditOpen(${i})" title="Змінити" aria-label="Змінити: ${esc(x.en)}">${I.edit}</button></td></tr>`).join("")}</tbody></table>
+  ${r.total>r.rows.length?`<div class="rowflex" style="margin-top:8px"><span class="small muted">Показано ${fmt(r.rows.length)} з ${fmt(r.total)}</span><button class="ghost" onclick="dictMore(this)">Показати ще</button></div>`:""}</div>`;
  if(e)$("dc-en").focus();}
 function dictForm(e){return `<div class="card" id="dictform"><h2>${e.orig?"Змінити термін словника":"Новий термін словника"}</h2><div style="display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center">
   <label for="dc-en">Англійською</label><input id="dc-en" spellcheck="false" value="${esc(e.en||"")}"><label for="dc-uk">Українською</label><input id="dc-uk" lang="uk" value="${esc((e.uk||[]).join("; "))}" placeholder="кілька варіантів — через «;»">
@@ -761,7 +769,8 @@ function tasksCard(){const b=DET.tasks;if(!b||!b.some(s=>s.parts.length))return"
  const w1=b.find(s=>!s.parts.length&&s.wait);  // only the nearest stage that waits: the ones after it wait for it anyway
  const rows=b.filter(s=>s.parts.length||s===w1).map(s=>{const n=k=>s.parts.filter(p=>p.state===k).length,free=n("free")+n("partial"),mine=s.parts.filter(p=>p.mine&&p.state!=="done").length;
   if(!s.parts.length)return `<div class="tkrow"><div class="tkh"><b>${s.title}</b><span class="muted small">чекає, поки закінчиться «${esc(s.wait)}»</span></div></div>`;
-  const go=s.key!=="local"&&(free||mine)?`<button class="ghost mini" onclick="tkDo({next:'${s.key}',ai:true},this)">${I.term}${free?"Взяти вільні й зробити з ШІ":"Продовжити мої з ШІ"}</button>`:"";
+  const forMe=DET.role!=="translator"||s.key==="translate";
+  const go=s.key!=="local"&&forMe&&(free||mine)?`<button class="ghost mini" onclick="tkDo({next:'${s.key}',ai:true},this)">${I.term}${free?"Взяти вільні й зробити з ШІ":"Продовжити мої з ШІ"}</button>`:"";
   return `<div class="tkrow"><div class="tkh"><b>${s.title}</b><span class="muted small">готово ${n("done")} з ${s.parts.length}${n("taken")?` · у роботі ${n("taken")}${mine?`, з них ваших ${mine}`:""}`:""}${free?` · вільних ${free}`:""}</span>${go}</div>
    <div class="tkparts">${s.parts.map(p=>`<button class="tk ${p.state}${p.mine?" mine":""}" onclick="tkOpen('${p.id}',this)" title="${esc(tkTitle(p))}" aria-label="${esc(p.id+": "+tkTitle(p))}">${esc(p.id)}</button>`).join("")}</div></div>`;}).join("");
  const lg=[["done","готово"],["taken mine","ваша"],["taken","у роботі в іншого"],["free","вільна"],["partial","почата й покинута"]];
@@ -775,6 +784,7 @@ function tkOpen(id,el){const p=tkFind(id);if(!p)return;
  const b=(t,js,cls="ghost")=>`<button class="${cls}" onclick="${js}">${t}</button>`,q=`'${p.id}'`;let f="";
  if(p.state==="done"||p.state==="model")f=b("Закрити","closeM('m-task')");
  else if(p.mine)f=b("Віддати назад",`tkDo({parts:[${q}],drop:true},this)`)+b(I.term+"Зробити з ШІ",`tkDo({parts:[${q}],ai:true},this)`,"primary");
+ else if(DET.role==="translator"&&p.stage!=="translate"){f=b("Закрити","closeM('m-task')");$("tk-body").innerHTML+=`<p class="small muted" style="margin:0">Редактуру, коректуру й рід роблять редактори. Ви в цій грі перекладач.</p>`;}
  else if(p.state==="taken")f=b("Скасувати","closeM('m-task')")+b("Забрати собі",`tkDo({parts:[${q}],force:true},this)`,"danger");
  else f=b("Взяти собі",`tkDo({parts:[${q}]},this)`)+b(I.term+"Взяти й зробити з ШІ",`tkDo({parts:[${q}],ai:true},this)`,"primary");
  $("tk-ft").innerHTML=f;openM("m-task",$("tk-ft").querySelector("button:last-child"));}
@@ -787,7 +797,7 @@ async function tkDo(body,btn){if(btn)btn.disabled=true;
  catch(e){toast(e.message);}finally{if(btn&&btn.isConnected)btn.disabled=false;}}
 
 /* ---------------------------------------------------------------- string editor (Crowdin-like) */
-const FL=[["all","Усі"],["todo","Неперекладені"],["done","Перекладені"],["warn","З попередженнями"],["reviewed","Змінені на перевірках"],["overrides","Ручні виправлення"],["mine","Мої правки"],["imp","Змінені після імпорту"],["clash","Різні правки людей"]];
+const FL=[["all","Усі"],["todo","Неперекладені"],["done","Перекладені"],["warn","З попередженнями"],["reviewed","Змінені на перевірках"],["overrides","Ручні виправлення"],["mine","Мої правки"],["imp","Змінені після імпорту"],["clash","Різні правки людей"],["sugg","Чекають рішення"]];
 const edNew=()=>({q:"",f:"all",g:"",rows:[],total:0,off:0,loading:false,sel:null,row:null,base:"",info:null,chkT:null,conflict:null,seq:0});
 let ED=edNew();
 /* A textarea turns every \r\n into \n, so its .value never equals a line stored with \r\n. edVal() is the text
@@ -813,7 +823,7 @@ async function edLoad(reset,keep,quiet){if(!reset&&(ED.loading||ED.rows.length>=
  try{const r=await api(`/api/rows?id=${encodeURIComponent(CUR)}&q=${encodeURIComponent(ED.q)}&f=${ED.f}&g=${encodeURIComponent(ED.g)}&o=${reset?0:ED.rows.length}&n=100`);
   if(seq!==ED.seq||TAB!=="editor"||!$("edlist"))return;
   ED.total=r.total;ED.info=r;ED.rows=reset?r.rows:ED.rows.concat(r.rows);
-  $("edf").innerHTML=FL.filter(([k])=>(k!=="imp"||r.imported)&&(k!=="clash"||r.counts.clash||ED.f==="clash")).map(([k,t])=>`<option value="${k}" ${ED.f===k?"selected":""}>${t} (${fmt(r.counts[k])})</option>`).join("");
+  $("edf").innerHTML=FL.filter(([k])=>(k!=="imp"||r.imported)&&(k!=="clash"||r.counts.clash||ED.f==="clash")&&(k!=="sugg"||r.counts.sugg||ED.f==="sugg")).map(([k,t])=>`<option value="${k}" ${ED.f===k?"selected":""}>${t} (${fmt(r.counts[k])})</option>`).join("");
   const gs=r.groups.some(([g])=>g===ED.g)||!ED.g?r.groups:[[ED.g,null]].concat(r.groups);
   $("edg").innerHTML=`<option value="">Усі розділи</option>`+gs.map(([g,n])=>`<option value="${esc(g)}" ${ED.g===g?"selected":""}>${esc(g)}${n!=null?` (${fmt(n)})`:""}</option>`).join("");
   $("edcount").textContent=`${fmt(r.total)} ${plural(r.total,"рядок","рядки","рядків")}`;
@@ -873,13 +883,15 @@ function edRenderPane(){const r=ED.row;
   <div><div class="ep-lbl">Англійська · оригінал<button class="ghost mini" onclick="copy(ED.row.en)">${I.copy}Скопіювати</button></div><div class="ep-src">${r.en?vis(r.en):'<span class="muted">оригіналу немає в проєкті</span>'}</div></div>
   ${r.refs.map(x=>`<div><div class="ep-lbl">${esc(x.label)}</div><div class="ep-src ref">${esc(x.text)}</div></div>`).join("")}
   ${r.ctx.length?`<div class="ep-ctx">${r.ctx.map(([k,v])=>`<span class="chip2"><span class="muted">${esc(k)}:</span> ${esc(v)}</span>`).join("")}</div>`:""}
+  ${r.suggestions&&r.suggestions.length?`<div class="banner blue" style="display:block"><b>${r.role==="translator"?"Пропозиції чекають рішення редактора":"Пропозиції перекладачів"}</b>
+   ${r.suggestions.map(v=>`<div class="rowflex small" style="margin-top:6px"><span style="flex:1"><b>${esc(v.mine?"Ви":v.by)}</b>${v.t?` <span class="muted">· ${esc(v.t)}</span>`:""}: ${esc(v.uk)}</span>${r.role!=="translator"&&r.editable?`<button class="ghost mini" onclick="edSugg('${esc(v.ref)}',false,this)">Відхилити</button><button class="primary mini" onclick="edSugg('${esc(v.ref)}',true,this)">Прийняти</button>`:""}</div>`).join("")}</div>`:""}
   ${r.clash&&r.editable?`<div class="banner warn" style="display:block"><b>Двоє змінили цей рядок водночас</b> — жоден не бачив правки іншого. Залишилася новіша; оберіть, яку лишити:
    ${r.clash.map((v,i)=>`<div class="rowflex small" style="margin-top:6px"><span style="flex:1"><b>${esc(v.by)}</b>${v.t?` <span class="muted">· ${esc(v.t)}</span>`:""}: ${esc(v.uk)}</span>${v.uk===r.uk?`<button class="ghost mini" onclick="edSettle(this)">Лишити цю</button>`:`<button class="ghost mini" onclick="edPut(ED.row.clash[${i}].uk)" title="Поставити в поле перекладу — тоді збережіть">Узяти цю</button>`}</div>`).join("")}</div>`:""}
   <div><div class="ep-lbl">Українська ${r.editable?"":`<span class="tag">${r.draft?"чернетка перекладача":"лише перегляд"}</span>`}<span id="edlen" style="margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400"></span></div>
    <textarea id="eduk" aria-label="Переклад українською" aria-describedby="edchecks" lang="uk" spellcheck="false" ${r.editable?"":"readonly"} oninput="edInput()" placeholder="${r.editable?"Переклад…":""}">${esc(r.uk)}</textarea>
    <div id="edmsg" role="alert"></div>
    ${r.editable&&r.en?`<div class="ep-act"><span class="muted small">Перекласти:</span><button onclick="edAI('claude',this)" title="ШІ перекладе цей рядок за глосарієм гри. Витрачає трохи токенів. Нічого не зберігає.">ШІ</button>${DET.local&&DET.local.provider!=="ollama"?`<button onclick="edAI('local',this)" title="${esc(DET.local.ptitle)}${DET.local.model?" ("+esc(DET.local.model)+")":""} з вашим ключем: платите провайдеру за токени. Нічого не зберігає.">${esc(DET.local.ptitle.replace(/ \(.*\)$/,""))}</button>`:`<button onclick="edAI('local',this)" title="Модель на вашому комп'ютері, без токенів. Перший раз — до хвилини, поки модель завантажиться у відеокарту. Нічого не зберігає.">Локальна модель</button>`}</div>`:""}
-   ${r.editable?`<div class="ep-act"><button class="primary" id="edsave" onclick="edSave(false,false)" disabled>${I.check}Зберегти<span class="kbd">Ctrl+Enter — і далі</span></button><button class="ghost" id="edcancel" onclick="edCancel()" disabled>Скасувати<span class="kbd">Esc</span></button><span class="muted small" style="margin-left:auto">Alt+↑/↓ — сусідні рядки</span></div>`:""}
+   ${r.editable?`<div class="ep-act"><button class="primary" id="edsave" onclick="edSave(false,false)" disabled title="${r.role==="translator"?"Ви перекладач у спільній грі: правка стане пропозицією для редактора":""}">${I.check}${r.role==="translator"?"Запропонувати":"Зберегти"}<span class="kbd">Ctrl+Enter — і далі</span></button><button class="ghost" id="edcancel" onclick="edCancel()" disabled>Скасувати<span class="kbd">Esc</span></button><span class="muted small" style="margin-left:auto">Alt+↑/↓ — сусідні рядки</span></div>`:""}
    <div id="edchecks" class="ep-checks"></div></div>
   ${r.hints.length?`<div><div class="ep-lbl">Глосарій, персонажі, словник</div>${r.hints.map(h=>`<div class="hint ${h.kind}"><span class="tag">${h.kind==="char"?"персонаж":h.kind==="dict"?"словник":"термін"}</span><span>${esc(h.text)}</span></div>`).join("")}</div>`:""}
   ${r.history.length?`<div><div class="ep-lbl">Історія рядка</div>${r.history.map((h,i)=>`<div class="hist"><div class="small rowflex"><b>${esc(h.stage)}</b>${h.t?` · <span class="muted">${esc(h.t)}</span>`:""}${r.editable&&h.uk&&h.uk!==r.uk?`<button class="ghost mini" style="margin-left:auto" onclick="edPut(ED.row.history[${i}].uk)" title="Поставити цей варіант у поле перекладу (ще не зберігає)">Узяти цей</button>`:""}${r.editable&&h.old&&h.old!==r.uk?`<button class="ghost mini" ${h.uk!==r.uk?"":`style="margin-left:auto"`} onclick="edPut(ED.row.history[${i}].old)" title="Поставити в поле текст, який був до цієї правки (ще не зберігає)">Повернути попередній</button>`:""}</div><div>${esc(h.uk)}</div>${h.why?`<div class="small muted">${esc(h.why)}</div>`:""}</div>`).join("")}</div>`:""}
@@ -913,6 +925,8 @@ async function edCheck(){const t=$("eduk");if(!t||!ED.row)return;const text=edVa
  if(r.rusisms.length)out.push(`<div class="ck warn">${I.warn}Можливі русизми: ${r.rusisms.map(x=>`<span class="w" title="${esc(x.name)}">${esc(x.match)}</span>`).join(" ")}<span class="muted">— перевірте очима, бувають хибні збіги</span></div>`);
  if(!out.length&&text.trim())out.push(`<div class="ck ok">${I.check}Змінні й переноси на місці, у словнику все є, русизмів не видно</div>`);
  $("edchecks").innerHTML=out.join("");}
+async function edSugg(ref,ok,b){const k=ED.row.id;
+ try{const r=await busy(b,()=>api("/api/suggestion",{id:CUR,k,ref,accept:ok}));toast(ok?"Прийнято":"Відхилено");if(ED.info&&r.unbuilt!=null){ED.info.unbuilt=r.unbuilt;edInfo();}edOpen(k,true);edLoad(true,k,true);}catch(e){toast(e.message);}}
 async function edSettle(b){const k=ED.row.id;
  try{await busy(b,()=>api("/api/save",{id:CUR,k,uk:ED.row.uk,base:ED.row.uk,settle:true}));toast("Лишилася ця версія");edOpen(k,true);edLoad(true,k,true);}catch(e){toast(e.message);}}
 async function edSave(force,next){const t=$("eduk");if(!t||!ED.row||!ED.row.editable)return;const k=ED.row.id,uk=edVal();
@@ -926,6 +940,7 @@ async function edSave(force,next){const t=$("eduk");if(!t||!ED.row||!ED.row.edit
  if(res.status===422){$("edmsg").innerHTML=`<div class="conf"><b>Перевірка знайшла проблему</b> — гра може показати рядок неправильно:<ul>${j.problems.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>
    <div class="ep-act"><button onclick="$('edmsg').innerHTML='';$('eduk').focus()">Виправити</button><button class="primary" onclick="edSave(true,${!!next})">Зберегти попри це</button></div></div>`;if(b)b.disabled=false;return;}
  if(!res.ok){toast(j.error||"Не вдалося зберегти");if(b)b.disabled=false;return;}
+ if(j.suggested){toast("Запропоновано: рядок зміниться, коли редактор чи координатор прийме пропозицію");const lr=ED.rows.find(x=>x.id===k);if(lr)lr.sugg=true;edCancel();edOpen(k,true);if(next)edStep(1);return;}
  ED.base=uk;ED.row.uk=uk;$("edmsg").innerHTML="";
  const lr=ED.rows.find(x=>x.id===k);if(lr){Object.assign(lr,{uk,todo:!uk.trim(),mine:true,ov:true,warn:!!force});const el=document.querySelector(`.er[data-k="${CSS.escape(k)}"]`);if(el)el.outerHTML=edRowHTML(lr);}
  if(ED.info&&j.unbuilt!=null){ED.info.unbuilt=j.unbuilt;edInfo();}
@@ -1048,7 +1063,9 @@ function shareCard(){const sh=DET&&DET.share;
  const when=sh.t?`синхронізовано ${ago(Date.now()/1000-sh.t)} тому`+(sh.pulled.length||sh.pushed.length?` · отримано ${sh.pulled.length}, надіслано ${sh.pushed.length}`:" · без змін"):"ще не синхронізовано";
  return `${cardHead("Спільна робота",`<button class="ghost" onclick="shareSync(this)">${I.refresh}Синхронізувати зараз</button>`)}
   <div class="small" style="overflow-wrap:anywhere">Спільна тека: <span class="muted">${esc(sh.path)}</span></div>
-  <div class="small" style="margin-top:4px">Координатор: <b>${esc(sh.coord?"ви":sh.coordinator)}</b> · учасники: ${esc(sh.members.join(", ")||sh.me)}</div>
+  <div class="small" style="margin-top:4px">Координатор: <b>${esc(sh.coord?"ви":sh.coordinator)}</b>${sh.coord?"":` · ваша роль: <b>${esc(sh.role_name)}</b>`} · учасники: ${esc(sh.members.join(", ")||sh.me)}</div>
+  ${sh.coord&&sh.others.length?`<div style="margin-top:10px"><div class="ep-lbl">Ролі</div>${sh.others.map(o=>`<div class="rowflex small" style="margin-top:4px"><label for="rl-${esc(o.id)}" style="flex:1">${esc(o.name)}</label><select id="rl-${esc(o.id)}" onchange="shareRole('${esc(o.id)}',this)"><option value="translator" ${o.role==="translator"?"selected":""}>Перекладач</option><option value="editor" ${o.role==="editor"?"selected":""}>Редактор</option></select></div>`).join("")}
+   <div class="small muted" style="margin-top:6px">Перекладач бере частини перекладу, а його правки в «Редакторі» стають пропозиціями. Редактор бере будь-які частини, править одразу й приймає пропозиції. Глосарій, поділ на частини й реліз — ваші.</div></div>`:""}
   <div class="small muted" style="margin-top:4px">${when}. Studio синхронізує сама щохвилини, поки відкрита.</div>
   ${sh.error?`<div class="small warn" style="margin-top:6px">${esc(sh.error)}</div>`:""}
   ${sh.merge_wait?`<div class="small" style="margin-top:6px">Прийшли нові частини чи правки: переклад перебудується, коли ШІ закінчить роботу.</div>`:""}
@@ -1075,6 +1092,7 @@ function propList(d){const ps=(d.proposals||[]).filter(x=>x.state==="open"),coor
 function propOpen(b){["pr-en","pr-uk","pr-why"].forEach(i=>$(i).value="");$("pr-note").textContent=DET.share&&!DET.share.coord?`Глосарій змінює координатор (${DET.share.coordinator}): він побачить пропозицію в «Огляді» й прийме чи залишить її.`:"Пропозиція з'явиться в картці глосарія: прийнята піде в glossary.md окремою таблицею.";openM("m-prop",$("pr-en"));}
 async function propSend(b){try{const r=await busy(b,()=>api("/api/propose",{id:CUR,en:$("pr-en").value,uk:$("pr-uk").value,why:$("pr-why").value}));DET.proposals=r.proposals;closeM("m-prop");toast("Запропоновано");if(TAB==="overview")renderOverview();}catch(e){toast(e.message);}}
 async function propDecide(pid,ok,b){try{const r=await busy(b,()=>api("/api/decide",{id:CUR,pid,accept:ok}));DET.proposals=r.proposals;toast(ok?"Додано в glossary.md":"Залишено без змін");if(TAB==="overview")renderOverview();}catch(e){toast(e.message);}}
+async function shareRole(who,sel){try{DET.share=await busy(sel,()=>api("/api/share/role",{id:CUR,who,role:sel.value}));$("sharecard").innerHTML=shareCard();toast("Роль змінено");}catch(e){toast(e.message);}}
 async function shareHand(b){const to=$("sh-to").value;if(!to)return;try{DET.share=await busy(b,()=>api("/api/share/hand",{id:CUR,to}));$("sharecard").innerHTML=shareCard();toast("Координатор тепер — "+DET.share.coordinator);}catch(e){toast(e.message);}}
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
 /* the model of a provider: a full list when the provider told its models (a field with suggestions would show only those
@@ -1157,6 +1175,7 @@ function renderRelease(){const r=DET.release,p=DET.project,pk=r.packages[0];
  const hfx=pk?hotfixHTML(DET.hotfix,pk):"";
  setPage(`${pk?"":`<div class="rowflex" style="margin-bottom:14px"><button class="primary" onclick="hfGo(this)">${I.term}Підготувати перший реліз v1.0 з ШІ</button><span class="muted small">ШІ почне у вкладці «ШІ»</span></div>`}
  ${hfx}
+ ${DET.credits?`<div class="card" style="margin-bottom:14px">${cardHead("Автори перекладу",`<button class="ghost mini" onclick="copy(DET.credits)">Скопіювати</button>`)}<div class="md small">${mdBlock(DET.credits.replace(/^## .*\n/,""))}</div><div class="small muted" style="margin-top:6px">Пораховано з частин, які кожен узяв, і з журналів правок. ШІ вписує цей список у README мода; перед публікацією його можна поправити.</div></div>`:""}
  ${versionsHTML(DET.versions||[])}
  <div class="card" style="margin-bottom:14px">${hfx.includes("openDir('release'")?"<h2>Пакети</h2>":cardHead("Пакети",relDir())}${r.packages.length?`<table><tr><th>Архів</th><th>Версія</th><th>Гра</th><th class="num">Розмір</th><th>Дата</th><th>Стан</th></tr>${r.packages.map(k=>`<tr><td>${esc(k.name)}</td><td>${esc(k.version||"?")}</td><td>${esc(k.game_version||"?")}</td><td class="num">${(k.size/1048576).toFixed(1)} МБ</td><td>${new Date(k.mtime*1000).toLocaleDateString("uk-UA")}</td>
   <td>${k.ok?'<span class="ok">цілий</span>':'<span class="bad">пошкоджений</span>'}${k.outdated?' · <span class="warn">гра оновилася</span>':""}</td></tr>`).join("")}</table>`:`<span class="muted">Релізів ще немає.</span>`}</div>

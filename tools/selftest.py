@@ -568,6 +568,19 @@ with tempfile.TemporaryDirectory() as w:
     SH.hand_over(A, 'олена'); SH.sync(A); who('Олена'); SH.sync(B)
     assert SH.team(SH.folder(B))['coordinator'] == 'олена', ('координацію передано', SH.team(SH.folder(B)), S.PL.soft(os.path.join(A, 'members.json')))
     S.ROOT = os.path.join(w, 'B'); assert S.is_coord(S.load_project('G_UA')), 'нова координаторка приймає пропозиції'
+    # roles: a translator suggests and takes only translation parts; the coordinator decides and makes him an editor
+    who('Тарас'); SH.sync(A); S.ROOT = os.path.join(w, 'A'); assert S.PL.role(A) == 'translator', S.PL.role(A)
+    os.makedirs(os.path.join(A, 'review'), exist_ok=True); put(os.path.join(A, 'review', 'review1.json'), [{'id': 'a', 'en': 'A'}])
+    got, bad = S.TK.take(A, ['review1']); assert not got and 'перекладач' in bad['review1'], bad
+    put(os.path.join(A, 'translation_uk.json'), {'a': 'A2'}); r = S.save_row({'id': 'G_UA', 'k': 'a', 'uk': 'A3'})
+    assert r == (200, {'ok': True, 'suggested': True}) and get(os.path.join(A, 'translation_uk.json'))['a'] == 'A2' and S.suggestions(A)['a'][0]['new'] == 'A3', ('перекладач пропонує', r)
+    assert S.PL.overrides(A).get('a') != 'A3', 'пропозиція не потрапляє в переклад'
+    SH.sync(A); who('Олена'); S.ROOT = os.path.join(w, 'B'); SH.sync(B); put(os.path.join(B, 'translation_uk.json'), {'a': 'A2'})
+    ref = S.suggestions(B)['a'][0]['ref']; S.sugg_decide({'id': 'G_UA', 'k': 'a', 'ref': ref, 'accept': True})
+    assert get(os.path.join(B, 'translation_uk.json'))['a'] == 'A3' and not S.suggestions(B) and S.PL.overrides(B)['a'] == 'A3', 'координаторка прийняла'
+    assert S.TK.credits(B)['тарас']['suggested'] == 1 and 'Прийняті пропозиції: Тарас (1 рядків)' in S.TK.credits_md(B), S.TK.credits_md(B)
+    SH.set_role(B, 'тарас', 'editor'); SH.sync(B); who('Тарас'); S.ROOT = os.path.join(w, 'A'); SH.sync(A)
+    assert S.PL.role(A) == 'editor' and S.save_row({'id': 'G_UA', 'k': 'a', 'uk': 'A4'})[1].get('suggested') is None and get(os.path.join(A, 'translation_uk.json'))['a'] == 'A4', 'редактор править одразу'
     # the translation's id: one per translation, kept by copies, shared and backup folders; another translation of the game is told apart
     import re as re_
     assert re_.fullmatch(r'[A-Z2-9]{4}-[A-Z2-9]{4}', S.PROJ.new_uid()) and S.PROJ.game_key({'store': 'steam', 'appid': '42'}) == 'steam:42', 'формат ідентифікатора'

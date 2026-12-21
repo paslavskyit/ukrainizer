@@ -286,8 +286,24 @@ def me():
     return {'name': name, 'id': member_id(name)}
 
 
-def journal(work):
-    """Every member's edits, oldest first: [{t, ts, id, new, old?, why?, by, src, who}] (who = the file's member id)."""
+ROLES = {'coordinator': 'Координатор', 'editor': 'Редактор', 'translator': 'Перекладач'}
+
+
+def role(work):
+    """Your role in this game: 'coordinator' (also every game that is not shared), 'editor' or 'translator' (a newcomer).
+    members.json of the shared folder (local.json → share) says it; the coordinator sets it in ЇҐЄ Studio."""
+    for d in (work, os.path.dirname(os.path.abspath(work))):
+        if s := soft(os.path.join(d, LOCAL)).get('share'):
+            m = soft(os.path.join(s, 'members.json')); me_ = me()['id']
+            if not m.get('coordinator') or m['coordinator'] == me_: return 'coordinator'
+            r = (m.get('roles') or {}).get(me_); return r if r in ('editor', 'translator') else 'translator'
+    return 'coordinator'
+
+
+def journal(work, every=False):
+    """Every member's edits, oldest first: [{t, ts, id, new, old?, why?, by, src, who}] (who = the file's member id).
+    A translator's edit is only suggested ("kind": "suggest") until an editor accepts it (an edit with "accepted": <ref>) or
+    rejects it ({"kind": "reject", "ref"}); those rows are left out unless every=True."""
     rows = []
     for f in sorted(glob.glob(os.path.join(work, EDITS, '*.jsonl'))):
         who = os.path.splitext(os.path.basename(f))[0]
@@ -295,10 +311,22 @@ def journal(work):
             for line in fh:
                 try: x = json.loads(line)
                 except ValueError: continue  # a line cut by a sudden stop
-                if isinstance(x, dict) and x.get('id') is not None and isinstance(x.get('new'), str):
+                if isinstance(x, dict) and x.get('id') is not None and (isinstance(x.get('new'), str) or every and x.get('kind') == 'reject') and (every or not x.get('kind')):
                     rows.append({**x, 'id': str(x['id']), 'who': who, 'ts': x.get('ts') if isinstance(x.get('ts'), (int, float)) else 0})
     rows.sort(key=lambda x: x['ts'])
     return rows
+
+
+def ref(x): return f'{x["who"]}:{x["ts"]}'  # one suggestion, for an editor's answer
+
+
+def suggestions(work):
+    """Suggested edits nobody has answered yet: {key: [row]} (row as in journal(), with "ref")."""
+    rows = journal(work, every=True); done = {x.get('accepted') or x.get('ref') for x in rows if x.get('accepted') or x.get('kind') == 'reject'}
+    out = {}
+    for x in rows:
+        if x.get('kind') == 'suggest' and ref(x) not in done: out.setdefault(x['id'], []).append({**x, 'ref': ref(x)})
+    return out
 
 
 def add_edits(work, rows, src='studio'):
@@ -374,6 +402,9 @@ def fix(work, units, src, why, force=False):
         if k not in en or not isinstance(v, str): bad.append(f'{k}: немає в units.json' if k not in en else f'{k}: немає «uk»'); continue
         if (pr := problems(en[k], v)) and not force: bad.append(f'{k}: {", ".join(pr)}'); continue
         if tr.get(k) != v: rows.append({'id': k, 'new': v, 'old': tr.get(k, ''), **({'why': x.get('why') or why} if x.get('why') or why else {})})
+    if rows and role(work) == 'translator':  # a translator suggests: an editor or the coordinator decides in ЇҐЄ Studio
+        add_edits(work, [{**r, 'kind': 'suggest'} for r in rows], 'claude'); rows = []
+        print('Ви перекладач у спільній грі: виправлення записано як пропозиції — їх прийме редактор чи координатор («Редактор» → «Чекають рішення»).')
     if rows:
         add_edits(work, rows, 'claude')
         for r in rows: tr[r['id']] = r['new']

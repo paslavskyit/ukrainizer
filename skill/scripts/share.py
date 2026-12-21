@@ -94,12 +94,12 @@ def folder(d):
 
 def team(s):
     """members.json of the shared folder + members/<id>.json: {'coordinator': id, 'names': {id: name}}."""
-    m = PL.soft(os.path.join(s, MEMBERS)); names = {}
+    m = PL.soft(os.path.join(s, MEMBERS)); names = {}; roles = m.get('roles') or {}
     for f in sorted(os.listdir(os.path.join(s, 'members'))) if os.path.isdir(os.path.join(s, 'members')) else []:
         if f.endswith('.json'): names[f[:-5]] = str(PL.soft(os.path.join(s, 'members', f)).get('name') or f[:-5])
     c = str(m.get('coordinator') or '')
     if c and c not in names: names[c] = str(m.get('coordinator_name') or c)
-    return {'coordinator': c, 'names': names}
+    return {'coordinator': c, 'names': names, 'roles': {k: 'coordinator' if k == c else roles.get(k) if roles.get(k) in ('editor', 'translator') else 'translator' for k in names}}
 
 
 def owner(rel, coord, claim_of):
@@ -167,6 +167,14 @@ def sync(d, dry=False):
     if not dry: PL.save(stp, st)
     rep['needs_merge'] = any(r.split('/')[-1] in MERGE_FILES or any(x in MERGE_IN for x in r.split('/')[:-1]) for r in rep['pulled'] + rep['removed'])
     return rep
+
+
+def set_role(d, who, r):
+    """The coordinator gives a member a role (pipeline.py ROLES: editor / translator); members.json goes out with the next sync."""
+    s = folder(d); t = team(s)
+    if t['coordinator'] != PL.me()['id']: raise ValueError('Ролі призначає координатор')
+    if who not in t['names'] or who == t['coordinator'] or r not in ('editor', 'translator'): raise ValueError('Такого учасника чи ролі немає')
+    m = PL.soft(os.path.join(s, MEMBERS)); m['roles'] = {**(m.get('roles') or {}), who: r}; PL.save(os.path.join(d, MEMBERS), m); return m
 
 
 def hand_over(d, to):

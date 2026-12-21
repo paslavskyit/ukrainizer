@@ -5,11 +5,14 @@
   python -I tasks.py take  <WORK> --next <stage> [N]       # the next N free parts of a stage (all when N is left out)
   python -I tasks.py drop  <WORK> <part>... [--force]      # give your parts back; --force: someone else's (they left)
   python -I tasks.py mine  <WORK>                          # your parts that are not done yet
+  python -I tasks.py credits <WORK>                        # who did what, for the mod's README («Автори перекладу»)
 
 A part is an input file: batches/b03.json (translate), review/review2.json, proof/proof1.json, gender/gender1.json; batches/bl*.json
 are the model's (ЇҐЄ Studio runs them, nobody takes them). Done = the output with the same name in out/ review_out/ proof_out/
 gender_out/ (a translator's output must have every line). A claim is claims/<part>.json {"who", "by", "t"}: one file per part,
 so two people never write the same file. A claim that has seen no change of its output for STALE hours is free again.
+In a shared game a translator (pipeline.py role) takes only translation parts; editing, proofreading and gender are for
+editors and the coordinator.
 WORK = the folder with units.json. Studio reads board() for «Прогрес» → «Завдання».
 """
 import glob, os, re, sys, time
@@ -69,12 +72,13 @@ def part_map(work): return {p['id']: p for s in board(work) for p in s['parts']}
 
 def take(work, ids, force=False):
     """-> (taken, refused {id: why}). Your own claims are renewed."""
-    m = PL.me(); ps = part_map(work); got, bad = [], {}
+    m = PL.me(); ps = part_map(work); got, bad = [], {}; r = PL.role(work)
     for i in ids:
         i = os.path.basename(str(i)).removesuffix('.json'); p = ps.get(i)
         if not p: bad[i] = 'такої частини немає'; continue
         if p['stage'] not in TAKE: bad[i] = 'цю частину перекладає модель у ЇҐЄ Studio'; continue
         if p['state'] == 'done': bad[i] = 'уже готова'; continue
+        if r == 'translator' and p['stage'] != 'translate': bad[i] = 'редактуру, коректуру й рід роблять редактори — ви перекладач'; continue
         if p['state'] == 'taken' and not p['mine'] and not force: bad[i] = f'її взяв(-ла) {p["by"]}'; continue
         PL.save(os.path.join(work, CLAIMS, i + '.json'), {'who': m['id'], 'by': m['name'], 't': time.time()}); got.append(i)
     return got, bad
@@ -100,6 +104,53 @@ def drop(work, ids, force=False):
 def mine(work): return [p for s in board(work) for p in s['parts'] if p['mine'] and p['state'] != 'done']
 
 
+def names(work):
+    """member id -> name: members/<id>.json of a shared game, the journals' «by», and you."""
+    out = {PL.me()['id']: PL.me()['name']}
+    for d in (work, os.path.dirname(os.path.abspath(work))):
+        for f in glob.glob(os.path.join(d, 'members', '*.json')): out[os.path.basename(f)[:-5]] = str(PL.soft(f).get('name') or os.path.basename(f)[:-5])
+    for x in PL.journal(work, every=True): out.setdefault(x['who'], str(x.get('by') or x['who']))
+    return out
+
+
+def lead(work):
+    """The coordinator's id (a game that is not shared: you)."""
+    for d in (work, os.path.dirname(os.path.abspath(work))):
+        if s := PL.soft(os.path.join(d, PL.LOCAL)).get('share'): return str(PL.soft(os.path.join(s, 'members.json')).get('coordinator') or PL.me()['id'])
+    return PL.me()['id']
+
+
+def credits(work):
+    """Who did what: {member id: {name, translated (lines of the translation parts they held), edited (lines changed in their
+    review / proof / gender parts), fixes (their edits in the editor), suggested (their suggestions an editor accepted)}}.
+    A part nobody claimed is the coordinator's."""
+    nm, boss, out, outdir = names(work), lead(work), {}, {x[0]: x[3] for x in STAGES}
+    def add(who, k, n): out.setdefault(who, {'name': nm.get(who, who), 'translated': 0, 'edited': 0, 'fixes': 0, 'suggested': 0})[k] += n
+    for s in board(work):
+        for p in s['parts']:
+            if p['state'] != 'done' or s['key'] == 'local': continue
+            who = p['who'] or boss
+            if s['key'] == 'translate': add(who, 'translated', p['lines'])
+            else: add(who, 'edited', len(PL.soft_list(os.path.join(work, outdir[s['key']], p['id'] + '.json'))))
+    rows = PL.journal(work, every=True); sugg = {PL.ref(x): x for x in rows if x.get('kind') == 'suggest'}
+    for x in rows:
+        if x.get('kind'): continue
+        if x.get('accepted') in sugg: add(sugg[x['accepted']]['who'], 'suggested', 1)
+        else: add(x['who'], 'fixes', 1)
+    return {k: v for k, v in out.items() if any(v[x] for x in ('translated', 'edited', 'fixes', 'suggested'))}
+
+
+def credits_md(work):
+    """«## Автори перекладу» for the mod's README; '' while nothing is done."""
+    c = list(credits(work).values()); n = lambda v: f'{v:,}'.replace(',', ' ')
+    def line(title, key, unit):
+        xs = sorted((v for v in c if v[key]), key=lambda v: -v[key])
+        return f'- {title}: ' + ', '.join(f'{v["name"]} ({n(v[key])} {unit})' for v in xs) if xs else ''
+    ls = [line('Переклад', 'translated', 'рядків'), line('Редактура, коректура, рід', 'edited', 'правок'),
+          line('Виправлення в редакторі', 'fixes', 'рядків'), line('Прийняті пропозиції', 'suggested', 'рядків')]
+    return '## Автори перекладу\n' + '\n'.join(x for x in ls if x) if any(ls) else ''
+
+
 STATE = {'done': 'готово', 'taken': 'у роботі', 'partial': 'почато, вільна', 'free': 'вільна', 'model': 'модель'}
 
 
@@ -118,10 +169,11 @@ def show(work):
 
 def main():
     sys.stdout.reconfigure(encoding='utf-8'); a = sys.argv[1:]
-    if len(a) < 2 or a[0] not in ('board', 'take', 'drop', 'mine'): print(__doc__); return
+    if len(a) < 2 or a[0] not in ('board', 'take', 'drop', 'mine', 'credits'): print(__doc__); return
     cmd, work = a[0], a[1]; force = '--force' in a; rest = [x for x in a[2:] if x != '--force']
     if not os.path.isfile(os.path.join(work, 'units.json')): sys.exit(f'{work}: немає units.json — WORK має бути текою з ним')
     if cmd == 'board': return show(work)
+    if cmd == 'credits': print(credits_md(work) or 'Ще нічого не зроблено'); return
     if cmd == 'mine':
         ps = mine(work); print('\n'.join(f'{p["id"]} ({p["stage"]}, {p["lines"]} рядків)' for p in ps) or 'Незавершених частин у вас немає'); return
     if cmd == 'take' and rest[:1] == ['--next']:

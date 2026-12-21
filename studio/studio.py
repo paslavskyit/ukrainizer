@@ -10,7 +10,7 @@ overrides.json next to it (dict {key: uk} or list [{id, uk, why}] — whatever t
 `pipeline.py apply` keeps it; every edit is also logged in <project>/studio_edits.jsonl. Dictionary checks run in
 a long-lived helper (spell_worker.py) inside venv_uk.
 """
-import ast, ctypes, fnmatch, glob, html, json, os, re, secrets, shutil, subprocess, tempfile, sys, threading, time, traceback, webbrowser, zipfile, zlib
+import ast, collections, ctypes, fnmatch, glob, html, json, os, re, secrets, shutil, subprocess, tempfile, sys, threading, time, traceback, webbrowser, zipfile, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -476,7 +476,7 @@ NOT_CONTEXT = {'key', 'id', 'en', 'uk', 'pl', 'cs', 'ru', 'n'}
 CTX_LABEL = {'cat': 'Категорія', 'ctx': 'Контекст', 'file': 'Файл гри', 'keys': 'Ключі в грі'}
 STAGE_DIRS = (('review_out', 'Редактура'), ('proof_out', 'Коректура'), ('gender_out', 'Рід'))
 # same checks as skill/scripts/pipeline.py (problems): placeholders/tags, line breaks, edge spaces, Russian letters
-FILTERS = ('all', 'todo', 'done', 'reviewed', 'overrides', 'mine', 'warn', 'imp', 'clash')
+FILTERS = ('all', 'todo', 'done', 'reviewed', 'overrides', 'mine', 'warn', 'imp', 'clash', 'sugg')
 SAVE_LOCK = threading.Lock()
 
 
@@ -506,6 +506,30 @@ def journal_files(d):
 def journal(d):
     w = os.path.dirname(overrides_path(d)); fs = journal_files(d)
     return cached('journal:' + w, (tuple(fs),) + mtime(*fs), lambda: PL.journal(w))
+
+
+def my_role(d):
+    """'coordinator' | 'editor' | 'translator' — yours in this game (pipeline.py role; a game that is not shared: coordinator)."""
+    return PL.role(os.path.dirname(overrides_path(d)))
+
+
+def suggestions(d):
+    w = os.path.dirname(overrides_path(d)); fs = journal_files(d)
+    return cached('sugg:' + w, (tuple(fs),) + mtime(*fs), lambda: PL.suggestions(w))
+
+
+def sugg_decide(body):
+    """An editor or the coordinator answers a translator's suggestion: accept = the line takes its text (an edit of yours that
+    names it), reject = a row that says no. The suggester sees the answer in the line's history."""
+    p = load_project(body.get('id', '')); d = p['dir']; key = str(body.get('k'))
+    if my_role(d) == 'translator': raise ValueError('Пропозиції приймають редактор і координатор')
+    x = next((x for x in suggestions(d).get(key, []) if x['ref'] == body.get('ref')), None)
+    if not x: raise ValueError('Цієї пропозиції вже немає — мабуть, її хтось уже вирішив')
+    if not body.get('accept'):
+        PL.add_edits(os.path.dirname(overrides_path(d)), [{'id': key, 'kind': 'reject', 'ref': x['ref']}]); return {'ok': True}
+    code, r = save_lines(d, [{'k': key, 'uk': x['new'], 'force': True, 'settle': True, 'accepted': x['ref']}])
+    if code != 200: raise ValueError(r.get('error') or 'Не вдалося зберегти')
+    return {'ok': True, 'unbuilt': unbuilt_edits(d)}
 
 
 def clashes(d):
@@ -641,8 +665,7 @@ def pick_import(kind):
     if kind == 'folder':
         paths = [x for x in [pick_folder('Оберіть теку з готовим українським перекладом')] if x]
     else:
-        ps = ("Add-Type -AssemblyName System.Windows.Forms;"
-              "$o=New-Object System.Windows.Forms.Form -Property @{TopMost=$true};"
+        ps = (DIALOG_OWNER +
               "$f=New-Object System.Windows.Forms.OpenFileDialog;$f.Multiselect=$true;"
               "$f.Title='Готовий переклад або проєкт Studio';"
               "$f.Filter='Мод або тексти локалізації|*.pak;*.utoc;*.ucas;*.locres;*.zip;*.7z;*.rar;*.json;*.csv;*.tsv;*.po;*.txt;*.xml;"
@@ -998,13 +1021,20 @@ def gloss_set(body):
     return 200, gloss_info(p['id'], kind)
 
 
-def dict_find(q, off=0, n=60, own=False):
-    """The video-game terms dictionary (terms.py) with own additions: entries whose English or Ukrainian has the words."""
+def dict_first(en):
+    c = en.lstrip('"\'«(.-+ ')[:1].upper(); return c if 'A' <= c <= 'Z' else '#'
+
+
+def dict_find(q, off=0, n=100, own=False, letter='', section=''):
+    """The video-game terms dictionary (terms.py) with own additions: entries whose English or Ukrainian has the words,
+    or (no words) those of one letter (# — digits and signs) and/or one section; letters: how many terms each has."""
     ws = q.lower().split(); es = GTERMS.entries()
-    hit = [e for e in es if (not own or e.get('own')) and all(w in (e['en'] + ' ' + ' '.join(e['uk'])).lower() for w in ws)]
+    hit = [e for e in es if (not own or e.get('own')) and (not section or e['section'] == section)
+           and all(w in (e['en'] + ' ' + ' '.join(e['uk'])).lower() for w in ws) and (ws or not letter or dict_first(e['en']) == letter)]
     hit.sort(key=lambda e: (not e['en'].lower().startswith(ws[0]) if ws else 0, e['en'].lower()))
-    return {'rows': hit[off:off + n], 'total': len(hit), 'all': len(es), 'own': sum(1 for e in es if e.get('own')),
-            'sections': sorted({e['section'] for e in es if e['section']})}
+    return {'rows': hit[off:off + n], 'total': len(hit), 'off': off, 'all': len(es), 'own': sum(1 for e in es if e.get('own')),
+            'sections': sorted({e['section'] for e in es if e['section']}),
+            'letters': dict(collections.Counter(dict_first(e['en']) for e in es if not section or e['section'] == section))}
 
 
 def dict_set(body):
@@ -1030,15 +1060,15 @@ def warned(r, seen):
     return [x for x in problems(r['en'], r['uk']) if seen.get(f'tags|{r["id"]}|{x}') != crc(r['uk'])]
 
 
-def row_flags(r, ov, notes, mine, base, seen, cl=None):
+def row_flags(r, ov, notes, mine, base, seen, cl=None, sg=None):
     k = r['id']
     return {'todo': not r['uk'].strip(), 'mine': k in mine, 'ov': k in ov, 'rev': k in notes,
-            'warn': bool(warned(r, seen)), 'imp': k in base and base[k] != r['uk'], 'clash': k in (cl or {})}
+            'warn': bool(warned(r, seen)), 'imp': k in base and base[k] != r['uk'], 'clash': k in (cl or {}), 'sugg': k in (sg or {})}
 
 
 def rows_query(pid, q='', flt='all', grp='', off=0, n=100):
     p = load_project(pid); d = p['dir']; pd = project_data(d)
-    ov, notes, mine, base, seen, cl = overrides_map(d), stage_notes(d), edits_log(d), imported_map(d), check_seen(d), clashes(d)
+    ov, notes, mine, base, seen, cl, sg = overrides_map(d), stage_notes(d), edits_log(d), imported_map(d), check_seen(d), clashes(d), suggestions(d)
     norm = lambda s: s.lower().replace('’', "'").replace('ʼ', "'")
     ql = norm(q.strip()); qw = ql.split(); flt = flt if flt in FILTERS else 'all'
     groups, counts, out, total = {}, dict.fromkeys(FILTERS, 0), [], 0
@@ -1047,9 +1077,9 @@ def rows_query(pid, q='', flt='all', grp='', off=0, n=100):
         g = row_group(r); groups[g] = groups.get(g, 0) + 1
         if grp and g != grp: continue
         if ql and not any(all(w in s for w in qw) for s in (norm(r['en']), norm(r['uk']), r['id'].lower())): continue  # every word, any order
-        f = row_flags(r, ov, notes, mine, base, seen, cl)
+        f = row_flags(r, ov, notes, mine, base, seen, cl, sg)
         match = {'todo': f['todo'], 'done': not f['todo'], 'reviewed': f['rev'], 'overrides': f['ov'],
-                 'mine': f['mine'], 'warn': f['warn'], 'imp': f['imp'], 'clash': f['clash']}
+                 'mine': f['mine'], 'warn': f['warn'], 'imp': f['imp'], 'clash': f['clash'], 'sugg': f['sugg']}
         counts['all'] += 1
         for name, on in match.items(): counts[name] += on
         if flt != 'all' and not match[flt]: continue
@@ -1076,11 +1106,14 @@ def row_details(pid, key):
     if ov and not any(e.get('new') == ov['uk'] for e in mine):  # own edits are listed below, once
         hist.append({'stage': 'Ручне виправлення' + (f' ({ov["by"]}, через ШІ)' if ov.get('src') == 'claude' else f' ({ov["by"]})' if ov.get('by') else ''), 'uk': ov['uk'], 'why': ov['why']})
     me = PL.me()['id']
+    w_ = os.path.dirname(overrides_path(d)); allj = PL.journal(w_, every=True); no = {x.get('ref') for x in allj if x.get('kind') == 'reject'}
+    hist += [{'stage': f'Пропозицію {x.get("by") or x["who"]} відхилено', 'uk': x['new'], 'why': ''} for x in allj if x['id'] == key and x.get('kind') == 'suggest' and PL.ref(x) in no]
     hist += [{'stage': ('Ваша правка в ' + APP) if e.get('who', me) == me else f'Правка: {e.get("by") or e["who"]}', 'uk': e.get('new', ''),
               'why': 'було: ' + (e.get('old') or '—'), 'old': e.get('old') or '', 't': e.get('t', '')} for e in mine]
     return {'id': key, 'en': r['en'], 'uk': r['uk'], 'group': row_group(r),
             'refs': [{'lang': l, 'label': REF_LABEL[l], 'text': u[l]} for l in REF_ORDER if u.get(l)],
-            'ctx': ctx[:8], 'hints': hints(d, key, r['en'], r['uk']), 'history': hist, 'clash': clashes(d).get(key),
+            'ctx': ctx[:8], 'hints': hints(d, key, r['en'], r['uk']), 'history': hist, 'clash': clashes(d).get(key), 'role': my_role(d),
+            'suggestions': [{'ref': x['ref'], 'by': x.get('by') or x['who'], 'uk': x['new'], 't': x.get('t', ''), 'mine': x['who'] == PL.me()['id']} for x in suggestions(d).get(key, [])],
             'editable': bool(pd['tr_path']), 'draft': pd['draft'] and not pd['tr_path']}
 
 
@@ -1103,6 +1136,7 @@ def save_lines(d, changes):
     file}, 'problems': {key: [...]}}; the lines that could not be saved are skipped, the others are written."""
     tp = tr_path(d)
     if not tp: return 400, {'error': 'Переклад ще не зібрано (немає translation_uk.json) — редагувати можна після першого перекладу.'}
+    suggest = my_role(d) == 'translator'  # a translator of a shared game suggests: the line stays as it is until an editor accepts
     with SAVE_LOCK:
         for _ in range(5):  # Claude's pipeline may rewrite translation_uk.json while we work: then start over
             mt = os.path.getmtime(tp); saved, conflicts, bad = [], {}, {}
@@ -1119,13 +1153,14 @@ def save_lines(d, changes):
                 i = pd['index'].get(key); en = pd['rows'][i]['en'] if i is not None else ''
                 pr = problems(en, new)
                 if pr and not c.get('force'): bad[key] = pr; continue
-                if new == cur:
-                    if c.get('settle'): saved.append({'id': key, 'old': cur, 'new': new})  # «Лишити цю»: two people's versions, the one in place stays
+                if new == cur and not c.get('accepted'):
+                    if c.get('settle') and not suggest: saved.append({'id': key, 'old': cur, 'new': new})  # «Лишити цю»: two people's versions, the one in place stays
                     continue
+                if suggest: saved.append({'id': key, 'old': cur, 'new': new, 'kind': 'suggest'}); continue
                 if isinstance(tr, dict): tr[key] = new
                 elif item is not None: item['uk'] = new
                 else: tr_by[key] = {'id': key, 'en': en, 'uk': new}; tr.append(tr_by[key])
-                saved.append({'id': key, 'old': cur, 'new': new})
+                saved.append({'id': key, 'old': cur, 'new': new, **({'accepted': c['accepted']} if c.get('accepted') else {})})
             if os.path.getmtime(tp) == mt: break
         else:
             if tr is None: return 500, {'error': 'translation_uk.json пошкоджений — правку не збережено. Попросіть ШІ виправити цей файл.'}
@@ -1133,7 +1168,7 @@ def save_lines(d, changes):
         if saved:
             backup(d, tp)
             PL.add_edits(os.path.dirname(tp), saved)  # the journal first: a retry after a failed write must not see the line as "unchanged" and skip it
-            PL.save(tp, tr)
+            if not suggest: PL.save(tp, tr)
     return 200, {'saved': saved, 'conflicts': conflicts, 'problems': bad}
 
 
@@ -1145,6 +1180,7 @@ def save_row(body):
     if key in r['conflicts']: return 409, {'conflict': r['conflicts'][key]}
     if key in r['problems']: return 422, {'problems': r['problems'][key]}
     if not r['saved']: return 200, {'ok': True, 'unchanged': True}
+    if r['saved'][0].get('kind') == 'suggest': return 200, {'ok': True, 'suggested': True}
     return 200, {'ok': True, 'unbuilt': unbuilt_edits(d)}
 
 
@@ -1968,7 +2004,8 @@ def details(pid):
             'release': rel, 'build': build, 'source_words': src_words, 'activity': act, 'hotfix': hf, 'versions': vers, 'overview': ovw,
             'tags_left': tags_left(p['dir']), 'import': imp, 'health': {'bad': bad, 'prompt': health_prompt(p, bad)} if bad else None, 'received': received_prompt(p) if os.path.exists(os.path.join(p['dir'], RECEIVED)) else None,
             'claude': start_prompt(p), 'next': next_session(p), 'local': local_info(p), 'tasks': tasks_board(p['dir']), 'me': PL.me()['name'], 'share': share_info(p),
-            'proposals': proposals(p['dir']), 'clashes': len(clashes(p['dir'])), 'kin': kin(p), 'game_key': PROJ.game_key(p), 'ver': ver}
+            'proposals': proposals(p['dir']), 'clashes': len(clashes(p['dir'])), 'kin': kin(p), 'game_key': PROJ.game_key(p), 'role': my_role(p['dir']),
+            'suggestions': sum(map(len, suggestions(p['dir']).values())), 'credits': TK.credits_md(local_work(p['dir'])) if local_work(p['dir']) else '', 'ver': ver}
 
 
 def start_prompt(p):
@@ -2314,7 +2351,8 @@ def share_info(p):
     if not f: return None
     s = SHARE.get(p['id']) or {}; r = s.get('rep') or {}; t = SH.team(f) if os.path.isdir(f) else {'coordinator': '', 'names': {}}; me = PL.me()
     return {'path': f, 'me': me['name'], 'coordinator': t['names'].get(t['coordinator'], t['coordinator']), 'coord': t['coordinator'] == me['id'],
-            'members': sorted(t['names'].values()), 'others': [{'id': k, 'name': v} for k, v in sorted(t['names'].items(), key=lambda x: x[1]) if k != me['id']], 't': s.get('t'), 'error': s.get('error', ''), 'merge_wait': bool(s.get('merge')),
+            'members': sorted(t['names'].values()), 'others': [{'id': k, 'name': v, 'role': t['roles'].get(k, 'translator')} for k, v in sorted(t['names'].items(), key=lambda x: x[1]) if k != me['id']],
+            'role': PL.role(d), 'role_name': PL.ROLES[PL.role(d)], 't': s.get('t'), 'error': s.get('error', ''), 'merge_wait': bool(s.get('merge')),
             'merge_error': s.get('merge_error', ''), **{k: r.get(k, []) for k in ('pulled', 'pushed', 'removed', 'kept', 'conflicts', 'errors', 'code')}}
 
 
@@ -2494,9 +2532,17 @@ def share_hand(body):
     p = load_project(body.get('id', '')); SH.hand_over(p['dir'], str(body.get('to') or '')); share_run(p['id']); return share_info(load_project(p['id']))
 
 
+# Windows dialogs are shown by a separate PowerShell, which Windows does not let to come to the front by itself: without an
+# owner that is shown, on top and in the foreground, the dialog opened behind Studio's window and seemed not to open at all.
+DIALOG_OWNER = ("Add-Type -AssemblyName System.Windows.Forms;Add-Type -AssemblyName System.Drawing;[System.Windows.Forms.Application]::EnableVisualStyles();"
+                "Add-Type -Name W -Namespace U -MemberDefinition '[DllImport(\"user32.dll\")]public static extern bool SetForegroundWindow(IntPtr h);"
+                "[DllImport(\"user32.dll\")]public static extern void keybd_event(byte b,byte s,uint f,UIntPtr e);';"
+                "$o=New-Object System.Windows.Forms.Form -Property @{TopMost=$true;ShowInTaskbar=$false;Opacity=0;FormBorderStyle='None';StartPosition='CenterScreen';Size=New-Object System.Drawing.Size(1,1)};"
+                "$o.Show();[U.W]::keybd_event(0x12,0,0,[UIntPtr]::Zero);[U.W]::keybd_event(0x12,0,2,[UIntPtr]::Zero);[void][U.W]::SetForegroundWindow($o.Handle);$o.Activate();")
+
+
 def pick_folder(title='Оберіть теку з грою'):
-    ps = ("Add-Type -AssemblyName System.Windows.Forms;"
-          "$o=New-Object System.Windows.Forms.Form -Property @{TopMost=$true};"
+    ps = (DIALOG_OWNER +
           f"$f=New-Object System.Windows.Forms.FolderBrowserDialog;$f.Description='{title}';"
           "[Console]::OutputEncoding=[Text.Encoding]::UTF8;if($f.ShowDialog($o) -eq 'OK'){$f.SelectedPath}")
     r = subprocess.run(['powershell', '-NoProfile', '-STA', '-Command', ps], capture_output=True, timeout=600,
@@ -2914,6 +2960,13 @@ def brief(pid):
     if op := [x for x in d.get('proposals') or [] if x['state'] == 'open']:
         out.append(f'Пропозиції до глосарія від учасників чекають на рішення координатора ({len(op)}; proposals/, у Studio — «Огляд» → «Глосарій»): '
                    + '; '.join(f'{x["en"]} → {x["uk"]} ({x["by"]})' for x in op[:8]) + '. Прийняті Studio дописує в glossary.md окремою таблицею.')
+    if d.get('role') == 'translator':
+        out.append('Роль користувача в цій грі — перекладач: бере лише частини перекладу (tasks.py не дасть інших), а його виправлення готового тексту '
+                   '(pipeline.py fix, редактор Studio) стають пропозиціями, які приймає редактор чи координатор. Редактуру, коректуру й рід не роби.')
+    elif d.get('role') == 'editor': out.append('Роль користувача в цій грі — редактор: бере будь-які частини, правки діють одразу, приймає пропозиції перекладачів; глосарій і реліз — координатора.')
+    if d.get('suggestions'): out.append(f'Пропозицій правок від перекладачів чекає рішення: {d["suggestions"]} (у редакторі фільтр «Чекають рішення»). Вирішує користувач.')
+    if d.get('credits') and d['release']['packages'] or d.get('credits') and d.get('share'):
+        out.append('Автори для README мода (tasks.py credits; оновлюй перед кожним релізом):\n' + d['credits'])
     if d.get('clashes'):
         out.append(f'Рядків, які двоє людей змінили водночас: {d["clashes"]} (у редакторі фільтр «Різні правки людей»). Вирішує користувач, не ти.')
     tk = [x for g in d.get('tasks') or [] for x in g['parts'] if x['state'] != 'done']
@@ -3088,7 +3141,7 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/me': return self.send(200, me_info())
             if u.path == '/api/backup': return self.send(200, backup_info())
             if u.path == '/api/glossary': return self.send(200, gloss_info(a('id'), a('kind') or 'glossary'))
-            if u.path == '/api/dict': return self.send(200, dict_find(a('q') or '', int(a('o') or 0), own=a('own') == '1'))
+            if u.path == '/api/dict': return self.send(200, dict_find(a('q') or '', int(a('o') or 0), own=a('own') == '1', letter=a('l'), section=a('s')))
             if u.path == '/api/providers': return self.send(200, providers_info())
             if u.path == '/api/mode_prices': return self.send(200, mode_prices(a('id')))
             if u.path == '/api/term/stream': return self.stream(term(a('id')), int(a('from', '0') or 0))
@@ -3125,6 +3178,8 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/share/sync': return self.send(200, share_info(load_project(body.get('id', ''))) if share_run(body.get('id', '')) is not None else {})
             if u.path == '/api/share/leave': return self.send(200, share_leave(body))
             if u.path == '/api/share/hand': return self.send(200, share_hand(body))
+            if u.path == '/api/share/role': p_ = load_project(body.get('id', '')); SH.set_role(p_['dir'], str(body.get('who')), str(body.get('role'))); share_run(p_['id']); return self.send(200, share_info(load_project(p_['id'])))
+            if u.path == '/api/suggestion': return self.send(200, sugg_decide(body))
             if u.path == '/api/propose': return self.send(200, propose(body))
             if u.path == '/api/glossary/set': return self.send(*gloss_set(body))
             if u.path == '/api/backup/set': return self.send(200, backup_set(body))
