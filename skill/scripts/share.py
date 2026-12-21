@@ -6,7 +6,7 @@ two — every file only by its author, so two people never overwrite each other.
   python -I share.py status <PROJECT>      # where the shared folder is, who coordinates, what would move
 
 Who writes what (owner()):
-  edits/<id>.jsonl, usage/<id>.jsonl, members/<id>.json — that person (pipeline.py me);
+  edits/<id>.jsonl, usage/<id>.jsonl, proposals/<id>.jsonl, members/<id>.json — that person (pipeline.py me);
   claims/<part>.json — anyone who takes the part (the newer file wins);
   a part's output (out/b03.json, review_out/review2.json, ...) — whoever holds the part's claim, else the coordinator;
   everything else (project.json, units.json, glossary.md, batches/, tools/, translation_uk.json ...) — the coordinator
@@ -25,6 +25,7 @@ EXPORT_MARK = 'studio_export.json'
 RECEIVED = 'received.json'  # in a received / joined project until Claude has looked it over
 STATE = 'share_state.json'
 MEMBERS = 'members.json'
+PROPOSALS = 'proposals'  # proposals/<id>.jsonl — glossary changes a member suggests; proposals/decisions.json — the coordinator's answers
 EXPORT_EXT = {'.json', '.jsonl', '.md', '.txt', '.csv', '.tsv', '.po', '.xml', '.ini', '.yml', '.yaml', '.html', '.py',
               '.png', '.jpg', '.jpeg', '.webp', '.avif', '.svg', '.ttf', '.otf', '.ufont', '.fnt', '.locres'}
 EXPORT_SKIP = {'extract', 'venv', 'bin', 'dl', 'build', 'legacy', 'dec', 'verify', 'verify2', 'studio_backup', '__pycache__',
@@ -104,7 +105,7 @@ def owner(rel, coord, claim_of):
     """Whose file this is: a member id, '*' (anyone), or the coordinator."""
     parts = rel.split('/'); parts = parts[1:] if parts[0] == 'work' and len(parts) > 1 else parts  # older projects keep the pipeline in work/
     top, name = parts[0], parts[-1]
-    if len(parts) == 2 and top in (PL.EDITS, 'usage') and name.endswith('.jsonl'): return name[:-6]
+    if len(parts) == 2 and top in (PL.EDITS, 'usage', PROPOSALS) and name.endswith('.jsonl'): return name[:-6]
     if len(parts) == 2 and top == 'members' and name.endswith('.json'): return name[:-5]
     if len(parts) == 2 and top == 'claims': return '*'
     if len(parts) == 2 and top in OUTPUTS and name.endswith('.json'): return claim_of(name[:-5]) or coord
@@ -142,7 +143,7 @@ def sync(d, dry=False):
             if lh is not None and lh == rh: act = None
             elif lch and rch: act = ('push' if L.get(rel, (0, 0))[1] >= R.get(rel, (0, 0))[1] else 'pull') if who == '*' else 'push' if writer else 'pull'
             elif lch: act = 'push' if writer else 'pull' if lh is None else 'keep'
-            elif rch: act = 'push' if writer and who != '*' and lh is not None else 'pull'
+            elif rch: act = 'pull'  # changed only there: by its author (the role may have just moved to you with members.json)
             else: act = None
             if act == 'keep':
                 if rel.split('/')[-1] not in MERGE_FILES: rep['kept'].append(rel)
@@ -165,6 +166,15 @@ def sync(d, dry=False):
     if not dry: PL.save(stp, st)
     rep['needs_merge'] = any(r.split('/')[-1] in MERGE_FILES or any(x in MERGE_IN for x in r.split('/')[:-1]) for r in rep['pulled'] + rep['removed'])
     return rep
+
+
+def hand_over(d, to):
+    """The coordinator gives the role to another member: members.json changes here and goes out with the next sync."""
+    s = folder(d); t = team(s); me = PL.me()
+    if t['coordinator'] != me['id']: raise ValueError('Передати координацію може лише координатор')
+    if to not in t['names'] or to == me['id']: raise ValueError('Такого учасника немає')
+    m = PL.soft(os.path.join(s, MEMBERS)); m.update(coordinator=to, coordinator_name=t['names'][to])
+    PL.save(os.path.join(d, MEMBERS), m); return m
 
 
 def create(d, root):

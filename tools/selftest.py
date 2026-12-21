@@ -549,6 +549,25 @@ with tempfile.TemporaryDirectory() as w:
     assert 'glossary.md' in r['pulled'] and 'координатор' in open(os.path.join(B, 'glossary.md'), encoding='utf-8').read() and r['conflicts'] == ['glossary (1).md'], ('координатор — автор глосарія', r)
     assert S.TK.drop(B, ['b02'])[0] and 'claims/b02.json' in SH.sync(B)['removed']; who('Тарас'); assert 'claims/b02.json' in SH.sync(A)['removed'], 'віддана частина звільняється в усіх'
     r = SH.sync(A); assert not any(r[k] for k in ('pulled', 'pushed', 'removed', 'errors')), ('друга синхронізація — тиша', r)
+    # roles: a member proposes a term, only the coordinator accepts it into glossary.md; the coordinator may hand the role over
+    S.ROOT = os.path.join(w, 'B'); who('Олена'); S.propose({'id': 'G_UA', 'en': 'Checkpoint', 'uk': 'контрольна точка', 'why': 'як у словнику'})
+    try: S.decide({'id': 'G_UA', 'pid': S.proposals(B)[0]['pid'], 'accept': True}); assert False, 'учасник прийняв свою пропозицію'
+    except ValueError as e: assert 'координатор' in str(e), e
+    SH.sync(B); S.ROOT = os.path.join(w, 'A'); who('Тарас'); SH.sync(A)
+    pr = S.proposals(A); assert [(x['en'], x['by'], x['state']) for x in pr] == [('Checkpoint', 'Олена', 'open')], pr
+    S.decide({'id': 'G_UA', 'pid': pr[0]['pid'], 'accept': True}); S.propose({'id': 'G_UA', 'en': 'Perk', 'uk': 'перк'})
+    S.decide({'id': 'G_UA', 'pid': next(x['pid'] for x in S.proposals(A) if x['en'] == 'Perk'), 'accept': False})
+    g = open(os.path.join(A, 'glossary.md'), encoding='utf-8').read()
+    assert '| Checkpoint | контрольна точка | як у словнику — запропонував(-ла) Олена |' in g and 'Perk' not in g and any(c[0] == 'Checkpoint' for _, c in S.md_tables(os.path.join(A, 'glossary.md'))), g
+    assert {x['en']: x['state'] for x in S.proposals(A)} == {'Checkpoint': 'accepted', 'Perk': 'rejected'}, 'рішення координатора'
+    # two people edit one line from the same text: a clash until someone keeps one version
+    put(os.path.join(A, 'translation_uk.json'), {'a': 'A1'}); S.PL.add_edits(A, [{'id': 'a', 'old': 'А!', 'new': 'A1'}]); SH.sync(A)
+    who('Олена'); S.PL.add_edits(B, [{'id': 'a', 'old': 'А!', 'new': 'A2'}]); SH.sync(B); who('Тарас'); SH.sync(A)
+    cl = S.clashes(A); assert [v['uk'] for v in cl.get('a', [])] == ['A1', 'A2'], ('конфлікт правок', cl)
+    put(os.path.join(A, 'translation_uk.json'), {'a': 'A2'}); assert S.save_row({'id': 'G_UA', 'k': 'a', 'uk': 'A2', 'settle': True})[0] == 200 and not S.clashes(A), '«Лишити цю» вирішує конфлікт'
+    SH.hand_over(A, 'олена'); SH.sync(A); who('Олена'); SH.sync(B)
+    assert SH.team(SH.folder(B))['coordinator'] == 'олена', ('координацію передано', SH.team(SH.folder(B)), S.PL.soft(os.path.join(A, 'members.json')))
+    S.ROOT = os.path.join(w, 'B'); assert S.is_coord(S.load_project('G_UA')), 'нова координаторка приймає пропозиції'
 
 assert R.next_version('1.9') == '1.10' and R.next_major('1.3') == '2.0', 'номери версій'
 assert [v for v, _ in S.changelog_sections('## 0.2.0 — x\n- b\n\n## 0.1.0 — y\n')] == ['0.2.0', '0.1.0'], 'CHANGELOG.md'

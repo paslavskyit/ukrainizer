@@ -187,6 +187,22 @@ def test(pg, d):
     for w in (1024, 1440):
         pg.size(w); time.sleep(0.2); pg.shot(f'share_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: «Спільна робота» без горизонтальної прокрутки'
     bad = json.loads(pg.js(A11Y)); assert not bad, f'спільна робота: {bad}'
+    # roles: a proposal waits for the coordinator in «Огляд»; two people's versions of one line show in the editor
+    pg.js("setTab('overview')"); pg.wait("[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Запропонувати термін'))", 'кнопка пропозиції')
+    pg.js("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Запропонувати термін')).click()"); pg.wait("$('m-prop').classList.contains('on')&&document.activeElement===$('pr-en')", 'вікно пропозиції')
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'пропозиція: {bad}'
+    pg.js("$('pr-en').value='Checkpoint';$('pr-uk').value='контрольна точка';propSend(document.querySelector('#m-prop .primary'))")
+    pg.wait("!$('m-prop').classList.contains('on')&&$('page').textContent.includes('Пропозиції учасників (1)')&&[...document.querySelectorAll('#page button')].some(b=>b.textContent==='Прийняти')", 'пропозиція в картці глосарія'); pg.shot('proposal')
+    pg.js("[...document.querySelectorAll('#page button')].find(b=>b.textContent==='Прийняти').click()"); pg.wait("!$('page').textContent.includes('Пропозиції учасників')", 'прийнято')
+    assert '| Checkpoint | контрольна точка |' in open(os.path.join(d, 'glossary.md'), encoding='utf-8').read(), 'термін у glossary.md'
+    jd = os.path.join(d, S.PL.EDITS); os.makedirs(jd, exist_ok=True); cur = S.load_project('T_UA') and S.project_data(d)['rows'][S.project_data(d)['index']['c']]['uk']
+    for n, (who_, txt, t_) in enumerate((('olena', 'Варіант Олени', 1), ('petro', 'Варіант Петра', 2))):
+        with open(os.path.join(jd, who_ + '.jsonl'), 'a', encoding='utf-8') as f: f.write(json.dumps({'ts': time.time() + t_, 'id': 'c', 'old': cur, 'new': txt, 'by': who_.capitalize(), 't': f'12:0{n}'}, ensure_ascii=False) + '\n')
+    pg.js("ED.f='clash';setTab('editor')"); pg.wait("$('edf')&&[...$('edf').options].some(o=>o.value==='clash'&&o.text.includes('(1)'))&&ED.rows.length===1", 'фільтр «Різні правки людей»')
+    pg.js("edOpen('c')"); pg.wait("ED.row&&ED.row.id==='c'&&$('page').textContent.includes('Двоє змінили цей рядок водночас')&&$('page').textContent.includes('Варіант Олени')", 'банер конфлікту'); pg.shot('clash')
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'конфлікт: {bad}'
+    shutil.rmtree(os.path.join(d, S.SH.PROPOSALS), ignore_errors=True); os.remove(os.path.join(jd, 'olena.jsonl')); os.remove(os.path.join(jd, 'petro.jsonl')); pg.js("ED.f='all'")
+    pg.js("setTab('settings')"); pg.wait("$('sharecard')&&$('sharecard').textContent.includes('Відключити')", 'назад до «Налаштувань»')
     pg.js("api('/api/share/leave',{id:CUR}).then(()=>{DET.share=null;$('sharecard').innerHTML=shareCard()})"); pg.wait("$('sharecard').textContent.includes('Зробити спільним')", 'відключено')
     app_was = S.PL.APPDATA; S.PL.APPDATA = tempfile.mkdtemp(); put(os.path.join(S.PL.APPDATA, 'me.json'), {'name': 'Олена'})  # someone else joins
     S._picked.add(os.path.normcase(os.path.abspath(sc))); j = S.share_join({'path': sc}); jd = S.project_path(j['id'])

@@ -447,7 +447,7 @@ NOT_CONTEXT = {'key', 'id', 'en', 'uk', 'pl', 'cs', 'ru', 'n'}
 CTX_LABEL = {'cat': 'Категорія', 'ctx': 'Контекст', 'file': 'Файл гри', 'keys': 'Ключі в грі'}
 STAGE_DIRS = (('review_out', 'Редактура'), ('proof_out', 'Коректура'), ('gender_out', 'Рід'))
 # same checks as skill/scripts/pipeline.py (problems): placeholders/tags, line breaks, edge spaces, Russian letters
-FILTERS = ('all', 'todo', 'done', 'reviewed', 'overrides', 'mine', 'warn', 'imp')
+FILTERS = ('all', 'todo', 'done', 'reviewed', 'overrides', 'mine', 'warn', 'imp', 'clash')
 SAVE_LOCK = threading.Lock()
 
 
@@ -477,6 +477,21 @@ def journal_files(d):
 def journal(d):
     w = os.path.dirname(overrides_path(d)); fs = journal_files(d)
     return cached('journal:' + w, (tuple(fs),) + mtime(*fs), lambda: PL.journal(w))
+
+
+def clashes(d):
+    """key -> [the two versions] where two people edited a line at once: the latest edit did not start from the text of the
+    edit before it (another person's). Editing the line again in Studio, from what is there now, settles it."""
+    def run():
+        last, out = {}, {}
+        for x in journal(d):
+            k, prev = x['id'], last.get(x['id'])
+            if prev and prev['who'] != x['who'] and x.get('old', prev['new']) != prev['new'] and x['new'] != prev['new']:
+                out[k] = [{'by': prev.get('by') or prev['who'], 'uk': prev['new'], 't': prev.get('t', '')}, {'by': x.get('by') or x['who'], 'uk': x['new'], 't': x.get('t', '')}]
+            else: out.pop(k, None)
+            last[k] = x
+        return out
+    fs = journal_files(d); return cached('clash:' + d, (tuple(fs),) + mtime(*fs), run)
 
 
 def overrides_map(d):
@@ -868,15 +883,15 @@ def warned(r, seen):
     return [x for x in problems(r['en'], r['uk']) if seen.get(f'tags|{r["id"]}|{x}') != crc(r['uk'])]
 
 
-def row_flags(r, ov, notes, mine, base, seen):
+def row_flags(r, ov, notes, mine, base, seen, cl=None):
     k = r['id']
     return {'todo': not r['uk'].strip(), 'mine': k in mine, 'ov': k in ov, 'rev': k in notes,
-            'warn': bool(warned(r, seen)), 'imp': k in base and base[k] != r['uk']}
+            'warn': bool(warned(r, seen)), 'imp': k in base and base[k] != r['uk'], 'clash': k in (cl or {})}
 
 
 def rows_query(pid, q='', flt='all', grp='', off=0, n=100):
     p = load_project(pid); d = p['dir']; pd = project_data(d)
-    ov, notes, mine, base, seen = overrides_map(d), stage_notes(d), edits_log(d), imported_map(d), check_seen(d)
+    ov, notes, mine, base, seen, cl = overrides_map(d), stage_notes(d), edits_log(d), imported_map(d), check_seen(d), clashes(d)
     norm = lambda s: s.lower().replace('’', "'").replace('ʼ', "'")
     ql = norm(q.strip()); qw = ql.split(); flt = flt if flt in FILTERS else 'all'
     groups, counts, out, total = {}, dict.fromkeys(FILTERS, 0), [], 0
@@ -885,9 +900,9 @@ def rows_query(pid, q='', flt='all', grp='', off=0, n=100):
         g = row_group(r); groups[g] = groups.get(g, 0) + 1
         if grp and g != grp: continue
         if ql and not any(all(w in s for w in qw) for s in (norm(r['en']), norm(r['uk']), r['id'].lower())): continue  # every word, any order
-        f = row_flags(r, ov, notes, mine, base, seen)
+        f = row_flags(r, ov, notes, mine, base, seen, cl)
         match = {'todo': f['todo'], 'done': not f['todo'], 'reviewed': f['rev'], 'overrides': f['ov'],
-                 'mine': f['mine'], 'warn': f['warn'], 'imp': f['imp']}
+                 'mine': f['mine'], 'warn': f['warn'], 'imp': f['imp'], 'clash': f['clash']}
         counts['all'] += 1
         for name, on in match.items(): counts[name] += on
         if flt != 'all' and not match[flt]: continue
@@ -918,7 +933,7 @@ def row_details(pid, key):
               'why': 'було: ' + (e.get('old') or '—'), 'old': e.get('old') or '', 't': e.get('t', '')} for e in mine]
     return {'id': key, 'en': r['en'], 'uk': r['uk'], 'group': row_group(r),
             'refs': [{'lang': l, 'label': REF_LABEL[l], 'text': u[l]} for l in REF_ORDER if u.get(l)],
-            'ctx': ctx[:8], 'hints': hints(d, key, r['en'], r['uk']), 'history': hist,
+            'ctx': ctx[:8], 'hints': hints(d, key, r['en'], r['uk']), 'history': hist, 'clash': clashes(d).get(key),
             'editable': bool(pd['tr_path']), 'draft': pd['draft'] and not pd['tr_path']}
 
 
@@ -957,7 +972,9 @@ def save_lines(d, changes):
                 i = pd['index'].get(key); en = pd['rows'][i]['en'] if i is not None else ''
                 pr = problems(en, new)
                 if pr and not c.get('force'): bad[key] = pr; continue
-                if new == cur: continue
+                if new == cur:
+                    if c.get('settle'): saved.append({'id': key, 'old': cur, 'new': new})  # «Лишити цю»: two people's versions, the one in place stays
+                    continue
                 if isinstance(tr, dict): tr[key] = new
                 elif item is not None: item['uk'] = new
                 else: tr_by[key] = {'id': key, 'en': en, 'uk': new}; tr.append(tr_by[key])
@@ -1497,7 +1514,7 @@ def activity(pid):
         except OSError: pass
     ca = claude_activity(p)
     file_last = max([v['last'] for v in pr.values()] + [dir_mtime(d, 'build', 'mod_test', 'fonts', 'extract', *([] if tr_path(d) and mtime(tr_path(d)) == MERGED.get(d) else ['translation_uk.json']),
-                                                                  'work', 'glossary.md', 'release')])
+                                                                  'work', *([] if mtime(os.path.join(d, 'glossary.md')) == (MERGED.get(os.path.join(d, 'glossary.md')),) else ['glossary.md']), 'release')])
     ages = [a for a in (ca and ca['age'], st_age, now - file_last if file_last else None) if a is not None]
     age = min(ages) if ages else None
     live = bool(age is not None and age < LIVE_SEC)
@@ -1764,7 +1781,7 @@ def data_version(d):
              os.path.join(d, 'session.json'), first(d, 'imported_uk.json', 'work/imported_uk.json'), first(d, 'import_report.json', 'work/import_report.json'),
              os.path.join(d, IMPORT_DIR, 'import.json'), first(d, 'glossary.md', 'work/glossary.md'),
              first(d, 'characters.md', 'work/characters.md')]
-    dirs = [pre + x for x in ('out', 'review_out', 'proof_out', 'gender_out', PL.EDITS) + TASK_DIRS for pre in ('', 'work/')]
+    dirs = [pre + x for x in ('out', 'review_out', 'proof_out', 'gender_out', PL.EDITS) + TASK_DIRS for pre in ('', 'work/')] + [SH.PROPOSALS]
     return format(hash(mtime(*files) + tuple(dir_mtime(d, x) for x in dirs + ['release', 'release_history', 'build', 'mod_final'])) & 0xffffffff, 'x')
 
 
@@ -1803,7 +1820,8 @@ def details(pid):
     return {'project': {k: v for k, v in p.items()}, 'stats': st, 'scan': scan, 'pipeline': pipeline(p, st, pr, act), 'images': images(p),
             'release': rel, 'build': build, 'source_words': src_words, 'activity': act, 'hotfix': hf, 'versions': vers, 'overview': ovw,
             'tags_left': tags_left(p['dir']), 'import': imp, 'health': {'bad': bad, 'prompt': health_prompt(p, bad)} if bad else None, 'received': received_prompt(p) if os.path.exists(os.path.join(p['dir'], RECEIVED)) else None,
-            'claude': start_prompt(p), 'next': next_session(p), 'local': local_info(p), 'tasks': tasks_board(p['dir']), 'me': PL.me()['name'], 'share': share_info(p), 'ver': ver}
+            'claude': start_prompt(p), 'next': next_session(p), 'local': local_info(p), 'tasks': tasks_board(p['dir']), 'me': PL.me()['name'], 'share': share_info(p),
+            'proposals': proposals(p['dir']), 'clashes': len(clashes(p['dir'])), 'ver': ver}
 
 
 def start_prompt(p):
@@ -2149,7 +2167,7 @@ def share_info(p):
     if not f: return None
     s = SHARE.get(p['id']) or {}; r = s.get('rep') or {}; t = SH.team(f) if os.path.isdir(f) else {'coordinator': '', 'names': {}}; me = PL.me()
     return {'path': f, 'me': me['name'], 'coordinator': t['names'].get(t['coordinator'], t['coordinator']), 'coord': t['coordinator'] == me['id'],
-            'members': sorted(t['names'].values()), 't': s.get('t'), 'error': s.get('error', ''), 'merge_wait': bool(s.get('merge')),
+            'members': sorted(t['names'].values()), 'others': [{'id': k, 'name': v} for k, v in sorted(t['names'].items(), key=lambda x: x[1]) if k != me['id']], 't': s.get('t'), 'error': s.get('error', ''), 'merge_wait': bool(s.get('merge')),
             'merge_error': s.get('merge_error', ''), **{k: r.get(k, []) for k in ('pulled', 'pushed', 'removed', 'kept', 'conflicts', 'errors', 'code')}}
 
 
@@ -2192,6 +2210,59 @@ def share_leave(body):
     st = os.path.join(p['dir'], SH.STATE)
     if os.path.exists(st): os.remove(st)
     SHARE.pop(p['id'], None); return {'ok': True}
+
+
+# ---- glossary proposals: a member suggests a term (proposals/<id>.jsonl), the coordinator accepts it into glossary.md or leaves it
+def proposals(d):
+    """[{pid, en, uk, why, by, t, state: open|accepted|rejected}], newest first."""
+    root = os.path.join(d, SH.PROPOSALS); dec = PL.soft(os.path.join(root, 'decisions.json')); out = []
+    for f in sorted(glob.glob(os.path.join(root, '*.jsonl'))):
+        for line in open(f, encoding='utf-8', errors='replace'):
+            try: x = json.loads(line)
+            except ValueError: continue
+            if isinstance(x, dict) and x.get('pid') and x.get('en'): out.append({**{k: str(x.get(k) or '') for k in ('pid', 'en', 'uk', 'why', 'by', 't')}, 'state': dec.get(x['pid'], 'open')})
+    return sorted(out, key=lambda x: x['t'], reverse=True)
+
+
+def is_coord(p):
+    sh = share_info(p); return not sh or sh['coord']
+
+
+def propose(body):
+    p = load_project(body.get('id', '')); en, uk = str(body.get('en') or '').strip(), str(body.get('uk') or '').strip()
+    if not en or not uk: raise ValueError('Вкажіть англійський термін і як його перекладати')
+    if len(en) > 200 or len(uk) > 200: raise ValueError('Задовго для терміна')
+    m = PL.me(); x = {'pid': f'{m["id"]}-{int(time.time() * 1000)}', 'en': en, 'uk': uk, 'why': str(body.get('why') or '').strip()[:500], 'by': m['name'], 't': time.strftime('%Y-%m-%d %H:%M')}
+    os.makedirs(os.path.join(p['dir'], SH.PROPOSALS), exist_ok=True)
+    with open(os.path.join(p['dir'], SH.PROPOSALS, m['id'] + '.jsonl'), 'a', encoding='utf-8') as f: f.write(json.dumps(x, ensure_ascii=False) + '\n')
+    return {'proposals': proposals(p['dir'])}
+
+
+GLOSSARY_ADDED = '## Прийняті пропозиції учасників'
+
+
+def decide(body):
+    """Accept (a row in glossary.md, in its own table at the end) or leave a proposal. Only the coordinator of a shared game."""
+    p = load_project(body.get('id', '')); d = p['dir']
+    if not is_coord(p): raise ValueError('Пропозиції приймає координатор')
+    x = next((x for x in proposals(d) if x['pid'] == body.get('pid')), None)
+    if not x: raise ValueError('Такої пропозиції немає')
+    f = os.path.join(d, SH.PROPOSALS, 'decisions.json'); dec = PL.soft(f)
+    if body.get('accept'):
+        gp = first(d, 'glossary.md', 'work/glossary.md') or os.path.join(d, 'glossary.md')
+        text = open(gp, encoding='utf-8-sig').read() if os.path.exists(gp) else '# Глосарій\n'
+        cell = lambda v: v.replace('|', '/').replace('\n', ' ')
+        if GLOSSARY_ADDED not in text: text = text.rstrip('\n') + f'\n\n{GLOSSARY_ADDED}\n| EN | UK | Примітка |\n|---|---|---|\n'
+        ls = text.split('\n'); i = ls.index(GLOSSARY_ADDED) + 1
+        while i < len(ls) and (ls[i].lstrip().startswith('|') or not ls[i].strip() and i + 1 < len(ls) and ls[i + 1].lstrip().startswith('|')): i += 1  # the end of its table
+        ls.insert(i, f'| {cell(x["en"])} | {cell(x["uk"])} | {cell(x["why"] + " — " if x["why"] else "")}запропонував(-ла) {cell(x["by"])} |'); text = '\n'.join(ls)
+        tmp = gp + '.tmp'; open(tmp, 'w', encoding='utf-8').write(text); os.replace(tmp, gp); MERGED[gp] = os.path.getmtime(gp)  # Studio's own write: not the AI at work
+    dec[x['pid']] = 'accepted' if body.get('accept') else 'rejected'; PL.save(f, dec)
+    return {'proposals': proposals(d)}
+
+
+def share_hand(body):
+    p = load_project(body.get('id', '')); SH.hand_over(p['dir'], str(body.get('to') or '')); share_run(p['id']); return share_info(load_project(p['id']))
 
 
 def pick_folder(title='Оберіть теку з грою'):
@@ -2608,8 +2679,14 @@ def brief(pid):
         out.append(f'Гру перекладають кілька людей через спільну теку {sh["path"]} (ЇҐЄ Studio синхронізує її щохвилини; share.py). Координатор — {sh["coordinator"]}'
                    + ('; користувач — координатор: аналіз, глосарій, поділ на частини, збірка й реліз — його.' if sh['coord'] else
                       f'; користувач ({sh["me"]}) — не координатор: його справа — взяті частини й правки. Глосарій, частини (batches/, review/…), tools/, project.json, translation_uk.json '
-                      f'змінює лише координатор — зміни користувача в них нікуди не підуть; пропозиції до глосарію записуй у coord_notes.md і скажи користувачу передати координатору.')
+                      f'змінює лише координатор — зміни користувача в них нікуди не підуть; пропозицію до глосарія запиши '
+                      f'рядком у {SH.PROPOSALS}/{PL.me()["id"]}.jsonl ({{"pid": "{PL.me()["id"]}-<час у мс>", "en", "uk", "why", "by": "{sh["me"]}", "t": "РРРР-ММ-ДД ГГ:ХХ"}}) — координатор побачить її в Studio.')
                    + f' Учасники: {", ".join(sh["members"])}.')
+    if op := [x for x in d.get('proposals') or [] if x['state'] == 'open']:
+        out.append(f'Пропозиції до глосарія від учасників чекають на рішення координатора ({len(op)}; proposals/, у Studio — «Огляд» → «Глосарій»): '
+                   + '; '.join(f'{x["en"]} → {x["uk"]} ({x["by"]})' for x in op[:8]) + '. Прийняті Studio дописує в glossary.md окремою таблицею.')
+    if d.get('clashes'):
+        out.append(f'Рядків, які двоє людей змінили водночас: {d["clashes"]} (у редакторі фільтр «Різні правки людей»). Вирішує користувач, не ти.')
     tk = [x for g in d.get('tasks') or [] for x in g['parts'] if x['state'] != 'done']
     if mine := [x['id'] for x in tk if x['mine']]:
         out.append(f'Частини, які користувач ({d["me"]}) узяв собі (tasks.py): {", ".join(mine)}. Працюй лише з ними, якщо він не попросить іншого.')
@@ -2812,6 +2889,9 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/share/join': return self.send(200, share_join(body))
             if u.path == '/api/share/sync': return self.send(200, share_info(load_project(body.get('id', ''))) if share_run(body.get('id', '')) is not None else {})
             if u.path == '/api/share/leave': return self.send(200, share_leave(body))
+            if u.path == '/api/share/hand': return self.send(200, share_hand(body))
+            if u.path == '/api/propose': return self.send(200, propose(body))
+            if u.path == '/api/decide': return self.send(200, decide(body))
             if u.path == '/api/providers/set': return self.send(200, providers_set(body))
             if u.path == '/api/providers/check': return self.send(200, providers_check(body))
             if u.path == '/api/term/start': return self.send(200, term_start(body))

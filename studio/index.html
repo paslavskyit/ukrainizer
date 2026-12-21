@@ -262,6 +262,9 @@ button.imgbtn{display:block;width:100%;height:auto;padding:0;border:0;background
 
 <div class="modal" id="m-text" role="dialog" aria-modal="true" aria-labelledby="t-title"><div class="dlg"><div class="hd"><h2 id="t-title"></h2><button onclick="copy(T_RAW)"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>Скопіювати</button><button class="ghost iconly" onclick="closeM('m-text')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="bd"><div id="t-body"></div></div></div></div>
+<div class="modal" id="m-prop" role="dialog" aria-modal="true" aria-labelledby="m-prop-h"><div class="dlg" style="width:min(520px,94vw)"><div class="hd"><h2 id="m-prop-h">Запропонувати термін</h2><button class="ghost iconly" onclick="closeM('m-prop')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="bd"><p class="small muted" style="margin:0 0 10px" id="pr-note"></p><div style="display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center"><label for="pr-en">Англійською</label><input id="pr-en" spellcheck="false" maxlength="200" placeholder="Checkpoint"><label for="pr-uk">Українською</label><input id="pr-uk" lang="uk" maxlength="200" placeholder="контрольна точка"><label for="pr-why">Чому</label><input id="pr-why" lang="uk" maxlength="500" placeholder="Необов'язково: де трапляється, чим кращий"></div></div>
+<div class="ft"><button onclick="closeM('m-prop')">Скасувати</button><button class="primary" onclick="propSend(this)">Запропонувати</button></div></div></div>
 <div class="modal" id="m-task" role="dialog" aria-modal="true" aria-labelledby="m-task-h"><div class="dlg" style="width:min(480px,94vw)"><div class="hd"><h2 id="m-task-h"></h2><button class="ghost iconly" onclick="closeM('m-task')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="bd" id="tk-body"></div><div class="ft" id="tk-ft"></div></div></div>
 <div class="modal" id="m-close" role="dialog" aria-modal="true" aria-labelledby="m-close-h"><div class="dlg" style="width:min(460px,94vw)"><div class="hd"><h2 id="m-close-h">Закрити ЇҐЄ Studio?</h2></div><div class="bd" id="c-body"></div><div class="ft"><button id="c-stay" onclick="closeM('m-close')">Залишитися</button><button class="danger" onclick="studioClose()">Закрити Studio</button></div></div></div>
 <div class="modal" id="m-imp" role="dialog" aria-modal="true" aria-labelledby="m-imp-h"><div class="dlg" style="width:min(660px,94vw)"><div class="hd"><h2 id="m-imp-h">Готовий переклад або проєкт</h2><button class="ghost iconly" onclick="closeM('m-imp')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -545,7 +548,7 @@ function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats,ov=d.over
    ${line("Довідка для роду й ти/ви",refTxt)}${line("Шрифтів у теці гри",sc?sc.fonts:"—")}
    <div style="margin-top:6px">${langs}</div></div>`;
  const glos=`<div class="card"><h2>Глосарій і персонажі</h2>${line("Термінів",fmt(ov.terms||0))}${line("Персонажів",fmt(ov.chars||0))}
-   <div class="rowflex" style="margin-top:8px">${ov.glossary?act("openDir('glossary',this)",I.book+"glossary.md"):""}${ov.characters?act("openDir('characters',this)",I.book+"characters.md"):""}${!ov.glossary&&!ov.characters?'<span class="muted small">Глосарій ШІ складе перед перекладом.</span>':""}</div></div>`;
+   <div class="rowflex" style="margin-top:8px">${ov.glossary?act("openDir('glossary',this)",I.book+"glossary.md"):""}${ov.characters?act("openDir('characters',this)",I.book+"characters.md"):""}${!ov.glossary&&!ov.characters?'<span class="muted small">Глосарій ШІ складе перед перекладом.</span>':""}${d.share?act("propOpen(this)",I.plus+"Запропонувати термін…"):""}</div>${propList(d)}</div>`;
  const files=`<div class="card"><h2>Файли проєкту</h2>${(ov.files||[]).map(f=>`<div class="check"><span class="lbl"><span style="font-family:Consolas,monospace;font-size:12px">${esc(f.name)}</span><span class="note">${esc(f.note)}${f.note?" · ":""}змінено ${date(f.mtime)}</span></span></div>`).join("")||'<span class="muted small">Файлів перекладу ще немає.</span>'}
    <div class="rowflex" style="margin-top:8px">${act("openDir('project',this)",I.folder+"Робоча тека")}${act("exportGo(this)",I.ext+"Передати проєкт")}<span class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="${esc(p.dir)}">${esc(p.dir)}</span></div>
    ${im?"":`<div class="rowflex" style="margin-top:4px">${act("openImport()",I.plus+"Додати готовий переклад")}<span class="small muted">щоб перевірити й покращити його</span></div>`}</div>`;
@@ -638,8 +641,8 @@ function edGoFilter(f){ED.g="";ED.q="";ED.f=f;ED.sel=null;TAB="editor";renderMai
 function todoPrompt(n){const p=DET.project,l=DET.local||{};
  return `Використай скіл ukrainizer для гри «${p.title}» (проєкт ${p.dir}): у перекладі лишилося ${n?fmt(n)+" ":""}рядків без українського тексту. Переклади їх усі: частини лише з відсутніх рядків (pipeline.py batches … --missing), помічники-перекладачі за глосарієм, потім merge і перевірки (QA, словник, русизми).`
   +(l.mode==="mixed"?` Користувач обрав «Агент + ${pshort(l.ptitle)}»: діалоги й записки — твої, решту віддай ${pshort(l.ptitle)} (частини bl*), як у сесії «Глосарій і переклад».`:"")
-  +` Уже перекладених рядків і моїх правок у ${APP} (overrides.json) не чіпай. Наприкінці скажи, скільки перекладено і що лишилося.`;}
-function buildPrompt(){const p=DET.project;return `Використай скіл ukrainizer для гри «${p.title}»: я виправив рядки в ${APP} (журнал ${p.dir}\\studio_edits.jsonl; правки вже в translation_uk.json і overrides.json). Перевір їх (QA, словник, русизми), перезбери й встанови мод.`;}
+  +` Уже перекладених рядків і правок людей у ${APP} (журнали edits/) не чіпай. Наприкінці скажи, скільки перекладено і що лишилося.`;}
+function buildPrompt(){const p=DET.project;return `Використай скіл ukrainizer для гри «${p.title}»: я виправив рядки в ${APP} (журнали правок edits/*.jsonl у робочій теці ${p.dir}; правки вже в translation_uk.json). Перевір їх (QA, словник, русизми), перезбери й встанови мод.`;}
 
 let sTimer;function renderStrings(){const st=DET.stats,stg=st.stages,trp=st.words?st.tr_words/st.words:(st.tr_lines?1:0);
  const stp=k=>(DET.pipeline||[]).find(x=>x.key===k)||{};
@@ -693,7 +696,7 @@ async function tkDo(body,btn){if(btn)btn.disabled=true;
  catch(e){toast(e.message);}finally{if(btn&&btn.isConnected)btn.disabled=false;}}
 
 /* ---------------------------------------------------------------- string editor (Crowdin-like) */
-const FL=[["all","Усі"],["todo","Неперекладені"],["done","Перекладені"],["warn","З попередженнями"],["reviewed","Змінені на перевірках"],["overrides","Ручні виправлення"],["mine","Мої правки"],["imp","Змінені після імпорту"]];
+const FL=[["all","Усі"],["todo","Неперекладені"],["done","Перекладені"],["warn","З попередженнями"],["reviewed","Змінені на перевірках"],["overrides","Ручні виправлення"],["mine","Мої правки"],["imp","Змінені після імпорту"],["clash","Різні правки людей"]];
 const edNew=()=>({q:"",f:"all",g:"",rows:[],total:0,off:0,loading:false,sel:null,row:null,base:"",info:null,chkT:null,conflict:null,seq:0});
 let ED=edNew();
 /* A textarea turns every \r\n into \n, so its .value never equals a line stored with \r\n. edVal() is the text
@@ -719,7 +722,7 @@ async function edLoad(reset,keep,quiet){if(!reset&&(ED.loading||ED.rows.length>=
  try{const r=await api(`/api/rows?id=${encodeURIComponent(CUR)}&q=${encodeURIComponent(ED.q)}&f=${ED.f}&g=${encodeURIComponent(ED.g)}&o=${reset?0:ED.rows.length}&n=100`);
   if(seq!==ED.seq||TAB!=="editor"||!$("edlist"))return;
   ED.total=r.total;ED.info=r;ED.rows=reset?r.rows:ED.rows.concat(r.rows);
-  $("edf").innerHTML=FL.filter(([k])=>k!=="imp"||r.imported).map(([k,t])=>`<option value="${k}" ${ED.f===k?"selected":""}>${t} (${fmt(r.counts[k])})</option>`).join("");
+  $("edf").innerHTML=FL.filter(([k])=>(k!=="imp"||r.imported)&&(k!=="clash"||r.counts.clash||ED.f==="clash")).map(([k,t])=>`<option value="${k}" ${ED.f===k?"selected":""}>${t} (${fmt(r.counts[k])})</option>`).join("");
   const gs=r.groups.some(([g])=>g===ED.g)||!ED.g?r.groups:[[ED.g,null]].concat(r.groups);
   $("edg").innerHTML=`<option value="">Усі розділи</option>`+gs.map(([g,n])=>`<option value="${esc(g)}" ${ED.g===g?"selected":""}>${esc(g)}${n!=null?` (${fmt(n)})`:""}</option>`).join("");
   $("edcount").textContent=`${fmt(r.total)} ${plural(r.total,"рядок","рядки","рядків")}`;
@@ -761,7 +764,7 @@ function aiRunHTML(todo){const l=DET&&DET.local;if(!l)return"";const a=DET.activ
 function edInfo(){const r=ED.info,a=DET&&DET.activity,box=$("edinfo");if(!r||!box)return;const out=[];
  if(!r.editable)out.push(`<div class="banner">${I.info}<span>${r.draft?"Переклад ще не зібрано — показую чернетки перекладачів (теки out), лише для перегляду.":"Перекладу ще немає — поки тут оригінал і довідкові мови."} Редагування з'явиться, коли ШІ збере translation_uk.json.</span></div>`);
  if(r.editable&&a&&a.live)out.push(`<div class="banner warn">${I.warn}<span>ШІ зараз працює з цим проєктом. Правки збережуться; якщо ШІ саме змінить той самий рядок, ${APP} покаже обидві версії й спитає, яку лишити.</span></div>`);
- if(r.unbuilt)out.push(`<div class="banner blue">${I.info}<span>${r.unbuilt} ${plural(r.unbuilt,"ваша правка ще не в грі: її","ваші правки ще не в грі: їх","ваших правок ще не в грі: їх")} записано в ${esc(r.file)} і overrides.json, лишилося перезібрати мод.</span><button class="primary" onclick="claudeTask(buildPrompt())">${I.term}Перезібрати мод з ШІ</button></div>`);
+ if(r.unbuilt)out.push(`<div class="banner blue">${I.info}<span>${r.unbuilt} ${plural(r.unbuilt,"ваша правка ще не в грі: її","ваші правки ще не в грі: їх","ваших правок ще не в грі: їх")} записано в ${esc(r.file)} і ваш журнал правок, лишилося перезібрати мод.</span><button class="primary" onclick="claudeTask(buildPrompt())">${I.term}Перезібрати мод з ШІ</button></div>`);
  const ai=aiRunHTML(r.counts&&r.counts.todo);if(ai)out.push(ai);
  const html=out.join("");if(box.innerHTML!==html)box.innerHTML=html;}
 async function edOpen(k,auto){if(!auto&&ED.sel===k&&ED.row)return;
@@ -779,6 +782,8 @@ function edRenderPane(){const r=ED.row;
   <div><div class="ep-lbl">Англійська · оригінал<button class="ghost mini" onclick="copy(ED.row.en)">${I.copy}Скопіювати</button></div><div class="ep-src">${r.en?vis(r.en):'<span class="muted">оригіналу немає в проєкті</span>'}</div></div>
   ${r.refs.map(x=>`<div><div class="ep-lbl">${esc(x.label)}</div><div class="ep-src ref">${esc(x.text)}</div></div>`).join("")}
   ${r.ctx.length?`<div class="ep-ctx">${r.ctx.map(([k,v])=>`<span class="chip2"><span class="muted">${esc(k)}:</span> ${esc(v)}</span>`).join("")}</div>`:""}
+  ${r.clash&&r.editable?`<div class="banner warn" style="display:block"><b>Двоє змінили цей рядок водночас</b> — жоден не бачив правки іншого. Залишилася новіша; оберіть, яку лишити:
+   ${r.clash.map((v,i)=>`<div class="rowflex small" style="margin-top:6px"><span style="flex:1"><b>${esc(v.by)}</b>${v.t?` <span class="muted">· ${esc(v.t)}</span>`:""}: ${esc(v.uk)}</span>${v.uk===r.uk?`<button class="ghost mini" onclick="edSettle(this)">Лишити цю</button>`:`<button class="ghost mini" onclick="edPut(ED.row.clash[${i}].uk)" title="Поставити в поле перекладу — тоді збережіть">Узяти цю</button>`}</div>`).join("")}</div>`:""}
   <div><div class="ep-lbl">Українська ${r.editable?"":`<span class="tag">${r.draft?"чернетка перекладача":"лише перегляд"}</span>`}<span id="edlen" style="margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400"></span></div>
    <textarea id="eduk" aria-label="Переклад українською" aria-describedby="edchecks" lang="uk" spellcheck="false" ${r.editable?"":"readonly"} oninput="edInput()" placeholder="${r.editable?"Переклад…":""}">${esc(r.uk)}</textarea>
    <div id="edmsg" role="alert"></div>
@@ -817,6 +822,8 @@ async function edCheck(){const t=$("eduk");if(!t||!ED.row)return;const text=edVa
  if(r.rusisms.length)out.push(`<div class="ck warn">${I.warn}Можливі русизми: ${r.rusisms.map(x=>`<span class="w" title="${esc(x.name)}">${esc(x.match)}</span>`).join(" ")}<span class="muted">— перевірте очима, бувають хибні збіги</span></div>`);
  if(!out.length&&text.trim())out.push(`<div class="ck ok">${I.check}Змінні й переноси на місці, у словнику все є, русизмів не видно</div>`);
  $("edchecks").innerHTML=out.join("");}
+async function edSettle(b){const k=ED.row.id;
+ try{await busy(b,()=>api("/api/save",{id:CUR,k,uk:ED.row.uk,base:ED.row.uk,settle:true}));toast("Лишилася ця версія");edOpen(k,true);edLoad(true,k,true);}catch(e){toast(e.message);}}
 async function edSave(force,next){const t=$("eduk");if(!t||!ED.row||!ED.row.editable)return;const k=ED.row.id,uk=edVal();
  if(uk===ED.base){if(next)edStep(1);return;}
  const b=$("edsave");if(b)b.disabled=true;let res,j;
@@ -937,6 +944,7 @@ function shareCard(){const sh=DET&&DET.share;
   ${list("kept",sh.coord?"Змінено у вас, але це файли інших учасників — не надсилаються":"Ви змінили файли координатора — вони не надсилаються, і їх перезапише його версія","warn")}
   ${list("conflicts","Копії, які зробила хмара, коли двоє писали водночас — перегляньте й видаліть","warn")}
   ${list("errors","Не вдалося синхронізувати","warn")}
+  ${sh.coord&&sh.others.length?`<div class="rowflex" style="margin-top:10px"><label class="small" for="sh-to" style="flex:1">Передати координацію: глосарій, частини, збірка й реліз перейдуть цій людині</label><select id="sh-to">${sh.others.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join("")}</select><button class="ghost" onclick="shareHand(this)">Передати</button></div>`:""}
   <div class="rowflex" style="margin-top:10px"><span class="small muted" style="flex:1">Відключення лише зупиняє синхронізацію на цьому комп'ютері: файли лишаються і тут, і в спільній теці.</span><button class="ghost" onclick="shareLeave(this)">Відключити</button></div>`;}
 async function shareCreate(b){toast("Оберіть теку у своїй хмарі — проєкт стане її підтекою");
  try{const r=await busy(b,()=>api("/api/share/pick",{title:"Куди покласти спільний проєкт (Google Drive, OneDrive, Dropbox…)"}));if(!r.path)return;
@@ -948,6 +956,13 @@ async function shareJoin(b){toast("Оберіть теку гри, яку вам
  try{const r=await busy(b,()=>api("/api/share/pick",{title:"Тека спільного проєкту (наприклад, Norse_UA у Google Drive)"}));if(!r.path)return;
   const j=await busy(b,()=>api("/api/share/join",{path:r.path}));closeM("m-new");await loadProjects();select(j.id);toast(j.game?"Приєдналися. Спершу ШІ перегляне проєкт — кнопка в «Огляді»":"Приєдналися. Гру на цьому комп'ютері не знайдено — ШІ спитає, де вона");}
  catch(e){toast(e.message);}}
+/* glossary proposals: a member suggests a term, the coordinator accepts it into glossary.md (its own table) or leaves it */
+function propList(d){const ps=(d.proposals||[]).filter(x=>x.state==="open"),coord=!d.share||d.share.coord;if(!ps.length)return"";
+ return `<div style="margin-top:10px"><div class="ep-lbl">Пропозиції учасників (${ps.length})</div>${ps.slice(0,12).map(x=>`<div class="hint" style="align-items:center"><span style="flex:1"><b>${esc(x.en)}</b> → ${esc(x.uk)}<span class="muted"> · ${esc(x.by)}${x.why?" · "+esc(x.why):""}</span></span>${coord?`<button class="ghost mini" onclick="propDecide('${esc(x.pid)}',true,this)">Прийняти</button><button class="ghost mini" onclick="propDecide('${esc(x.pid)}',false,this)">Залишити</button>`:`<span class="muted small">чекає координатора</span>`}</div>`).join("")}</div>`;}
+function propOpen(b){["pr-en","pr-uk","pr-why"].forEach(i=>$(i).value="");$("pr-note").textContent=DET.share&&!DET.share.coord?`Глосарій змінює координатор (${DET.share.coordinator}): він побачить пропозицію в «Огляді» й прийме чи залишить її.`:"Пропозиція з'явиться в картці глосарія: прийнята піде в glossary.md окремою таблицею.";openM("m-prop",$("pr-en"));}
+async function propSend(b){try{const r=await busy(b,()=>api("/api/propose",{id:CUR,en:$("pr-en").value,uk:$("pr-uk").value,why:$("pr-why").value}));DET.proposals=r.proposals;closeM("m-prop");toast("Запропоновано");if(TAB==="overview")renderOverview();}catch(e){toast(e.message);}}
+async function propDecide(pid,ok,b){try{const r=await busy(b,()=>api("/api/decide",{id:CUR,pid,accept:ok}));DET.proposals=r.proposals;toast(ok?"Додано в glossary.md":"Залишено без змін");if(TAB==="overview")renderOverview();}catch(e){toast(e.message);}}
+async function shareHand(b){const to=$("sh-to").value;if(!to)return;try{DET.share=await busy(b,()=>api("/api/share/hand",{id:CUR,to}));$("sharecard").innerHTML=shareCard();toast("Координатор тепер — "+DET.share.coordinator);}catch(e){toast(e.message);}}
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
 /* the model of a provider: a full list when the provider told its models (a field with suggestions would show only those
    matching what is already typed), «Інша модель…» turns it into a field for a name the list does not have */
