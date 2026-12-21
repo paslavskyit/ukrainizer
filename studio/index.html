@@ -256,9 +256,9 @@ button.imgbtn{display:block;width:100%;height:auto;padding:0;border:0;background
 <div class="modal" id="m-new" role="dialog" aria-modal="true" aria-labelledby="m-new-h"><div class="dlg"><div class="hd"><h2 id="m-new-h">Новий проєкт</h2><input id="g-q" aria-label="Пошук гри" placeholder="Пошук гри…" oninput="renderGames()" style="width:240px"><button class="ghost iconly" onclick="closeM('m-new')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="bd"><div id="games" class="games"></div></div>
 <div class="ft small" style="justify-content:flex-start;flex-wrap:wrap;gap:8px"><label for="g-mode">Перекладає</label><select id="g-mode" onchange="newTr()"><option value="claude">Агент</option><option value="mixed">Агент + модель</option><option value="local">Модель</option></select>
-<span id="g-provw" class="rowflex" style="gap:8px"><label for="g-prov">модель від</label><select id="g-prov" onchange="newTr()"></select></span><span id="g-hint" class="muted" style="flex-basis:100%;min-height:3.1em;line-height:1.55"></span></div>
+<span id="g-provw" class="rowflex" style="gap:8px"><label for="g-prov">модель від</label><select id="g-prov" onchange="newTr()"></select></span><span style="margin-left:auto;display:flex;gap:4px;flex-wrap:wrap"><button class="ghost" onclick="closeM('m-new');openImport()">Отримали проєкт чи готовий переклад?</button><button class="ghost" onclick="shareJoin(this)">Приєднатися до спільного…</button></span><span id="g-hint" class="muted" style="flex-basis:100%;min-height:3.1em;line-height:1.55"></span></div>
 <div class="ft"><span class="muted small" id="g-sel" style="margin-right:auto">Оберіть встановлену гру або теку вручну</span>
-<button class="ghost" onclick="closeM('m-new');openImport()">Отримали проєкт чи готовий переклад?</button><button class="ghost" onclick="pickFolder(this)">Обрати теку вручну…</button><input id="g-name" aria-label="Назва проєкту (латиницею)" placeholder="Назва проєкту (латиницею)" style="width:220px"><button class="primary" id="g-create" onclick="createProject()" disabled>Створити</button></div></div></div>
+<button class="ghost" onclick="pickFolder(this)">Обрати теку вручну…</button><input id="g-name" aria-label="Назва проєкту (латиницею)" placeholder="Назва проєкту (латиницею)" style="width:220px"><button class="primary" id="g-create" onclick="createProject()" disabled>Створити</button></div></div></div>
 
 <div class="modal" id="m-text" role="dialog" aria-modal="true" aria-labelledby="t-title"><div class="dlg"><div class="hd"><h2 id="t-title"></h2><button onclick="copy(T_RAW)"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>Скопіювати</button><button class="ghost iconly" onclick="closeM('m-text')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="bd"><div id="t-body"></div></div></div></div>
@@ -917,9 +917,37 @@ async function meSave(b){const i=$("me-name");b.disabled=true;
  catch(e){toast(e.message);}finally{b.disabled=false;}}
 async function renderSettings(){const pid=CUR;
  $("page").innerHTML=`<div class="card" style="margin-bottom:14px">${cardHead("Хто перекладає цю гру",`<button class="ghost" onclick="provOpen(this)">${I.gear}Ключі API й ліміти…</button>`)}<div id="trset"><span class="spin"></span></div></div>
+ <div class="card" style="margin-bottom:14px" id="sharecard">${shareCard()}</div>
  <div class="card"><h2>Проєкт</h2><div class="rowflex"><span class="small muted" style="flex:1">Робоча тека проєкту піде в кошик Windows, звідти її можна відновити. Гра не зачіпається.</span>
   <button class="ghost" onclick="trashProject(this)" title="Робоча тека проєкту піде в кошик Windows (звідти її можна відновити). Гра не зачіпається.">${I.trash}Видалити проєкт</button></div></div>`;
  await provLoad();if(pid!==CUR||TAB!=="settings")return;trSet();}
+/* «Спільна робота»: the project in a shared cloud folder; Studio syncs it every minute (skill/scripts/share.py) */
+function shareCard(){const sh=DET&&DET.share;
+ if(!sh)return `<h2>Спільна робота</h2><div class="rowflex"><span class="small muted" style="flex:1">Перекладайте гру разом. Проєкт ляже у спільну теку Google Drive, OneDrive чи Dropbox, і Studio щохвилини надсилатиме туди ваші зміни й забиратиме чужі. Ви будете координатором: аналіз, глосарій, поділ на частини, збірка й реліз — ваші, а інші беруть частини в «Прогрес» → «Завдання». Відкрийте цю теку людям у своїй хмарі — і вони приєднаються через «Новий проєкт».</span><button class="ghost" onclick="shareCreate(this)">${I.folder}Зробити спільним…</button></div>`;
+ const list=(k,t,cls="")=>sh[k].length?`<div class="small ${cls}" style="margin-top:6px">${t} (${sh[k].length}): <span class="muted">${esc(sh[k].slice(0,8).join(", "))}${sh[k].length>8?" …":""}</span></div>`:"";
+ const when=sh.t?`синхронізовано ${ago(Date.now()/1000-sh.t)} тому`+(sh.pulled.length||sh.pushed.length?` · отримано ${sh.pulled.length}, надіслано ${sh.pushed.length}`:" · без змін"):"ще не синхронізовано";
+ return `${cardHead("Спільна робота",`<button class="ghost" onclick="shareSync(this)">${I.refresh}Синхронізувати зараз</button>`)}
+  <div class="small" style="overflow-wrap:anywhere">Спільна тека: <span class="muted">${esc(sh.path)}</span></div>
+  <div class="small" style="margin-top:4px">Координатор: <b>${esc(sh.coord?"ви":sh.coordinator)}</b> · учасники: ${esc(sh.members.join(", ")||sh.me)}</div>
+  <div class="small muted" style="margin-top:4px">${when}. Studio синхронізує сама щохвилини, поки відкрита.</div>
+  ${sh.error?`<div class="small warn" style="margin-top:6px">${esc(sh.error)}</div>`:""}
+  ${sh.merge_wait?`<div class="small" style="margin-top:6px">Прийшли нові частини чи правки: переклад перебудується, коли ШІ закінчить роботу.</div>`:""}
+  ${sh.merge_error?`<div class="small warn" style="margin-top:6px">Не вдалося перебудувати переклад: ${esc(sh.merge_error)}</div>`:""}
+  ${list("code","Прийшли змінені скрипти — перегляньте їх (або попросіть ШІ), перш ніж запускати","warn")}
+  ${list("kept",sh.coord?"Змінено у вас, але це файли інших учасників — не надсилаються":"Ви змінили файли координатора — вони не надсилаються, і їх перезапише його версія","warn")}
+  ${list("conflicts","Копії, які зробила хмара, коли двоє писали водночас — перегляньте й видаліть","warn")}
+  ${list("errors","Не вдалося синхронізувати","warn")}
+  <div class="rowflex" style="margin-top:10px"><span class="small muted" style="flex:1">Відключення лише зупиняє синхронізацію на цьому комп'ютері: файли лишаються і тут, і в спільній теці.</span><button class="ghost" onclick="shareLeave(this)">Відключити</button></div>`;}
+async function shareCreate(b){toast("Оберіть теку у своїй хмарі — проєкт стане її підтекою");
+ try{const r=await busy(b,()=>api("/api/share/pick",{title:"Куди покласти спільний проєкт (Google Drive, OneDrive, Dropbox…)"}));if(!r.path)return;
+  DET.share=await busy(b,()=>api("/api/share/create",{id:CUR,path:r.path}));$("sharecard").innerHTML=shareCard();toast("Проєкт спільний. Відкрийте теку людям у своїй хмарі");}
+ catch(e){toast(e.message);}}
+async function shareSync(b){try{DET.share=await busy(b,()=>api("/api/share/sync",{id:CUR}));if($("sharecard"))$("sharecard").innerHTML=shareCard();}catch(e){toast(e.message);}}
+async function shareLeave(b){try{await busy(b,()=>api("/api/share/leave",{id:CUR}));DET.share=null;$("sharecard").innerHTML=shareCard();toast("Синхронізацію вимкнено");}catch(e){toast(e.message);}}
+async function shareJoin(b){toast("Оберіть теку гри, яку вам відкрили у хмарі, — наприклад «Norse_UA»");
+ try{const r=await busy(b,()=>api("/api/share/pick",{title:"Тека спільного проєкту (наприклад, Norse_UA у Google Drive)"}));if(!r.path)return;
+  const j=await busy(b,()=>api("/api/share/join",{path:r.path}));closeM("m-new");await loadProjects();select(j.id);toast(j.game?"Приєдналися. Спершу ШІ перегляне проєкт — кнопка в «Огляді»":"Приєдналися. Гру на цьому комп'ютері не знайдено — ШІ спитає, де вона");}
+ catch(e){toast(e.message);}}
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
 /* the model of a provider: a full list when the provider told its models (a field with suggestions would show only those
    matching what is already typed), «Інша модель…» turns it into a field for a name the list does not have */

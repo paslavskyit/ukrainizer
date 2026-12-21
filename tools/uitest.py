@@ -178,6 +178,27 @@ def test(pg, d):
     pg.wait("window.task&&task.includes('лише частини: b02')&&!task.includes('b03')", 'агент отримує лише ваші частини'); pg.js('claudeTask=keepTask;delete window.task')
     for f in ('batches', 'out', S.TK.CLAIMS): shutil.rmtree(os.path.join(d, f))
     pg.js("refreshDetails()"); pg.wait("!$('tkcard')", 'без частин картки немає')
+    # «Спільна робота»: the project goes to a shared folder, the user is its coordinator; someone else joins from that folder
+    cloud = tempfile.mkdtemp(); S._picked.add(os.path.normcase(os.path.abspath(cloud)))
+    pg.js("setTab('settings')"); pg.wait("$('sharecard')&&$('sharecard').textContent.includes('Зробити спільним')", 'картка «Спільна робота»')
+    pg.js(f"api('/api/share/create',{{id:CUR,path:{json.dumps(cloud)}}}).then(r=>{{DET.share=r;$('sharecard').innerHTML=shareCard()}})")
+    pg.wait("DET.share&&$('sharecard').textContent.includes('Координатор: ви')&&$('sharecard').textContent.includes('надіслано')", 'проєкт спільний, ви — координатор')
+    sc = os.path.join(cloud, 'T_UA'); assert os.path.isfile(os.path.join(sc, 'members.json')) and os.path.isfile(os.path.join(sc, 'units.json')) and not os.path.exists(os.path.join(sc, S.PL.LOCAL)), 'файли в спільній теці, local.json — ні'
+    for w in (1024, 1440):
+        pg.size(w); time.sleep(0.2); pg.shot(f'share_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: «Спільна робота» без горизонтальної прокрутки'
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'спільна робота: {bad}'
+    pg.js("api('/api/share/leave',{id:CUR}).then(()=>{DET.share=null;$('sharecard').innerHTML=shareCard()})"); pg.wait("$('sharecard').textContent.includes('Зробити спільним')", 'відключено')
+    app_was = S.PL.APPDATA; S.PL.APPDATA = tempfile.mkdtemp(); put(os.path.join(S.PL.APPDATA, 'me.json'), {'name': 'Олена'})  # someone else joins
+    S._picked.add(os.path.normcase(os.path.abspath(sc))); j = S.share_join({'path': sc}); jd = S.project_path(j['id'])
+    assert j['id'] != 'T_UA' and os.path.isfile(os.path.join(jd, 'units.json')) and 'спільного проєкту' in S.received_prompt(S.load_project(j['id'])), 'приєднання: новий проєкт, ШІ спершу перегляне'
+    try: S.share_join({'path': sc}); assert False, 'двічі приєдналися'
+    except ValueError as e: assert 'вже приєдналися' in str(e), e
+    assert 'Гру перекладають кілька людей' in S.brief(j['id']) and 'не координатор' in S.brief(j['id']), 'бриф учасника'
+    assert 'members/олена.json' in os.listdir(os.path.join(sc, 'members')) or os.path.isfile(os.path.join(sc, 'members', 'олена.json')), 'учасник записав себе'
+    shutil.rmtree(jd); S.PL.APPDATA = app_was
+    pg.js("openNew()"); pg.wait("$('m-new').classList.contains('on')", 'новий проєкт'); pg.size(1024); time.sleep(0.2); pg.shot('new_join_1024')
+    assert pg.js("[...document.querySelectorAll('#m-new button')].some(b=>b.textContent.includes('Приєднатися'))&&$('m-new').querySelector('.dlg').scrollWidth<=$('m-new').querySelector('.dlg').clientWidth+1"), 'кнопка «Приєднатися» вміщується'
+    pg.js("closeM('m-new')")
     pg.js("setTab('claude')"); pg.wait("CL&&$('clbar')&&$('clbar').textContent", 'назад на вкладку Claude')
 
     S.PAY_FILE = os.path.join(tempfile.mkdtemp(), 'claude_pay.json'); key = 'sk-ant-api03-' + 'x' * 40 + 'WXYZ'

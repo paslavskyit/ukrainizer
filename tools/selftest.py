@@ -522,6 +522,34 @@ with tempfile.TemporaryDirectory() as w:
     assert [p['id'] for p in TK.mine(w)] == ['b02', 'b04'] and TK.drop(w, ['b03'])[1] and TK.drop(w, ['b02'])[0] == ['b02'], 'віддати можна лише своє'
     assert TK.take(w, ['b03'], force=True)[0] == ['b03'] and S.PL.soft(os.path.join(w, TK.CLAIMS, 'b03.json'))['who'] == me, '--force забирає чуже'
 
+# a shared cloud folder: each file travels only by its author; the coordinator's files are not overwritten by a member
+import share as SH  # noqa: E402
+with tempfile.TemporaryDirectory() as w:
+    cloud, A, B = (os.path.join(w, x) for x in ('cloud', 'A/G_UA', 'B/G_UA'))
+    for x in (cloud, os.path.join(A, 'batches'), os.path.join(A, 'tools'), os.path.join(A, 'extract'), B): os.makedirs(x)
+    def who(name): S.PL.APPDATA = os.path.join(w, 'app_' + name); os.makedirs(S.PL.APPDATA, exist_ok=True); put(os.path.join(S.PL.APPDATA, 'me.json'), {'name': name})
+    put(os.path.join(A, 'project.json'), {'format': 1, 'title': 'G'}); put(os.path.join(A, 'units.json'), [{'key': 'a', 'en': 'A'}, {'key': 'b', 'en': 'B'}])
+    put(os.path.join(A, 'batches', 'b01.json'), [{'id': 'a', 'en': 'A'}]); put(os.path.join(A, 'batches', 'b02.json'), [{'id': 'b', 'en': 'B'}])
+    for f, x in (('glossary.md', '# Г\n'), ('tools/build.py', 'print(1)\n'), ('session.json', '{}'), ('extract/big.json', '[]')): open(os.path.join(A, f), 'w', encoding='utf-8').write(x)
+    put(os.path.join(A, 'translation_uk.json'), {}); put(os.path.join(A, S.PL.LOCAL), {'game_path': 'C:/G'})
+    who('Тарас'); SH.create(A, cloud); r = SH.sync(A); sc = os.path.join(cloud, 'G_UA')
+    assert {'project.json', 'units.json', 'glossary.md', 'batches/b01.json', 'tools/build.py', 'members/тарас.json'} <= set(r['pushed']) and not {'local.json', 'session.json', 'extract/big.json'} & set(r['pushed']), r
+    put(os.path.join(B, S.PL.LOCAL), {'share': sc}); who('Олена'); r = SH.sync(B)
+    assert 'glossary.md' in r['pulled'] and 'tools/build.py' in r['code'] and r['needs_merge'] and 'members/олена.json' in r['pushed'], r
+    os.makedirs(os.path.join(B, 'out')); assert S.TK.take(B, ['b02'])[0] == ['b02']; put(os.path.join(B, 'out', 'b02.json'), [{'id': 'b', 'uk': 'Б'}]); S.PL.add_edits(B, [{'id': 'a', 'new': 'А!'}])
+    open(os.path.join(B, 'glossary.md'), 'a', encoding='utf-8').write('моє\n'); put(os.path.join(B, 'out', 'b01.json'), [{'id': 'a', 'uk': 'не моє'}])
+    r = SH.sync(B)
+    assert {'claims/b02.json', 'out/b02.json', 'edits/олена.jsonl'} <= set(r['pushed']) and set(r['kept']) == {'glossary.md', 'out/b01.json'}, ('учасник надсилає лише своє', r)
+    who('Тарас'); r = SH.sync(A)
+    assert {'claims/b02.json', 'out/b02.json', 'edits/олена.jsonl', 'members/олена.json'} <= set(r['pulled']) and r['needs_merge'] and 'glossary.md' not in r['pulled'], r
+    assert S.TK.part_map(A)['b02']['by'] == 'Олена' and not os.path.exists(os.path.join(A, 'out', 'b01.json')), 'координатор бачить чужу частину; чужа правка його файлу не прийшла'
+    open(os.path.join(A, 'glossary.md'), 'a', encoding='utf-8').write('координатор\n'); open(os.path.join(sc, 'glossary (1).md'), 'w').write('x')
+    assert 'glossary.md' in SH.sync(A)['pushed']
+    who('Олена'); r = SH.sync(B)
+    assert 'glossary.md' in r['pulled'] and 'координатор' in open(os.path.join(B, 'glossary.md'), encoding='utf-8').read() and r['conflicts'] == ['glossary (1).md'], ('координатор — автор глосарія', r)
+    assert S.TK.drop(B, ['b02'])[0] and 'claims/b02.json' in SH.sync(B)['removed']; who('Тарас'); assert 'claims/b02.json' in SH.sync(A)['removed'], 'віддана частина звільняється в усіх'
+    r = SH.sync(A); assert not any(r[k] for k in ('pulled', 'pushed', 'removed', 'errors')), ('друга синхронізація — тиша', r)
+
 assert R.next_version('1.9') == '1.10' and R.next_major('1.3') == '2.0', 'номери версій'
 assert [v for v, _ in S.changelog_sections('## 0.2.0 — x\n- b\n\n## 0.1.0 — y\n')] == ['0.2.0', '0.1.0'], 'CHANGELOG.md'
 print('OK')
