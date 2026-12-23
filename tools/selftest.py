@@ -20,7 +20,7 @@ def pipe(*args):
 
 
 with tempfile.TemporaryDirectory() as tmp:
-    S.ROOT = tmp  # Studio looks for projects (<Name>_UA) here
+    S.HOME = tmp  # Studio looks for projects (<Name>_UA) here
     d = os.path.join(tmp, 'T_UA'); os.makedirs(os.path.join(d, 'out'))
     tr, ov = os.path.join(d, 'translation_uk.json'), os.path.join(d, 'overrides.json')
     put(os.path.join(d, 'project.json'), {'game_path': tmp})
@@ -550,10 +550,10 @@ with tempfile.TemporaryDirectory() as w:
     assert S.TK.drop(B, ['b02'])[0] and 'claims/b02.json' in SH.sync(B)['removed']; who('Тарас'); assert 'claims/b02.json' in SH.sync(A)['removed'], 'віддана частина звільняється в усіх'
     r = SH.sync(A); assert not any(r[k] for k in ('pulled', 'pushed', 'removed', 'errors')), ('друга синхронізація — тиша', r)
     # roles: a member proposes a term, only the coordinator accepts it into glossary.md; the coordinator may hand the role over
-    S.ROOT = os.path.join(w, 'B'); who('Олена'); S.propose({'id': 'G_UA', 'en': 'Checkpoint', 'uk': 'контрольна точка', 'why': 'як у словнику'})
+    S.HOME = os.path.join(w, 'B'); who('Олена'); S.propose({'id': 'G_UA', 'en': 'Checkpoint', 'uk': 'контрольна точка', 'why': 'як у словнику'})
     try: S.decide({'id': 'G_UA', 'pid': S.proposals(B)[0]['pid'], 'accept': True}); assert False, 'учасник прийняв свою пропозицію'
     except ValueError as e: assert 'координатор' in str(e), e
-    SH.sync(B); S.ROOT = os.path.join(w, 'A'); who('Тарас'); SH.sync(A)
+    SH.sync(B); S.HOME = os.path.join(w, 'A'); who('Тарас'); SH.sync(A)
     pr = S.proposals(A); assert [(x['en'], x['by'], x['state']) for x in pr] == [('Checkpoint', 'Олена', 'open')], pr
     S.decide({'id': 'G_UA', 'pid': pr[0]['pid'], 'accept': True}); S.propose({'id': 'G_UA', 'en': 'Perk', 'uk': 'перк'})
     S.decide({'id': 'G_UA', 'pid': next(x['pid'] for x in S.proposals(A) if x['en'] == 'Perk'), 'accept': False})
@@ -567,24 +567,24 @@ with tempfile.TemporaryDirectory() as w:
     put(os.path.join(A, 'translation_uk.json'), {'a': 'A2'}); assert S.save_row({'id': 'G_UA', 'k': 'a', 'uk': 'A2', 'settle': True})[0] == 200 and not S.clashes(A), '«Лишити цю» вирішує конфлікт'
     SH.hand_over(A, 'олена'); SH.sync(A); who('Олена'); SH.sync(B)
     assert SH.team(SH.folder(B))['coordinator'] == 'олена', ('координацію передано', SH.team(SH.folder(B)), S.PL.soft(os.path.join(A, 'members.json')))
-    S.ROOT = os.path.join(w, 'B'); assert S.is_coord(S.load_project('G_UA')), 'нова координаторка приймає пропозиції'
+    S.HOME = os.path.join(w, 'B'); assert S.is_coord(S.load_project('G_UA')), 'нова координаторка приймає пропозиції'
     # roles: a translator suggests and takes only translation parts; the coordinator decides and makes him an editor
-    who('Тарас'); SH.sync(A); S.ROOT = os.path.join(w, 'A'); assert S.PL.role(A) == 'translator', S.PL.role(A)
+    who('Тарас'); SH.sync(A); S.HOME = os.path.join(w, 'A'); assert S.PL.role(A) == 'translator', S.PL.role(A)
     os.makedirs(os.path.join(A, 'review'), exist_ok=True); put(os.path.join(A, 'review', 'review1.json'), [{'id': 'a', 'en': 'A'}])
     got, bad = S.TK.take(A, ['review1']); assert not got and 'перекладач' in bad['review1'], bad
     put(os.path.join(A, 'translation_uk.json'), {'a': 'A2'}); r = S.save_row({'id': 'G_UA', 'k': 'a', 'uk': 'A3'})
     assert r == (200, {'ok': True, 'suggested': True}) and get(os.path.join(A, 'translation_uk.json'))['a'] == 'A2' and S.suggestions(A)['a'][0]['new'] == 'A3', ('перекладач пропонує', r)
     assert S.PL.overrides(A).get('a') != 'A3', 'пропозиція не потрапляє в переклад'
-    SH.sync(A); who('Олена'); S.ROOT = os.path.join(w, 'B'); SH.sync(B); put(os.path.join(B, 'translation_uk.json'), {'a': 'A2'})
+    SH.sync(A); who('Олена'); S.HOME = os.path.join(w, 'B'); SH.sync(B); put(os.path.join(B, 'translation_uk.json'), {'a': 'A2'})
     ref = S.suggestions(B)['a'][0]['ref']; S.sugg_decide({'id': 'G_UA', 'k': 'a', 'ref': ref, 'accept': True})
     assert get(os.path.join(B, 'translation_uk.json'))['a'] == 'A3' and not S.suggestions(B) and S.PL.overrides(B)['a'] == 'A3', 'координаторка прийняла'
     assert S.TK.credits(B)['тарас']['suggested'] == 1 and 'Прийняті пропозиції: Тарас (1 рядків)' in S.TK.credits_md(B), S.TK.credits_md(B)
-    SH.set_role(B, 'тарас', 'editor'); SH.sync(B); who('Тарас'); S.ROOT = os.path.join(w, 'A'); SH.sync(A)
+    SH.set_role(B, 'тарас', 'editor'); SH.sync(B); who('Тарас'); S.HOME = os.path.join(w, 'A'); SH.sync(A)
     assert S.PL.role(A) == 'editor' and S.save_row({'id': 'G_UA', 'k': 'a', 'uk': 'A4'})[1].get('suggested') is None and get(os.path.join(A, 'translation_uk.json'))['a'] == 'A4', 'редактор править одразу'
     # the translation's id: one per translation, kept by copies, shared and backup folders; another translation of the game is told apart
     import re as re_
     assert re_.fullmatch(r'[A-Z2-9]{4}-[A-Z2-9]{4}', S.PROJ.new_uid()) and S.PROJ.game_key({'store': 'steam', 'appid': '42'}) == 'steam:42', 'формат ідентифікатора'
-    who('Тарас'); S.ROOT = os.path.join(w, 'A'); uid = S.load_project('G_UA')['uid']; assert uid and get(os.path.join(A, 'project.json'))['uid'] == uid, 'старий проєкт отримав ідентифікатор'
+    who('Тарас'); S.HOME = os.path.join(w, 'A'); uid = S.load_project('G_UA')['uid']; assert uid and get(os.path.join(A, 'project.json'))['uid'] == uid, 'старий проєкт отримав ідентифікатор'
     assert S.load_project('G_UA')['uid'] == uid, 'ідентифікатор не змінюється'
     cloud2 = os.path.join(w, 'cloud2'); os.makedirs(cloud2); S._picked.update({os.path.normcase(os.path.abspath(x)) for x in (cloud2, cloud)})
     os.makedirs(os.path.join(cloud2, 'G_UA')); put(os.path.join(cloud2, 'G_UA', 'members.json'), {'coordinator': 'x', 'uid': 'ZZZZ-ZZZZ'})
@@ -593,7 +593,7 @@ with tempfile.TemporaryDirectory() as w:
     except ValueError as e: assert 'приєднайте' in str(e), e
     S.share_leave({'id': 'G_UA'}); sc2 = S.SH.folder(A) or os.path.join(cloud2, 'G_UA-' + uid[:4]); S._picked.add(os.path.normcase(os.path.abspath(sc2)))
     j = S.share_join({'path': sc2}); assert (j['id'], j['attached']) == ('G_UA', True) and S.SH.folder(A) == sc2, ('той самий переклад приєднано, а не скопійовано', j)
-    assert any(f.startswith('G_UA_') for f in os.listdir(os.path.join(S.ROOT, S.EXPORT_DIR))), 'перед приєднанням — архів колишнього стану'
+    assert any(f.startswith('G_UA_') for f in os.listdir(os.path.join(S.HOME, S.EXPORT_DIR))), 'перед приєднанням — архів колишнього стану'
     # a backup in a cloud folder and a project made of it again: the same id, a copy next to the original
     bk = os.path.join(w, 'bk'); os.makedirs(bk); S._picked.add(os.path.normcase(os.path.abspath(bk))); S.PL.save(os.path.join(S.PL.APPDATA, 'backup.json'), {'root': bk})
     S.backup_run(); bd = os.path.join(bk, f'G_UA.{uid}')
@@ -602,6 +602,84 @@ with tempfile.TemporaryDirectory() as w:
     S._picked.add(os.path.normcase(os.path.abspath(bd))); r = S.backup_restore({'path': bd})
     assert r['id'] == 'G2_UA' and r['same'] == ['G_UA'] and S.load_project('G2_UA')['uid'] == uid and S.kin(S.load_project('G_UA'))['twins'][0]['id'] == 'G2_UA', ('відновлено копією', r)
     z = S.export_project({'id': 'G_UA', 'show': False})['path']; assert S.project_zip(z)['same'] == ['G2_UA', 'G_UA'] or sorted(S.project_zip(z)['same']) == ['G2_UA', 'G_UA'], 'архів знає, що це той самий переклад'
+
+# updates of an installed copy: GitHub's releases -> the newest installer with a checksum; a damaged download is thrown away
+def rel(v, **kw):
+    return {'body': f'## {v}', 'assets': [{'name': f'YiGeYe-Studio-Setup-{v}.exe', 'digest': 'sha256:' + 'a' * 64, 'size': 5, 'browser_download_url': f'https://github.com/x/y/{v}.exe'}], **kw}
+nr = S.newer_releases([rel('0.9.0'), rel('0.10.0'), rel('0.8.0'), rel('2.0.0', prerelease=True), rel('3.0.0', draft=True)], '0.8.0')
+assert nr['version'] == '0.10.0' and nr['notes'] == '## 0.10.0\n\n## 0.9.0', nr
+assert not S.newer_releases([rel('0.8.0')], '0.8.0') and not S.newer_releases({'message': 'x'}, '0'), 'нічого новішого'
+x = rel('9.0'); x['assets'][0]['digest'] = None; assert not S.newer_releases([x], '0.1'), 'без контрольної суми не оновлюємо'
+x = rel('9.0'); x['assets'][0]['browser_download_url'] = 'https://evil.example/a.exe'; assert not S.newer_releases([x], '0.1'), 'лише з github.com'
+with tempfile.TemporaryDirectory() as w:
+    import hashlib, io
+    u = {'version': '9.0', 'url': 'https://github.com/x', 'size': 5, 'sha256': hashlib.sha256(b'hello').hexdigest()}; op = lambda b: lambda req, timeout=0: io.BytesIO(b)
+    f = S.download_update(u, w, lambda s: None, op(b'hello')); assert open(f, 'rb').read() == b'hello'
+    try: S.download_update(u, w, lambda s: None, op(b'hellO')); assert False, 'пошкоджений файл прийнято'
+    except ValueError as e: assert 'контрольна сума' in str(e), e
+    assert not os.listdir(w), 'пошкоджений файл не лишається'
+
+# «Цей комп'ютер»: sign-in state, the skill link (in a made-up user folder), where games of an installed copy lie
+PC, WH = S.PC, S.WHERE
+# the agent and the provider share one key; the old file of the agent's own key moves over; through the key the monthly limit holds
+keep = S.PROV_FILE, S.PAY_FILE, S.spent; env_key = os.environ.pop('ANTHROPIC_API_KEY', None); S._cache.pop('spent', None)
+try:
+    a = tempfile.mkdtemp(); S.PROV_FILE, S.PAY_FILE = os.path.join(a, 'providers.json'), os.path.join(a, 'claude_pay.json'); k1, k2 = 'sk-ant-' + 'a' * 30, 'sk-ant-' + 'b' * 30; enc = lambda k: S._dpapi(k.encode(), True).hex()
+    S.agent_migrate(); assert not os.path.exists(S.PROV_FILE), 'нема чого переносити'
+    put(S.PAY_FILE, {'mode': 'api', 'key': enc(k1)}); S.agent_migrate(); assert S.claude_env()['ANTHROPIC_API_KEY'] == S.prov_key('anthropic') == k1 and os.listdir(a) == ['providers.json'], 'ключ агента перенесено'
+    put(S.PAY_FILE, {'mode': 'sub', 'key': enc(k2)}); S.agent_migrate(); assert S.prov_key('anthropic') == k1 and os.path.exists(S.PAY_FILE + '.old'), 'інший ключ не затирає ключа провайдера й не губиться'
+    S.agent_set({'auth': 'key'}); S.providers_set({'name': 'anthropic', 'budget_usd': '1'}); S.spent = lambda: {'anthropic': {'month': {'usd': 2}}}; assert S.agent_info()['auth'] == 'key', 'ліміт не скидає вибору'
+    exe_was = S.claude_exe; S.claude_exe = lambda: ['must-not-run']
+    try: S.ClaudeOnce().ask([{'content': 'x'}]); assert False, 'ліміт'
+    except ValueError as e: assert str(e).startswith('ШІ') and 'ліміт' in str(e), e
+    finally: S.claude_exe = exe_was
+    os.environ['ANTHROPIC_API_KEY'] = k2; S.providers_set({'name': 'anthropic', 'forget': True}); assert 'ANTHROPIC_API_KEY' not in S.claude_env(), 'після «Забути» агент не бере ключа зі змінної Windows'
+finally:
+    S.PROV_FILE, S.PAY_FILE, S.spent = keep; os.environ.pop('ANTHROPIC_API_KEY', None)
+    if env_key: os.environ['ANTHROPIC_API_KEY'] = env_key
+assert PC.parse_auth('{"loggedIn": true, "authMethod": "claude.ai", "subscriptionType": "max"}') == (True, 'підписка Max'), 'вхід з підпискою'
+assert PC.parse_auth('{"loggedIn": false}') == (False, '') and PC.parse_auth('error: unknown command') == (None, ''), 'без входу / стара версія'
+with tempfile.TemporaryDirectory() as w:
+    was, lp = os.environ['USERPROFILE'], None; os.environ['USERPROFILE'] = w
+    try:
+        one, two = os.path.join(w, 'one', 'skill'), os.path.join(w, 'two', 'skill')
+        for k in (one, two): os.makedirs(k); open(os.path.join(k, 'SKILL.md'), 'w').close()
+        lp = PC.link_path(); assert lp.startswith(w) and PC.skill_state(one)['state'] == 'none'
+        assert PC.skill_link(one)['state'] == 'ok' and PC.skill_link(two)['state'] == 'other', 'чужої копії без дозволу не чіпаємо'
+        PC.skill_unlink(two); assert PC.skill_state(one)['state'] == 'ok', 'видалення іншої копії посилання не прибирає'
+        assert PC.skill_link(two, force=True)['state'] == 'ok' and os.path.isfile(os.path.join(one, 'SKILL.md')), 'перемикання прибирає лише посилання'
+        PC.skill_unlink(two); assert not os.path.lexists(lp) and os.path.isfile(os.path.join(two, 'SKILL.md')), 'прибрано лише посилання'
+        os.makedirs(lp); open(os.path.join(lp, 'SKILL.md'), 'w').close(); assert PC.skill_link(one)['state'] == 'copy', 'окрема копія лишається'
+        assert PC.skill_link(one, force=True)['state'] == 'ok' and any(x.startswith('ukrainizer-skill-backup-') for x in os.listdir(os.path.join(w, '.claude'))), 'копію перенесено, не стерто'
+        shutil.rmtree(os.path.dirname(one)); assert PC.skill_state(one)['state'] in ('ok', 'broken'); assert PC.skill_link(two)['state'] == 'ok', 'посилання в нікуди замінено'
+        PC.skill_unlink(two)
+    finally: os.environ['USERPROFILE'] = was
+    saved = WH.INSTALLED, WH.APPDATA
+    try:
+        WH.INSTALLED, WH.APPDATA = True, w; assert WH.home().endswith('YiGeYe') and WH.own('extra.csv', 'x') == os.path.join(w, 'extra.csv')
+        S.studio_set(home=os.path.join(w, 'Ігри')); assert WH.home() == os.path.join(w, 'Ігри') and 'games' in WH.note() and WH.PYTHON in WH.note(), WH.note()
+    finally: WH.INSTALLED, WH.APPDATA = saved
+    assert S.home_check(os.path.join(w, 'P', 'games')) == os.path.join(w, 'P'), 'обрали саму теку games'
+    try: S.home_check(os.path.join(S.ROOT, 'x')); assert False, 'тека програми не годиться'
+    except ValueError: pass
+
+# Studio's settings: only known values of the right kind; notifications: once, when the AI stops working, and not for Claude's own reminder
+assert S.pref_clean({'zoom': 999, 'glass': 'x', 'term_font': 3, 'n_ai': False, 'bogus': 1, 'awake': 1}) == {'zoom': 150, 'term_font': 10, 'n_ai': False}
+with tempfile.TemporaryDirectory() as w:
+    keep = WH.APPDATA, S.HOME, S.hook_state, S.NOTICES
+    try:
+        WH.APPDATA, S.HOME = w, w; os.makedirs(os.path.join(w, 'N_UA')); put(os.path.join(w, 'N_UA', 'project.json'), {'title': 'Гра N', 'game_path': w}); S.NOTICES = {'seq': 0, 'items': [], 'last': {}}
+        S.studio_set(home='H'); S.settings_set({'prefs': {'updates': False}}); assert S.prefs()['updates'] is False and WH.settings()['home'] == 'H', 'інші налаштування на місці'
+        try: S.settings_set({'prefs': {'bogus': 1}}); assert False, 'невідоме налаштування прийнято'
+        except ValueError: pass
+        with S.ThreadPoolExecutor(6) as ex: list(ex.map(lambda k: S.settings_set({'prefs': {k: False}}), ('glass', 'motion', 'flash', 'n_ai', 'n_local', 'awake')))
+        assert not any(S.prefs()[k] for k in ('glass', 'motion', 'flash', 'n_ai', 'n_local', 'awake', 'updates')), 'одночасні зміни не губляться'
+        S.settings_set({'reset': True}); assert S.prefs() == S.PREFS and WH.settings()['home'] == 'H', 'скидання — лише перемикачі'
+        st = ['working']; S.hook_state = lambda p: {'state': st[0], 'text': 'ШІ ' + st[0]}
+        assert S.notices(-1, 0) == {'seq': 0, 'items': []} and S.ai_working() == ['N_UA'] and S.long_work()
+        st[0] = 'idle'; got = S.notices(0, 0); assert [(x['title'], x['kind']) for x in got['items']] == [('Гра N', 'ai')] and got['seq'] == 1, got
+        st[0] = 'waiting'; assert S.notices(1, 0)['items'] == [] and not S.long_work(), 'нагадування не дублює сповіщення'
+    finally: WH.APPDATA, S.HOME, S.hook_state, S.NOTICES = keep
 
 assert R.next_version('1.9') == '1.10' and R.next_major('1.3') == '2.0', 'номери версій'
 assert [v for v, _ in S.changelog_sections('## 0.2.0 — x\n- b\n\n## 0.1.0 — y\n')] == ['0.2.0', '0.1.0'], 'CHANGELOG.md'

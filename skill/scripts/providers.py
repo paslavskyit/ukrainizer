@@ -22,7 +22,7 @@ CATALOG = {
                  'note': 'Інша програма для моделей на вашому комп\'ютері. Увімкніть у ній сервер (Developer → Start Server).'},
     'anthropic': {'title': 'Anthropic API (Claude)', 'kind': 'cloud', 'api': 'anthropic', 'url': 'https://api.anthropic.com', 'env': 'ANTHROPIC_API_KEY',
                   'keys': 'platform.claude.com → API keys', 'billing': 'platform.claude.com → Billing', 'model': 'claude-opus-5-5',
-                  'note': 'Claude напряму, з балансу API: платите за токени, а не лімітом підписки. Haiku — найдешевший.'},
+                  'note': 'Моделі Claude через ваш ключ: платите за токени. Haiku — найдешевший. Цим самим ключем може працювати й агент.'},
     'openai': {'title': 'OpenAI', 'kind': 'cloud', 'api': 'openai', 'url': 'https://api.openai.com/v1', 'env': 'OPENAI_API_KEY',
                'keys': 'platform.openai.com → API keys', 'billing': 'platform.openai.com → Billing'},
     'gemini': {'title': 'Google Gemini', 'kind': 'cloud', 'api': 'openai', 'url': 'https://generativelanguage.googleapis.com/v1beta/openai', 'env': 'GEMINI_API_KEY',
@@ -95,7 +95,7 @@ def unreachable(url, e):
 
 def anthropic_client(key, **kw):
     try: import anthropic
-    except ImportError: raise ValueError('Немає пакета anthropic: запустіть setup.bat (або venv_uk\\Scripts\\pip install -r requirements.txt)') from None
+    except ImportError: raise ValueError('Немає пакета anthropic: запустіть setup.bat, а встановлену Studio встановіть ще раз') from None
     return anthropic, anthropic.Anthropic(api_key=key, **kw)
 
 

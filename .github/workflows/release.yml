@@ -1,0 +1,109 @@
+# Тег vX.Y.Z -> тести, інсталятор, перевірка інсталятора -> реліз у публічному репо, звідки Studio бере оновлення.
+# Ручний запуск (Actions -> Release -> Run workflow) робить усе те саме, але не публікує: інсталятор лежить в артефактах.
+# Потрібен секрет RELEASES_TOKEN: fine-grained токен лише для RELEASES_REPO з правом Contents: Read and write.
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
+env:
+  RELEASES_REPO: paslavskyit/yigeye-studio
+
+jobs:
+  # A wrong tag or a missing token is found in seconds, not after the whole build
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Tag is the top version of CHANGELOG.md
+        env: {TAG: "${{ github.event_name == 'push' && github.ref_name || '' }}"}
+        run: python3 -I installer/notes.py ${TAG:+"$TAG"}
+      - name: Releases repository is reachable and has no such release yet
+        if: github.event_name == 'push'
+        env: {GH_TOKEN: "${{ secrets.RELEASES_TOKEN }}", TAG: "${{ github.ref_name }}"}
+        run: |
+          [ -n "$GH_TOKEN" ] || { echo "::error::немає секрету RELEASES_TOKEN"; exit 1; }
+          [ "$(gh api "repos/$RELEASES_REPO" --jq .permissions.push)" = true ] || { echo "::error::RELEASES_TOKEN не може писати в $RELEASES_REPO"; exit 1; }
+          if gh api "repos/$RELEASES_REPO/releases/tags/$TAG" >/dev/null 2>&1; then echo "::error::реліз $TAG уже опубліковано"; exit 1; fi
+
+  build:
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: '3.14'} # the same X.Y as $PyVersion in installer/build.ps1, which checks it
+      - name: venv_uk
+        shell: bash
+        run: |
+          python -m venv venv_uk
+          venv_uk/Scripts/python -m pip install --disable-pip-version-check -q -r requirements.txt
+          venv_uk/Scripts/python -m pip uninstall --disable-pip-version-check -y -q pymorphy3-dicts-ru
+      - name: Inno Setup
+        shell: powershell
+        env:
+          INNO: '6.7.3'
+          INNO_SHA256: 9C73C3BAE7ED48D44112A0F48E66742C00090BDB5BEF71D9D3C056C66E97B732
+        run: |
+          $f = "$env:RUNNER_TEMP\innosetup.exe"
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/is-$($env:INNO -replace '\.', '_')/innosetup-$env:INNO.exe" -OutFile $f -UseBasicParsing
+          if ((Get-FileHash $f -Algorithm SHA256).Hash -ne $env:INNO_SHA256) { throw 'Inno Setup: SHA-256 mismatch' }
+          $p = Start-Process $f -PassThru -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER'
+          if ($p.ExitCode -ne 0) { throw "Inno Setup: $($p.ExitCode)" }
+      - name: Window
+        shell: powershell
+        run: studio\shell\build.ps1
+      - name: selftest
+        shell: bash
+        run: venv_uk/Scripts/python -I tools/selftest.py
+      - name: uitest
+        shell: bash
+        run: venv_uk/Scripts/python -I tools/uitest.py --shots "$RUNNER_TEMP/shots"
+      - name: Installer
+        shell: powershell
+        run: installer\build.ps1 -Release -Releases $env:RELEASES_REPO
+      - name: Install, run, uninstall
+        shell: powershell
+        run: installer\smoke.ps1 -Exe (Get-Item installer\dist\*.exe).FullName
+      - name: Notes and checksum
+        shell: bash
+        run: |
+          venv_uk/Scripts/python -I installer/notes.py --out installer/dist/notes.md
+          cd installer/dist && sha256sum -t *.exe > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: {name: installer, path: installer/dist/, if-no-files-found: error, retention-days: 7}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with: {name: screenshots, path: "${{ runner.temp }}/shots", if-no-files-found: ignore, retention-days: 7}
+
+  # The token is only here: nothing that builds or tests the program can read it
+  publish:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: installer, path: dist}
+      - name: Draft, upload, compare the checksum, publish
+        env: {GH_TOKEN: "${{ secrets.RELEASES_TOKEN }}", TAG: "${{ github.ref_name }}"}
+        working-directory: dist
+        run: |
+          sha256sum -c SHA256SUMS
+          exe="YiGeYe-Studio-Setup-${TAG#v}.exe"; test -f "$exe"
+          # a draft left by a failed run is ours; a published release is never replaced ("check" stops on it)
+          for id in $(gh api --paginate "repos/$RELEASES_REPO/releases" --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .id"); do gh api -X DELETE "repos/$RELEASES_REPO/releases/$id"; done
+          gh release create "$TAG" "$exe" --repo "$RELEASES_REPO" --draft --title "ЇҐЄ Studio ${TAG#v}" --notes-file notes.md
+          want="sha256:$(cut -d' ' -f1 SHA256SUMS)"
+          got=$(gh release view "$TAG" --repo "$RELEASES_REPO" --json assets --jq '.assets[0].digest')
+          [ "$got" = "$want" ] || { echo "::error::контрольна сума на GitHub ($got) не та, що в збірці ($want)"; exit 1; }
+          gh release edit "$TAG" --repo "$RELEASES_REPO" --draft=false --latest

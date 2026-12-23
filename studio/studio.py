@@ -2,7 +2,8 @@
 
 Run:  pythonw studio.py      (or start_studio.bat) -> opens an app window (Edge --app) on http://127.0.0.1:8765
 Only stdlib. Listens on 127.0.0.1 only; every API call needs the per-run token embedded in the page.
-Projects = folders ROOT/games/*_UA (ROOT = parent of this folder) with an optional project.json; ROOT/*_UA, where they
+Projects = folders HOME/games/*_UA (HOME = parent of this folder in a git clone, the user's choice in an installed copy:
+skill/scripts/where.py) with an optional project.json; HOME/*_UA, where they
 lived before 0.6.4, still works.
 
 String editor: a user edit is written to translation_uk.json (same format as the file: dict or list) AND to
@@ -10,9 +11,9 @@ overrides.json next to it (dict {key: uk} or list [{id, uk, why}] — whatever t
 `pipeline.py apply` keeps it; every edit is also logged in <project>/studio_edits.jsonl. Dictionary checks run in
 a long-lived helper (spell_worker.py) inside venv_uk.
 """
-import ast, collections, ctypes, fnmatch, glob, html, json, os, re, secrets, shutil, subprocess, tempfile, sys, threading, time, traceback, webbrowser, zipfile, zlib
+import ast, collections, ctypes, fnmatch, glob, hashlib, html, json, os, re, secrets, shutil, subprocess, tempfile, sys, threading, time, traceback, webbrowser, zipfile, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import urllib.request
+import urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import parse_qs, urlparse
 
@@ -53,9 +54,12 @@ LANG_NORM = {'english': 'en', 'polish': 'pl', 'russian': 'ru', 'ukrainian': 'uk'
              'italian': 'it', 'czech': 'cs', 'japanese': 'ja', 'jp': 'ja', 'chinese': 'zh', 'korean': 'ko', 'turkish': 'tr',
              'pt-br': 'br-pt'}
 
-if sys.stdout is None: sys.stdout = open(os.devnull, 'w')
-if sys.stderr is None: sys.stderr = open(os.path.join(HERE, 'studio.log'), 'a', encoding='utf-8')
 sys.path.insert(0, os.path.join(SKILL, 'scripts'))
+import where as WHERE  # noqa: E402  program folder, games folder, own files
+LOG = os.path.join(HERE, 'studio.log')
+if WHERE.INSTALLED: os.makedirs(WHERE.APPDATA, exist_ok=True); LOG = os.path.join(WHERE.APPDATA, 'studio.log')
+if sys.stdout is None: sys.stdout = open(os.devnull, 'w')
+if sys.stderr is None: sys.stderr = open(LOG, 'a', encoding='utf-8')
 if HERE not in sys.path: sys.path.insert(0, HERE)  # python -I does not add the script's folder (conpty.py lives here)
 import pipeline as PL  # noqa: E402  the skill's pipeline: one atomic JSON writer and one placeholder rule for both
 import project as PROJ  # noqa: E402  the project passport and the file format of new games
@@ -69,6 +73,8 @@ import tasks as TK  # noqa: E402  the task board: stage + part, who has taken it
 import share as SH  # noqa: E402  a game several people translate: the shared cloud folder and what travels through it
 import grammar_uk as GRAM  # noqa: E402  (its dictionary part runs in spell_worker.py)
 import conpty  # noqa: E402  built-in terminal (Windows pseudo console)
+import computer as PC  # noqa: E402  the skill link, Claude Code and its sign-in
+HOME = WHERE.home()  # games/ and exports/ live here
 _cache, _last_ping = {}, [time.time(), False]
 _clients, _clients_lock = {}, threading.Lock()  # open Studio windows: client id -> last ping time
 CLIENT_ALIVE = 75  # pages ping every 30 s
@@ -94,7 +100,7 @@ def client_bye(cid):
 def idle():
     """No window is open and no Claude runs here: this server may be replaced by a newly started one."""
     with _clients_lock: alive = any(time.time() - t < CLIENT_ALIVE for t in _clients.values())
-    return not alive and not any(t.alive for t in list(TERMS.values())) and not any(local_running(x) for x in list(RUNS)) and not LOCAL_JOB.get('on') and not any(x.get('on') for x in list(REVIEW.values()))
+    return not alive and not any(t.alive for t in list(TERMS.values())) and not any(local_running(x) for x in list(RUNS)) and not LOCAL_JOB.get('on') and not CLAUDE_JOB.get('on') and not any(x.get('on') for x in list(REVIEW.values()))
 
 
 def take_over(port):
@@ -122,8 +128,8 @@ def stop_now():
 
 
 def log_error(where):
-    """Unexpected errors go to studio/studio.log (the pythonw server has no console), so they can be looked into later."""
-    p = os.path.join(HERE, 'studio.log')
+    """Unexpected errors go to studio/studio.log, or %LOCALAPPDATA%/YiGeYe/studio.log of an installed copy (the pythonw server has no console), so they can be looked into later."""
+    p = LOG
     try:
         if os.path.exists(p) and os.path.getsize(p) > 1 << 20: os.replace(p, p[:-4] + '.old.log')
         with open(p, 'a', encoding='utf-8') as f: f.write(f'{time.strftime("%Y-%m-%d %H:%M:%S")} {where}\n{traceback.format_exc()}\n')
@@ -291,23 +297,23 @@ def quick_source_words(path):
 
 
 # ---------------------------------------------------------------- projects
-GAMES = 'games'  # ROOT/games/<Name>_UA; projects made before 0.6.4 may still lie in ROOT itself
+GAMES = 'games'  # HOME/games/<Name>_UA; projects made before 0.6.4 may still lie in HOME itself
 
 
 def project_path(pid):
     """The folder of an existing project, or None."""
-    return next((d for d in (os.path.join(ROOT, GAMES, pid), os.path.join(ROOT, pid)) if os.path.isdir(d)), None)
+    return next((d for d in (os.path.join(HOME, GAMES, pid), os.path.join(HOME, pid)) if os.path.isdir(d)), None)
 
 
 def new_project_path(name):
     """-> (id, folder) for a new project: the first free <name>_UA, <name>2_UA, ... The folder is not created."""
-    games = os.path.join(ROOT, GAMES); os.makedirs(games, exist_ok=True); pid = name + '_UA'; n = 2
-    while any(os.path.exists(os.path.join(b, pid)) for b in (games, ROOT)): pid = f'{name}{n}_UA'; n += 1
+    games = os.path.join(HOME, GAMES); os.makedirs(games, exist_ok=True); pid = name + '_UA'; n = 2
+    while any(os.path.exists(os.path.join(b, pid)) for b in (games, HOME)): pid = f'{name}{n}_UA'; n += 1
     return pid, os.path.join(games, pid)
 
 
 def project_dirs():
-    ids = {os.path.basename(d) for b in (os.path.join(ROOT, GAMES), ROOT) for d in glob.glob(os.path.join(b, '*_UA'))}
+    ids = {os.path.basename(d) for b in (os.path.join(HOME, GAMES), HOME) for d in glob.glob(os.path.join(b, '*_UA'))}
     return [d for d in map(project_path, sorted(ids)) if d]
 
 
@@ -690,7 +696,7 @@ def pick_import(kind):
 
 # ---- a whole Studio project handed to another translator: one archive out («Передати проєкт»), one archive in (the same
 # dialog as someone else's translation). The same filter works both ways: what may not go out is never unpacked either.
-EXPORT_DIR = 'exports'           # ROOT/exports/<Name>_UA_<date>.zip (git ignores it)
+EXPORT_DIR = 'exports'           # HOME/exports/<Name>_UA_<date>.zip (git ignores it)
 EXPORT_MARK, RECEIVED = SH.EXPORT_MARK, SH.RECEIVED  # the archive's mark; in a received / joined project until Claude has looked it over
 EXPORT_LOCAL = SH.EXPORT_LOCAL
 EXPORT_FILE_MAX, EXPORT_TOTAL_MAX, EXPORT_COUNT_MAX = 60 << 20, 2 << 30, 50_000
@@ -716,7 +722,7 @@ def export_project(body):
     st = stats(p)
     mark = {'title': p['title'], 'name': p['name'], 'uid': p.get('uid', ''), 'store': p.get('store', ''), 'appid': p.get('appid', ''), 'date': time.strftime('%Y-%m-%d %H:%M'), 'game_build': current_build(p),
             'lines': st['lines'], 'tr_lines': st['tr_lines']}
-    root = os.path.join(ROOT, EXPORT_DIR); os.makedirs(root, exist_ok=True)
+    root = os.path.join(HOME, EXPORT_DIR); os.makedirs(root, exist_ok=True)
     path = os.path.join(root, f'{p["id"]}_{time.strftime("%Y-%m-%d")}.zip'); tmp = path + '.tmp'
     try:
         with SAVE_LOCK, zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED, compresslevel=6, strict_timestamps=False) as z:
@@ -1808,10 +1814,10 @@ def changelog_sections(text):
 def app_info():
     text = open(CHANGELOG, encoding='utf-8').read() if os.path.exists(CHANGELOG) else ''
     secs = changelog_sections(text)
-    return {'version': secs[0][0] if secs else '', 'changelog': text, 'root': ROOT, 'update': dict(_update) or None, 'update_error': _update_state['error'], 'shell': os.path.exists(SHELL)}
+    return {'version': secs[0][0] if secs else '', 'changelog': text, 'root': ROOT, 'update': dict(_update) or None, 'update_error': _update_state['error'], 'installed': WHERE.INSTALLED, 'agent': agent_info(), 'first': WHERE.INSTALLED and not WHERE.settings().get('seen'), 'job': dict(UPDATE_JOB) or None, 'shell': os.path.exists(SHELL)}
 
 
-def check_update():
+def check_update_git():
     """git fetch, then compare origin's CHANGELOG.md with ours. -> '' or why it could not be checked (shown to the user)."""
     env = {**os.environ, 'GIT_TERMINAL_PROMPT': '0', 'GCM_INTERACTIVE': 'never', 'GIT_ASKPASS': 'echo', 'LC_ALL': 'C'}  # saved sign-ins work, no sign-in windows
     def git(*a): return subprocess.run(['git', '-C', ROOT, *a], capture_output=True, encoding='utf-8', errors='replace',
@@ -1829,7 +1835,248 @@ def check_update():
         return ''
     except FileNotFoundError: return 'nogit'
     except subprocess.TimeoutExpired: return 'offline'
-    except (OSError, subprocess.SubprocessError): log_error('check_update'); return 'noaccess'
+    except (OSError, subprocess.SubprocessError): log_error('check_update_git'); return 'noaccess'
+
+
+RELEASE_FILE = re.compile(r'YiGeYe-Studio-Setup-(\d+(?:\.\d+)+)\.exe')
+
+
+def newer_releases(rels, mine):
+    """GitHub's list of releases -> {version, notes, url, sha256, size} of the newest installer above our version, or {}."""
+    out = []
+    for r in rels if isinstance(rels, list) else []:
+        if r.get('draft') or r.get('prerelease'): continue
+        for a in r.get('assets') or []:
+            m = RELEASE_FILE.fullmatch(a.get('name') or ''); sha = re.fullmatch(r'sha256:([0-9a-f]{64})', a.get('digest') or '')
+            if m and sha and str(a.get('browser_download_url')).startswith('https://github.com/') and rs().vkey(m.group(1)) > rs().vkey(mine):
+                out.append({'version': m.group(1), 'notes': (r.get('body') or '').strip(), 'url': a['browser_download_url'], 'sha256': sha.group(1), 'size': a.get('size') or 0})
+    out.sort(key=lambda x: rs().vkey(x['version']), reverse=True)
+    return {**out[0], 'notes': '\n\n'.join(x['notes'] for x in out if x['notes'])} if out else {}
+
+
+def check_update_release():
+    """Installed copy: the public releases on GitHub (installed.json -> "releases": "owner/repo"). The request says nothing about the user."""
+    repo = WHERE.read(os.path.join(ROOT, 'installed.json')).get('releases') or ''
+    if not re.fullmatch(r'[\w.-]+/[\w.-]+', repo): return 'norelease'
+    try:
+        req = urllib.request.Request(f'https://api.github.com/repos/{repo}/releases?per_page=30', headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'YiGeYe-Studio'})
+        with urllib.request.urlopen(req, timeout=30) as r: new = newer_releases(json.load(r), app_info()['version'] or '0')
+    except urllib.error.HTTPError as e: return 'norelease' if e.code == 404 else 'offline'
+    except (OSError, ValueError): return 'offline'
+    _update.clear(); _update.update(new); return ''
+
+
+def check_update(): return check_update_release() if WHERE.INSTALLED else check_update_git()
+
+
+UPDATE_JOB = {}  # downloading the new installer: {on, share, error, ready}
+
+
+def at_work():
+    """What an update would cut short: a text, or ''."""
+    if any(t.alive for t in list(TERMS.values())): return 'відкрито сесію ШІ'
+    if any(local_running(x) for x in list(RUNS)): return 'модель перекладає'
+    if LOCAL_JOB.get('on') or CLAUDE_JOB.get('on'): return 'щось встановлюється'
+    if any(x.get('on') for x in list(REVIEW.values())): return 'ШІ читає переклад'
+    return ''
+
+
+def update_install(_body):
+    """«Оновити зараз»: download the installer, compare SHA-256 with GitHub's, run it and leave; it starts the new Studio itself."""
+    if not WHERE.INSTALLED: raise ValueError('Ця копія оновлюється через git')
+    if UPDATE_JOB.get('on'): return dict(UPDATE_JOB)
+    u = dict(_update)
+    if not u.get('url'): raise ValueError('Нової версії немає')
+    if why := at_work(): raise ValueError(f'Зараз не можна оновити: {why}. Завершіть це й спробуйте ще раз')
+    UPDATE_JOB.clear(); UPDATE_JOB.update(on=True, share=0, error='', ready=False)
+    def run():
+        try:
+            exe = download_update(u, os.path.join(WHERE.APPDATA, 'updates'), lambda x: UPDATE_JOB.update(share=x))
+            if why := at_work(): raise ValueError(f'Завантажено, але зараз не можна оновити: {why}. Завершіть це й натисніть ще раз')
+            subprocess.Popen([exe, '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/UPDATE'], cwd=os.path.dirname(exe))
+            UPDATE_JOB['ready'] = True; time.sleep(4); stop_now()  # the page closes its window meanwhile
+        except (OSError, ValueError) as e: UPDATE_JOB.update(on=False, error=str(e) if type(e) is ValueError else f'Не вдалося завантажити оновлення ({e})')
+        except Exception as e: log_error('update_install'); UPDATE_JOB.update(on=False, error=f'{type(e).__name__}: {e}')
+    threading.Thread(target=run, daemon=True).start(); return dict(UPDATE_JOB)
+
+
+def download_update(u, folder, say, opener=urllib.request.urlopen):
+    """-> path of the verified installer. Older downloads of ours are removed."""
+    os.makedirs(folder, exist_ok=True); exe = os.path.join(folder, f'YiGeYe-Studio-Setup-{u["version"]}.exe'); part = exe + '.part'
+    for f in glob.glob(os.path.join(glob.escape(folder), 'YiGeYe-Studio-Setup-*')):
+        try: os.remove(f)
+        except OSError: pass
+    h, n = hashlib.sha256(), 0
+    with opener(urllib.request.Request(u['url'], headers={'User-Agent': 'YiGeYe-Studio'}), timeout=60) as r, open(part, 'wb') as f:
+        while b := r.read(1 << 18): f.write(b); h.update(b); n += len(b); say(min(1, n / u['size']) if u.get('size') else None)
+    if h.hexdigest() != u['sha256']: os.remove(part); raise ValueError('Завантажений файл пошкоджено (контрольна сума не збігається). Спробуйте ще раз')
+    os.replace(part, exe); return exe
+
+
+# ---------------------------------------------------------------- «Цей комп'ютер»: what is found, what is missing, buttons to add it (computer.py)
+CLAUDE_JOB = {}  # installing Claude Code: {on, text, error}
+
+
+def setup_info(fresh=False):
+    if fresh: _cache.pop('claude_state', None)
+    home_ok = os.path.isdir(HOME); gs = installed_games()
+    cl = cached('claude_state', (find_claude(), int(time.time() // 300)), lambda: PC.claude_state(claude_env(account=True))); AGENT_SEEN.update(signed=cl['signed'], how=cl['how'])
+    return {'installed': WHERE.INSTALLED, 'home': HOME, 'home_ok': home_ok, 'free': round(shutil.disk_usage(HOME).free / 1e9) if home_ok else None, 'projects': len(project_dirs()),
+            'skill': PC.skill_state(SKILL), 'claude': cl, 'job': dict(CLAUDE_JOB) or None,
+            'agent': agent_info(), 'git': bool(PC.git_bash()), 'dict': os.path.exists(VENV_PY),
+            'steam': STEAM if os.path.isdir(STEAM) else '', 'games': len(gs), 'models_dir': os.environ.get('OLLAMA_MODELS') or os.path.join(os.path.expanduser('~'), '.ollama', 'models')}
+
+
+def setup_do(body):
+    """Buttons of «Цей комп'ютер»."""
+    global HOME
+    do = body.get('do')
+    if do == 'claude':
+        if not CLAUDE_JOB.get('on'):
+            CLAUDE_JOB.clear(); CLAUDE_JOB.update(on=True, text='Готую…', error='')
+            def run():
+                try: PC.claude_install(lambda t: CLAUDE_JOB.update(text=t))
+                except RuntimeError as e: CLAUDE_JOB['error'] = str(e)
+                except Exception as e: log_error('claude_install'); CLAUDE_JOB['error'] = f'{type(e).__name__}: {e}'
+                CLAUDE_JOB['on'] = False; _cache.pop('claude_state', None)
+            threading.Thread(target=run, daemon=True).start()
+    elif do == 'login': PC.claude_login(claude_env(account=True))
+    elif do == 'skill': PC.skill_link(SKILL, force=True)
+    elif do == 'seen': studio_set(seen=True)
+    elif do == 'home':
+        if not WHERE.INSTALLED: raise ValueError('У копії з git проєкти лежать поруч із програмою')
+        if why := at_work(): raise ValueError(f'Зараз не можна змінити теку: {why}')
+        d = pick_folder('Оберіть теку для проєктів')
+        if d:
+            d = home_check(d); os.makedirs(os.path.join(d, GAMES), exist_ok=True); studio_set(home=d); HOME = d
+    elif do == 'models':
+        if OLL.models(OLLAMA) is not None: raise ValueError('Ollama вже працює. Змініть теку моделей у її власних налаштуваннях')
+        d = pick_folder('Оберіть теку для моделей (потрібно приблизно 8 ГБ)')
+        if d: OLL.set_models_dir(d)
+    else: raise ValueError('Невідома дія')
+    return setup_info()
+
+
+def home_check(d):
+    """A folder for games/: the user may point at games itself; never inside the program, which updates replace."""
+    d = os.path.normpath(d)
+    if os.path.basename(d).lower() == GAMES: d = os.path.dirname(d)
+    if WHERE.inside(d, ROOT): raise ValueError('Це тека самої програми: оновлення її замінює. Оберіть іншу')
+    return d
+
+
+# ---------------------------------------------------------------- Studio's own settings: look, notifications, start with Windows (studio.json -> "prefs")
+PREFS = {'zoom': 100, 'glass': True, 'motion': True, 'term_font': 13, 'window': True,  # look: page zoom %, acrylic, animations, terminal font px, remember the window's place
+         'side': True, 'focus_full': True,                                            # the sidebar is shown; focus mode takes the whole screen
+         'n_ai': True, 'n_local': True, 'flash': True,                                # tell when the AI waits for you / a model has finished; blink on the taskbar
+         'updates': True, 'awake': True}                                              # look for updates by itself; keep Windows awake while the AI or a model works
+PREF_RANGE = {'zoom': (80, 150), 'term_font': (10, 22)}
+LICENSES = os.path.join(ROOT, 'LICENSES.txt')  # installer/licenses.py: only an installed copy has it
+
+
+def pref_clean(raw):
+    """Only known settings of the right kind; numbers are kept within their range."""
+    out = {}
+    for k, d in PREFS.items():
+        v = (raw or {}).get(k)
+        if isinstance(d, bool):
+            if isinstance(v, bool): out[k] = v
+        elif isinstance(v, (int, float)) and not isinstance(v, bool): out[k] = int(min(PREF_RANGE[k][1], max(PREF_RANGE[k][0], v)))
+    return out
+
+
+def prefs():
+    p = WHERE.settings().get('prefs'); return {**PREFS, **pref_clean(p if isinstance(p, dict) else {})}
+
+
+def settings_info():
+    return {'prefs': prefs(), 'autostart': PC.autostart_on(ROOT), 'installed': WHERE.INSTALLED, 'licenses': os.path.isfile(LICENSES),
+            'paths': {'app': ROOT, 'home': HOME, 'data': WHERE.APPDATA, 'log': LOG if os.path.isfile(LOG) else ''}}
+
+
+def settings_set(body):
+    """{prefs: {name: value}} | {autostart: bool} | {reset: true} | {open: home|data|log|app} — a folder from Studio's own list, never a path from the page."""
+    if 'open' in body:
+        f = settings_info()['paths'].get(str(body['open']))
+        if not f or not os.path.exists(f): raise ValueError('Такого файлу чи теки ще немає')
+        os.startfile(f)
+    if body.get('reset'): studio_set(prefs={})
+    if isinstance(body.get('prefs'), dict):
+        new = pref_clean(body['prefs'])
+        if set(body['prefs']) - set(new): raise ValueError('Невідоме налаштування')
+        with STUDIO_LOCK: was = prefs(); studio_set(prefs={**{k: v for k, v in was.items() if v != PREFS[k]}, **new})
+        if new.get('updates') and not was['updates']: threading.Thread(target=update_now, daemon=True).start()
+    if 'autostart' in body: PC.autostart_set(PC.start_command(ROOT) if body['autostart'] else '')
+    return settings_info()
+
+
+def ai_working():
+    """Projects where the AI is in the middle of an answer (the terminal here or a session elsewhere)."""
+    out = []
+    for d in project_dirs():
+        h = hook_state({'dir': d, 'id': os.path.basename(d)})
+        if h and h['state'] == 'working': out.append(os.path.basename(d))
+    return out
+
+
+def long_work():
+    return bool(any(local_running(x) for x in list(RUNS)) or LOCAL_JOB.get('on') or CLAUDE_JOB.get('on') or UPDATE_JOB.get('on') or any(x.get('on') for x in list(REVIEW.values())) or ai_working())
+
+
+def awake_loop():
+    """Hours of translation must not be cut short by Windows going to sleep; the screen may still turn off.
+    SetThreadExecutionState holds for the thread that asked, so this one thread asks and takes it back."""
+    on = False
+    while True:
+        try:
+            want = prefs()['awake'] and long_work()
+            if want != on: ctypes.windll.kernel32.SetThreadExecutionState(0x80000001 if want else 0x80000000); on = want  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+        except Exception: log_error('awake')
+        time.sleep(20)
+
+
+# ---- what the page turns into Windows notifications: the AI waits for you, a model has finished.
+# The page asks with a long request and gets the answer the moment something happens: timers of a minimized window run once a minute.
+NOTICES = {'seq': 0, 'items': [], 'last': {}}
+NOTICE_LOCK = threading.Lock()
+
+
+def notice_scan():
+    """Compare every project with the last look; what changed becomes an item {seq, kind: ai | local, id, title, text}."""
+    with NOTICE_LOCK:
+        for d in project_dirs():
+            pid = os.path.basename(d); h = hook_state({'dir': d, 'id': pid}); st = h['state'] if h else None; loc = local_running(pid)
+            was = NOTICES['last'].get(pid); NOTICES['last'][pid] = (st, loc)
+            if was is None: continue  # the first look: nothing to compare with
+            new = []
+            # «waiting» a minute after «idle» is Claude's own reminder of an answer we have told about already
+            if was[0] == 'working' and st in ('waiting', 'idle'): new.append(('ai', h['text']))
+            run = RUNS.get(pid)
+            if was[1] and not loc and run and not run.get('stopped'):
+                new.append(('local', 'Модель переклала свої рядки' if run['proc'].poll() == 0 else 'Переклад моделлю зупинився: відкрийте «Огляд»'))
+            if not new: continue
+            try: title = load_project(pid)['title']
+            except Exception: title = pid
+            for kind, text in new:
+                NOTICES['seq'] += 1; NOTICES['items'].append({'seq': NOTICES['seq'], 'kind': kind, 'id': pid, 'title': title, 'text': text})
+        del NOTICES['items'][:-50]
+
+
+def notices(since, hold=25):
+    """Items after `since`; with nothing new the answer waits up to `hold` seconds. since < 0: where to start from."""
+    end = time.time() + hold
+    while True:
+        notice_scan()
+        with NOTICE_LOCK: seq = NOTICES['seq']; new = [x for x in NOTICES['items'] if x['seq'] > since] if since >= 0 else []
+        if new or not 0 <= since <= seq or time.time() >= end: return {'seq': seq, 'items': new}
+        time.sleep(2)
+
+
+STUDIO_LOCK = threading.RLock()  # studio.json: two quick changes must not overwrite each other
+
+
+def studio_set(**kw):
+    with STUDIO_LOCK: os.makedirs(WHERE.APPDATA, exist_ok=True); PL.save(os.path.join(WHERE.APPDATA, 'studio.json'), {**WHERE.settings(), **kw})
 
 
 def update_now():
@@ -1840,7 +2087,9 @@ def update_now():
 def check_updates():
     """At start and every 6 h; after a failure (no network yet) again in 10 minutes."""
     while True:
-        update_now(); time.sleep(600 if _update_state['error'] == 'offline' else 6 * 3600)
+        if prefs()['updates']: update_now()
+        else: _update_checked.set()  # the page's first call waits for it
+        time.sleep(600 if _update_state['error'] == 'offline' else 6 * 3600)
 
 
 # ---------------------------------------------------------------- hotfixes (skill/scripts/release_snapshot.py)
@@ -2227,11 +2476,13 @@ def local_start(body):
 class ClaudeOnce:
     """One answer of Claude Code without a session, tools, hooks or skills: cheap enough for a single line."""
     by, model = 'claude', 'Claude'
-    def __init__(self): self.tin = self.tokens = self.seconds = self.wh = self.usd = 0
+    def __init__(self): self.tin = self.tokens = self.seconds = self.wh = self.usd = 0; self.via = ''
 
     def ask(self, messages, keys=None, temperature=0):
         argv = claude_exe() + ['-p', '--safe-mode', '--tools', '', '--no-session-persistence', '--model', 'opus', '--effort', 'low', '--output-format', 'json',
                                '--system-prompt', 'You translate video games into Ukrainian. Answer with JSON only.']
+        self.via = 'key' if agent_info()['auth'] == 'key' else ''
+        if self.via and (why := prov_ready('anthropic')): raise ValueError(f'ШІ працює через ключ API, а {why}: налаштування Studio → «ШІ й моделі»')
         t = time.time()
         try:
             r = subprocess.run(argv, input='\n\n'.join(m['content'] for m in messages), capture_output=True, encoding='utf-8', errors='replace',
@@ -2252,7 +2503,7 @@ def usage(pid):
     for f in usage_logs(d):
         with open(f, encoding='utf-8', errors='replace') as fh:
             for line in fh:
-                try: x = json.loads(line); g = res.setdefault((x['by'], x['model']), {'by': x['by'], 'model': x['model'], 'lines': 0, 'words': 0, 'in': 0, 'out': 0, 'sec': 0, 'wh': 0, 'usd': 0, 'first': x['t'], 'last': 0})
+                try: x = json.loads(line); g = res.setdefault((x['by'], x['model'], x.get('via')), {'by': x['by'], 'model': x['model'], 'via': x.get('via') or '', 'lines': 0, 'words': 0, 'in': 0, 'out': 0, 'sec': 0, 'wh': 0, 'usd': 0, 'first': x['t'], 'last': 0})
                 except (ValueError, KeyError, TypeError): continue  # a line cut by a sudden stop
                 for k in ('lines', 'words', 'in', 'out', 'sec', 'wh', 'usd'): g[k] += x.get(k) or 0
                 if x.get('unpriced'): g['unpriced'] = True
@@ -2632,7 +2883,7 @@ def actual_sessions(pid):
 
 def allowed_path(path):
     path = os.path.normcase(os.path.abspath(path))
-    roots = [ROOT, LIBCACHE] + [load_project(os.path.basename(d)).get('game_path', '') for d in project_dirs()]
+    roots = [ROOT, HOME, LIBCACHE] + [load_project(os.path.basename(d)).get('game_path', '') for d in project_dirs()]
     return any(r and path.startswith(os.path.normcase(os.path.abspath(r)) + os.sep) for r in roots)
 
 
@@ -2647,23 +2898,17 @@ VENDOR = {'xterm.js': 'text/javascript; charset=utf-8', 'addon-fit.js': 'text/ja
 SESSION_ID = re.compile(r'[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}')
 
 
-def find_claude():
-    """The claude command; the native installer puts it in ~/.local/bin but does not always add that folder to PATH."""
-    c = shutil.which('claude')
-    if c: return c
-    c = os.path.join(os.path.expanduser('~'), '.local', 'bin', 'claude.exe')
-    return c if os.path.isfile(c) else None
+find_claude = PC.find_claude
 
 
 def claude_exe():
     c = find_claude()
-    if not c: raise ValueError('Claude Code не знайдено (немає команди claude). Встановіть Claude Code і перезапустіть Studio.')
+    if not c: raise ValueError('Claude Code не знайдено (немає команди claude). Встановіть його в налаштуваннях Studio: шестерня внизу бічної панелі → «Цей комп\'ютер».')
     return ['cmd.exe', '/c', c] if c.lower().endswith(('.cmd', '.bat')) else [c]
 
 
-# ---- who pays for Claude: the subscription of /login, or the prepaid balance of an Anthropic Console API key.
-# The key lives outside the repo and the projects, encrypted for this Windows user (DPAPI); the page never gets it back.
-PAY_FILE = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'YiGeYe', 'claude_pay.json')
+# ---- keys: outside the repo and the projects, encrypted for this Windows user (DPAPI); the page never gets one back.
+PAY_FILE = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'YiGeYe', 'claude_pay.json')  # up to 0.16: the agent's own key; agent_migrate() moves it to providers.json
 API_KEY = re.compile(r'sk-ant-[A-Za-z0-9_\-]{20,200}')
 
 
@@ -2680,37 +2925,6 @@ def _dpapi(data, protect):
     finally: ctypes.windll.kernel32.LocalFree(ctypes.cast(out.p, ctypes.c_void_p))
 
 
-def pay_raw():
-    return jload(PAY_FILE, {}) or {}
-
-
-def pay_key():
-    k = pay_raw().get('key')
-    if not k: return ''
-    try: return _dpapi(bytes.fromhex(k), False).decode()
-    except (ValueError, OSError): return ''  # another Windows user or a damaged file: as if there were no key
-
-
-def pay_info():
-    r = pay_raw(); k = pay_key()
-    return {'mode': 'api' if r.get('mode') == 'api' and k else 'sub', 'key': bool(k), 'tail': k[-4:] if k else ''}
-
-
-def pay_set(body):
-    """The user's choice in «Оплата Claude»: mode sub/api, a new key, or forget the key."""
-    r = pay_raw()
-    if body.get('forget'): r.pop('key', None); r['mode'] = 'sub'
-    if body.get('key'):
-        k = str(body['key']).strip()
-        if not API_KEY.fullmatch(k): raise ValueError('Це не схоже на ключ API: він починається з «sk-ant-». Скопіюйте його з platform.claude.com → API keys')
-        r['key'] = _dpapi(k.encode(), True).hex()
-    if 'mode' in body:
-        if body['mode'] not in ('sub', 'api'): raise ValueError('Невідомий вибір')
-        if body['mode'] == 'api' and not (r.get('key')): raise ValueError('Спершу вставте ключ API')
-        r['mode'] = body['mode']
-    os.makedirs(os.path.dirname(PAY_FILE), exist_ok=True); PL.save(PAY_FILE, r); return pay_info()
-
-
 def me_info():
     """Who works at this computer: the name your edits and spending are signed with in a shared project (pipeline.py me)."""
     m = PL.me(); return {**m, 'default': os.environ.get('USERNAME', ''), 'set': bool(PL.soft(os.path.join(PL.APPDATA, 'me.json')).get('name'))}
@@ -2723,18 +2937,55 @@ def me_set(body):
     f = os.path.join(PL.APPDATA, 'me.json'); os.makedirs(PL.APPDATA, exist_ok=True); PL.save(f, {**PL.soft(f), 'name': name}); return me_info()
 
 
-def claude_env():
-    """Environment for every Claude that Studio starts. «Баланс API»: the key goes in ANTHROPIC_API_KEY (it outranks /login);
-    «Підписка»: a key left in Windows' variables is taken out, so the choice on the page is what pays."""
+# ---- the agent (Claude Code) works through the account it is signed in to, or through the key of the provider «Anthropic API»:
+# one key for the agent and for translation. The choice is providers.json -> "agent": {"auth": "account" | "key"}.
+AGENT_SEEN = {}  # what `claude auth status` said last: {signed, how}
+
+
+def agent_info():
+    k = prov_key('anthropic'); auth = 'key' if k and (prov_raw().get('agent') or {}).get('auth') == 'key' else 'account'
+    return {'auth': auth, 'key': bool(k), 'tail': k[-4:] if k else '', 'signed': AGENT_SEEN.get('signed'), 'how': AGENT_SEEN.get('how', '')}
+
+
+def agent_set(body):
+    """«Агент» in the settings: auth account / key, and a new key at once if there was none."""
+    auth = body.get('auth')
+    if auth not in ('account', 'key'): raise ValueError('Невідомий вибір')
+    with PROV_LOCK:
+        if body.get('key'): providers_set({'name': 'anthropic', 'key': body['key']})
+        if auth == 'key' and not prov_key('anthropic'): raise ValueError('Спершу вставте ключ API')
+        PL.save(PROV_FILE, {**prov_raw(), 'agent': {'auth': auth}})
+    return providers_info()
+
+
+def agent_migrate():
+    """claude_pay.json of 0.16 and older -> providers.json. A different key already set for the provider stays; then the old file is kept beside as .old."""
+    r = jload(PAY_FILE, {}) or {}
+    if not os.path.isfile(PAY_FILE): return
+    with PROV_LOCK:
+        raw = prov_raw(); e = raw.setdefault('anthropic', {}); own = e.get('key'); k = r.get('key')
+        if k and not own: e['key'] = k
+        if k and r.get('mode') == 'api': raw['agent'] = {'auth': 'key'}
+        PL.save(PROV_FILE, raw)
+    same = lambda: _dpapi(bytes.fromhex(k), False) == _dpapi(bytes.fromhex(own), False)
+    try: lost = bool(k and own) and not same()
+    except (ValueError, OSError): lost = True
+    os.replace(PAY_FILE, PAY_FILE + '.old') if lost else os.remove(PAY_FILE)
+
+
+def claude_env(account=False):
+    """Environment for every Claude that Studio starts. With the key: it goes in ANTHROPIC_API_KEY (it outranks the sign-in);
+    with the account: a key left in Windows' variables is taken out, so the choice on the page is what works."""
     env = {k: v for k, v in os.environ.items() if k.upper() != 'ANTHROPIC_API_KEY'}
-    if pay_info()['mode'] == 'api': env['ANTHROPIC_API_KEY'] = pay_key()
+    if not account and agent_info()['auth'] == 'key': env['ANTHROPIC_API_KEY'] = prov_key('anthropic')
     return env
 
 
 # ---- other translators: local programs and cloud APIs with a key (skill/scripts/providers.py): Studio's own settings (openGlobal), spending in «Витрати».
-# Keys, prices and monthly limits live next to the Claude key, keys encrypted the same way; the page never gets a key back.
+# Keys (encrypted), prices and monthly limits are in providers.json.
 # What was spent is counted from your usage/<member>.jsonl (and the old llm_usage.jsonl) of every game, so a monthly limit holds across all of them.
 PROV_FILE = os.path.join(os.path.dirname(PAY_FILE), 'providers.json')
+PROV_LOCK = threading.RLock()  # providers.json is read, changed and written
 URL_EDIT = ('ollama', 'lmstudio', 'custom')  # the others have one address
 
 
@@ -2743,12 +2994,11 @@ def prov_raw():
 
 
 def prov_key(name):
-    """The key: the one typed in Studio; else, for Anthropic, the key of «Хто платить за Claude»; else the Windows variable."""
+    """The key: the one typed in Studio, else the Windows variable."""
     k = (prov_raw().get(name) or {}).get('key')
     if k:
         try: return _dpapi(bytes.fromhex(k), False).decode()
         except (ValueError, OSError): return ''
-    if name == 'anthropic' and pay_key(): return pay_key()
     env = PV.CATALOG[name]['env']
     return os.environ.get(env, '').strip() if env else ''
 
@@ -2774,14 +3024,14 @@ def usage_files():
 
 def spent():
     """{provider: {'month': {usd, tokens, lines, words, unpriced}, 'all': {...}, 'rl': last rate limits, 'rl_t': when}} over every game.
-    Ollama's rows say «local»; single lines and checks by Claude Code say «claude»."""
+    Ollama's rows say «local»; single lines and checks by Claude Code say «claude», and with «via: key» they are Anthropic's money."""
     fs = usage_files(); m0 = month_start()
     def run():
         res = {}
         for f in fs:
             with open(f, encoding='utf-8', errors='replace') as fh:
                 for line in fh:
-                    try: x = json.loads(line); name = PV.by_name(x['by']); t = x['t']
+                    try: x = json.loads(line); name = 'anthropic' if x.get('via') == 'key' else PV.by_name(x['by']); t = x['t']
                     except (ValueError, KeyError, TypeError): continue  # a line cut by a sudden stop
                     g = res.setdefault(name, {'month': {}, 'all': {}, 'rl': None, 'rl_t': 0})
                     for part in ('all',) + (('month',) if t >= m0 else ()):
@@ -2815,7 +3065,7 @@ def providers_info():
     sp = spent(); raw = prov_raw(); out = []
     for n, c in PV.CATALOG.items():
         cfg = prov_cfg(n); k = prov_key(n); s = sp.get(n) or {}; lu, lt = prov_left(n)
-        own = bool((raw.get(n) or {}).get('key')); src = 'own' if own else 'claude' if n == 'anthropic' and k and k == pay_key() else 'env' if k else ''
+        own = bool((raw.get(n) or {}).get('key')); src = 'own' if own else 'env' if k else ''
         out.append({'name': n, 'title': c['title'], 'kind': c['kind'], 'note': c.get('note', ''), 'keys': c.get('keys', ''), 'billing': c.get('billing', ''),
                     'env': c['env'] or '', 'needs_key': PV.needs_key(n), 'key': bool(k), 'tail': k[-4:] if k else '', 'key_from': src,
                     'url': cfg['url'], 'url_edit': n in URL_EDIT, 'model': cfg['model'], 'models': cfg['models'][:500],
@@ -2824,7 +3074,7 @@ def providers_info():
                     'month': s.get('month') or {}, 'all': s.get('all') or {}, 'rl': s.get('rl'), 'rl_t': s.get('rl_t'),
                     'balance': cfg['balance'], 'checked': cfg['checked'], 'ready': not prov_ready(n, k), 'why': prov_ready(n, k),
                     'running': [load_project(x)['title'] for x, r in list(RUNS.items()) if r.get('provider', 'ollama') == n and local_running(x)]})
-    return {'providers': out, 'claude': (sp.get('claude') or {}).get('month') or {}, 'month': time.strftime('%m.%Y')}
+    return {'providers': out, 'claude': (sp.get('claude') or {}).get('month') or {}, 'month': time.strftime('%m.%Y'), 'agent': agent_info()}
 
 
 def _num(v, kind=float):
@@ -2839,8 +3089,15 @@ def providers_set(body):
     """The user's changes to one provider: key (or forget it), address, model, own price, monthly limits. Empty = not set."""
     n = body.get('name')
     if n not in PV.CATALOG: raise ValueError('Невідомий провайдер')
+    with PROV_LOCK: _providers_set(n, body)
+    return providers_info()
+
+
+def _providers_set(n, body):
     raw = prov_raw(); e = raw.setdefault(n, {})
-    if body.get('forget'): e.pop('key', None)
+    if body.get('forget'):
+        e.pop('key', None)
+        if n == 'anthropic': raw['agent'] = {'auth': 'account'}  # never quietly go on with a key from Windows' variables
     if body.get('key'):
         k = str(body['key']).strip()
         if n == 'anthropic' and not API_KEY.fullmatch(k): raise ValueError('Це не схоже на ключ Anthropic API: він починається з «sk-ant-». Скопіюйте його з platform.claude.com → API keys')
@@ -2854,7 +3111,7 @@ def providers_set(body):
     for k in ('price_in', 'price_out', 'budget_usd'):
         if k in body: e[k] = _num(body[k])
     if 'budget_tokens' in body: e['budget_tokens'] = None if (t := _num(body['budget_tokens'])) is None else int(t)
-    os.makedirs(os.path.dirname(PROV_FILE), exist_ok=True); PL.save(PROV_FILE, raw); return providers_info()
+    os.makedirs(os.path.dirname(PROV_FILE), exist_ok=True); PL.save(PROV_FILE, raw)
 
 
 def providers_check(body):
@@ -2944,7 +3201,7 @@ def brief(pid):
     mark = {'done': 'готово', 'active': 'зараз', 'partial': 'розпочато', 'todo': 'ще ні'}
     out = [f'# Стан проєкту за даними ЇҐЄ Studio, {time.strftime("%Y-%m-%d %H:%M")}',
            f'Гра «{p["title"]}», рушій {p.get("engine") or "?"}. Тека гри: {p.get("game_path") or "не вказано"}. Робоча тека: {p["dir"]}.',
-           *([] if os.path.normcase(ROOT) == os.path.normcase(r'D:\UKRAINIZER') else [f'Інструменти на цьому комп\'ютері лежать у {ROOT}: усюди, де в скілі стоїть D:\\UKRAINIZER, бери цей шлях.']),
+           *([x] if (x := WHERE.note()) else []),
            'Етапи: ' + '; '.join(s['name'] + ' — ' + (f'частин {s["done"]} з {s["total"]}' if s.get('total') else mark[s['state']])
                                   for s in d['pipeline']) + '.']
     if st['lines']: out.append(f'Перекладено рядків: {st["tr_lines"]} з {st["lines"]} ({st["tr_words"]} з {st["words"]} слів оригіналу).')
@@ -3029,7 +3286,7 @@ def claude_argv(p, sid=None, prompt=None):
 
 def claude_info(pid):
     p = load_project(pid)
-    return {'sessions': sessions(p), 'running': term_running(pid), 'wt': bool(shutil.which('wt')), 'claude': bool(find_claude()), 'pay': pay_info()}
+    return {'sessions': sessions(p), 'running': term_running(pid), 'wt': bool(shutil.which('wt')), 'claude': bool(find_claude()), 'agent': agent_info()}
 
 
 def open_wt(body):
@@ -3092,7 +3349,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path); q = parse_qs(u.query); a = lambda k, dflt='': q.get(k, [dflt])[0]
         if u.path in ('/', '/index.html'):
-            page = open(os.path.join(HERE, 'index.html'), encoding='utf-8').read().replace('__TOKEN__', TOKEN).replace('__WINDOW__', '%d,%d' % WINDOW)
+            page = open(os.path.join(HERE, 'index.html'), encoding='utf-8').read().replace('__TOKEN__', TOKEN).replace('__WINDOW__', '%d,%d' % WINDOW).replace('__PREFS__', json.dumps(prefs()))
             return self.send(200, page.encode('utf-8'), 'text/html; charset=utf-8')
         if not self.guard(q): return
         try:
@@ -3137,8 +3394,11 @@ class H(BaseHTTPRequestHandler):
                 if a('wait'): _update_checked.wait(130)  # the page's first call waits for the start-up check (2 git calls, 60 s each)
                 return self.send(200, app_info())
             if u.path == '/api/claude': return self.send(200, claude_info(a('id')))
-            if u.path == '/api/pay': return self.send(200, pay_info())
             if u.path == '/api/me': return self.send(200, me_info())
+            if u.path == '/api/setup': return self.send(200, setup_info(bool(a('fresh'))))
+            if u.path == '/api/settings': return self.send(200, settings_info())
+            if u.path == '/api/licenses': return self.send(200, {'text': open(LICENSES, encoding='utf-8').read() if os.path.isfile(LICENSES) else ''})
+            if u.path == '/api/notices': return self.send(200, notices(int(a('since', '-1') or -1)))
             if u.path == '/api/backup': return self.send(200, backup_info())
             if u.path == '/api/glossary': return self.send(200, gloss_info(a('id'), a('kind') or 'glossary'))
             if u.path == '/api/dict': return self.send(200, dict_find(a('q') or '', int(a('o') or 0), own=a('own') == '1', letter=a('l'), section=a('s')))
@@ -3169,8 +3429,11 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/check': return self.send(200, check_text(body))
             if u.path == '/api/trash': return self.send(200, trash_project(body))
             if u.path == '/api/claude/wt': return self.send(200, open_wt(body))
-            if u.path == '/api/pay': return self.send(200, pay_set(body))
+            if u.path == '/api/agent': return self.send(200, agent_set(body))
             if u.path == '/api/me': return self.send(200, me_set(body))
+            if u.path == '/api/setup': return self.send(200, setup_do(body))
+            if u.path == '/api/settings': return self.send(200, settings_set(body))
+            if u.path == '/api/update': return self.send(200, update_install(body))
             if u.path == '/api/tasks': return self.send(200, tasks_set(body))
             if u.path == '/api/share/pick': return self.send(200, share_pick(body))
             if u.path == '/api/share/create': return self.send(200, share_create(body))
@@ -3247,7 +3510,8 @@ def window_box():
 
 
 def open_window(url):
-    if os.path.exists(SHELL) and '--edge' not in sys.argv: subprocess.Popen([SHELL, url]); return  # Windows 11 acrylic window
+    if os.path.exists(SHELL) and '--edge' not in sys.argv:  # Windows 11 acrylic window; an older StudioShell.exe reads the address only
+        pf = prefs(); subprocess.Popen([SHELL, url, '--zoom', str(pf['zoom'] / 100)] + ([] if pf['window'] else ['--default-size'])); return
     edge = next((e for e in EDGE if os.path.exists(e)), None)
     if edge:
         (w, h), pos = window_box()
@@ -3273,9 +3537,12 @@ def main():
             if window: open_window(f'http://127.0.0.1:{port}/')
             return
     threading.Thread(target=watchdog, daemon=True).start()
+    try: agent_migrate()
+    except (OSError, ValueError): log_error('agent_migrate')
     threading.Thread(target=check_updates, daemon=True).start()
     threading.Thread(target=share_loop, daemon=True).start()
     threading.Thread(target=backup_loop, daemon=True).start()
+    threading.Thread(target=awake_loop, daemon=True).start()
     if window: open_window(f'http://127.0.0.1:{port}/')
     srv.serve_forever()
 

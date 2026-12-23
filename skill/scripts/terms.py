@@ -1,18 +1,20 @@
 """Dictionary of Ukrainian video-game terms (dicts/videogame_terms/terms.csv, CC BY-NC-SA): 1400 English terms -> Ukrainian.
 
 A reference, not a law: the project's glossary.md and the user's own decisions win over it.
-Own additions and corrections live apart, in dicts/videogame_terms/extra.csv (the same columns; ЇҐЄ Studio → «Глосарій» →
+Own additions and corrections live apart, in dicts/videogame_terms/extra.csv (an installed Studio: %LOCALAPPDATA%/YiGeYe/extra.csv; the same columns; ЇҐЄ Studio → «Глосарій» →
 «Словник»): a row there with the same English term replaces the dictionary's, so terms.csv stays as its authors made it.
 
   python -I terms.py find "<term>" [...]       # entries with the term, with descriptions
   python -I terms.py for <file.json> [--out f] # only the terms that occur in these lines ([{"en"}, ...]): units.json, a batch…
 """
 import collections, csv, json, os, re, sys
+if (_here := os.path.dirname(os.path.abspath(__file__))) not in sys.path: sys.path.insert(0, _here)
+import where  # noqa: E402
 
 # realpath: the skill is reached through the link ~/.claude/skills/ukrainizer, and dicts/ is next to the real folder
 FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..', 'dicts', 'videogame_terms', 'terms.csv')
 WORD = re.compile(r"[A-Za-z0-9+]+(?:['’.-][A-Za-z0-9]+)*")
-EXTRA = os.path.join(os.path.dirname(FILE), 'extra.csv')
+EXTRA = where.own('extra.csv', os.path.join(os.path.dirname(FILE), 'extra.csv'))
 HEAD = ['№', 'Оригінал', 'Розділ, підрозділ', 'Опис', 'Переклад 1', 'Переклад 2', 'Переклад 3', 'Переклад 4']
 _index, _longest, _built = None, 1, None
 
@@ -35,7 +37,7 @@ def entries():
 
 def save_own(rows):
     """[{en, section, about, uk: [...]}] -> extra.csv (whole file, atomically)."""
-    tmp = EXTRA + '.tmp'
+    os.makedirs(os.path.dirname(EXTRA), exist_ok=True); tmp = EXTRA + '.tmp'
     with open(tmp, 'w', encoding='utf-8', newline='') as f:
         w = csv.writer(f); w.writerow(HEAD)
         for i, e in enumerate(rows, 1): w.writerow([i, e['en'], e.get('section', ''), e.get('about', ''), *(list(e['uk']) + [''] * 4)[:4]])

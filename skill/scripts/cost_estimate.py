@@ -39,9 +39,12 @@ Per-agent overhead (reading guides/glossary, scripts, checks) dominates; words m
 technical complexity. Accuracy: roughly ±35%. Add new projects' `actual` numbers here to recalibrate.
 """
 import collections, datetime as dt, glob, json, math, os, re, statistics, sys
+if (_here := os.path.dirname(os.path.abspath(__file__))) not in sys.path: sys.path.insert(0, _here)
+import where  # noqa: E402
 
 sys.stdout.reconfigure(encoding='utf-8')
-QUOTA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'references', 'quota.json')
+QUOTA_SHIPPED = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'references', 'quota.json')
+QUOTA_FILE = where.own('quota.json', QUOTA_SHIPPED)  # an installed copy starts from the shipped measurements and keeps its own
 MODELS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'references', 'models.json')
 FABLE_CAP = 0.5   # Max/Ultra: Fable has its own weekly cap = 50% of the weekly limit (support.claude.com 11145838)
 PLANS = {  # multiplier vs Pro: (5-hour session, weekly); None = no such limit
@@ -174,7 +177,8 @@ def estimate():
 
 
 def load_quota():
-    return json.load(open(QUOTA_FILE, encoding='utf-8')) if os.path.exists(QUOTA_FILE) else {'measurements': []}
+    f = next((x for x in (QUOTA_FILE, QUOTA_SHIPPED) if os.path.exists(x)), None)
+    return json.load(open(f, encoding='utf-8')) if f else {'measurements': []}
 
 
 def pro_budgets(q):

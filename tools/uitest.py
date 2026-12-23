@@ -263,18 +263,41 @@ def test(pg, d):
     pg.js("closeM('m-new')")
     pg.js("setTab('claude')"); pg.wait("CL&&$('clbar')&&$('clbar').textContent", 'назад на вкладку Claude')
 
-    S.PAY_FILE = os.path.join(tempfile.mkdtemp(), 'claude_pay.json'); key = 'sk-ant-api03-' + 'x' * 40 + 'WXYZ'
-    pg.js("payOpen()"); pg.wait("$('m-pay').classList.contains('on')&&$('pay-mode')", 'вікно «Хто платить»'); pg.shot('pay')
-    bad = json.loads(pg.js(A11Y)); assert not bad, f'оплата: {bad}'
-    pg.js(f"$('pay-mode').value='api';$('pay-key').value='{key}';paySave($('pay-save'))"); pg.wait("!$('m-pay').classList.contains('on')&&$('clbar').textContent.includes('баланс API')", 'оплата з API')
-    assert key not in open(S.PAY_FILE, encoding='utf-8').read() and S.claude_env().get('ANTHROPIC_API_KEY') == key, 'ключ зашифровано й передається Claude'
-    assert key not in pg.js("JSON.stringify(CL)+document.body.innerHTML"), 'сторінка ключа не бачить'
-    pg.js("payOpen()"); pg.wait("$('m-pay').classList.contains('on')&&$('pay-key').placeholder.includes('WXYZ')", 'ключ збережено'); pg.js("payForget(document.querySelector('#pay-body .danger'))")
-    pg.wait("$('clbar').textContent.includes('Оплата: підписка')", 'ключ забуто'); assert 'ANTHROPIC_API_KEY' not in S.claude_env(), 'з підписки — без ключа'
+    # the agent works through the account or the key of «Anthropic API»: one key, chosen in the settings, shown elsewhere
+    key = 'sk-ant-api03-' + 'x' * 40 + 'WXYZ'; pc = {'path': 'c', 'version': '2.1', 'signed': True, 'how': 'підписка Max'}; sk = {'state': 'ok', 'at': ''}
+    S.PC.claude_state = lambda env=None: dict(pc); S.PC.skill_state = lambda k: dict(sk); S._cache.pop('claude_state', None)
+    pg.js("$('cl-agent').click()"); pg.wait("CUR===null&&$('ag-body')&&$('ag-body').textContent.includes('підписка Max')", 'картка «Агент»')
+    pg.js("$('ag-body').querySelector('input[value=key]').click()"); pg.wait("$('ag-key')&&document.activeElement===$('ag-key')", 'без ключа — поле для нього'); assert S.agent_info()['auth'] == 'account', 'сам вибір без ключа нічого не змінює'
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'агент, новий ключ: {bad}'; pg.shot('agent_newkey')
+    pg.js("$('ag-key').value='не ключ';$('ag-save').click()"); pg.wait("$('toast').textContent.includes('sk-ant-')&&!$('ag-save').disabled", 'помилковий ключ відхилено'); assert S.agent_info()['auth'] == 'account'
+    pg.js("$('ag-key').value=" + json.dumps(key) + ";$('ag-save').click()"); pg.wait("AG.auth==='key'&&!$('ag-key')&&$('ag-body').textContent.includes('…WXYZ')&&$('prov-body').textContent.includes('агент і переклад')", 'агент через ключ')
+    assert key not in open(S.PROV_FILE, encoding='utf-8').read() and S.claude_env()['ANTHROPIC_API_KEY'] == S.prov_key('anthropic') == key, 'ключ зашифровано, він один для агента й провайдера'
+    assert key not in pg.js("JSON.stringify([PROV,PCS,AG])+document.body.innerHTML"), 'сторінка ключа не бачить'
+    for w in (1024, 1440):
+        pg.size(w); time.sleep(0.2); pg.shot(f'agent_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: «Агент» без горизонтальної прокрутки'
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'агент: {bad}'
+    pg.js("select('T_UA')"); pg.wait("CUR==='T_UA'&&DET", 'назад до гри'); pg.js("setTab('claude')"); pg.wait("$('cl-agent')&&$('cl-agent').textContent.includes('Ключ API …WXYZ')", 'вкладка «ШІ» показує вибір')
+    pg.js("setTab('settings')"); pg.wait("$('trset')&&$('trset').textContent.includes('Агент працює через: Ключ API …WXYZ')", 'налаштування гри показують вибір'); pg.shot('agent_game')
+    pg.js("agOpen()"); pg.wait("$('ag-body')&&$('ag-body').querySelector('input[value=account]')", 'знову «Агент»'); pg.js("$('ag-body').querySelector('input[value=account]').click()"); pg.wait("AG.auth==='account'", 'агент через акаунт')
+    assert 'ANTHROPIC_API_KEY' not in S.claude_env() and S.prov_key('anthropic') == key, 'через акаунт — без ключа, а провайдер його має'
+    pg.js("agSet('key')"); pg.wait("AG.auth==='key'", 'знову ключ'); pg.js("PSEL='anthropic';provDraw();provForget(document.querySelector('#prov-body .danger'))"); pg.wait("AG.auth==='account'&&!AG.key&&$('ag-body').querySelector('input[value=account]').checked", 'забутий ключ повертає агента на акаунт')
+    pg.js("select('T_UA')"); pg.wait("CUR==='T_UA'&&DET", 'гра')
     # other providers: the key is kept encrypted and never shown; the monthly limit counts every game and does not let a run start
     S.PROV_FILE = os.path.join(tempfile.mkdtemp(), 'providers.json'); gk = 'gsk_' + 'y' * 40 + 'QRST'; os.environ.pop('GROQ_API_KEY', None)
     pg.js("setTab('cost')"); pg.wait("$('provcard')&&$('provcard').textContent.includes('Окрім агента')", 'картка провайдерів')
     pg.js("provOpen(null,'groq')"); pg.wait("CUR===null&&$('provset')&&PSEL==='groq'&&$('pv-key')&&document.activeElement===$('pv-key')", 'налаштування Studio: Groq')
+    # «Цей комп'ютер»: all states of Claude Code and the skill, buttons that match them
+    look = lambda text, what: (pg.js("for(const b of [$('pc-body'),$('ag-body')]){b.textContent='';b._h=''}++PC_SEQ;api('/api/setup?fresh=1').then(r=>{PCS=r;pcDraw()})"), pg.wait(f"$('ag-body').textContent.includes({json.dumps(text)})", what))
+    look('підписка Max', 'Claude Code готовий'); pg.wait("$('pc-body').textContent.includes('Відеокарт')", 'Ollama в картці комп\'ютера')
+    pc.update(signed=False); sk.update(state='other', at='D:\\інша'); look('Лишилося увійти', 'пропонує увійти'); assert pg.js("$('ag-body').textContent.includes('Перемкнути на цю копію')"), 'інша копія скіла'
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'цей комп\'ютер: {bad}'
+    pc.update(path='', signed=None); look('Встановити', 'пропонує встановити Claude Code')
+    for w in (1024, 1440):
+        pg.size(w); time.sleep(0.2); pg.js("$('pcset').scrollIntoView()"); pg.shot(f'computer_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: «Цей комп\'ютер» без горизонтальної прокрутки'
+    pc.update(path='c', signed=True); sk.update(state='ok')
+    pg.js("APPI={...APPI,installed:true,update:{version:'9.0',notes:'- нове',size:9e7}};showUpdate()"); pg.wait("$('m-text').classList.contains('on')&&$('t-body').textContent.includes('Оновити зараз (90 МБ)')", 'оновлення встановленої копії')
+    pg.js("updNow(document.querySelector('#t-body .primary'))"); pg.wait("$('upd-st').textContent.includes('через git')", 'помилку оновлення видно'); pg.shot('update'); pg.js("closeM('m-text');APPI.installed=false;APPI.update=null")
+    pg.js("APPI.first=true;firstRun()"); pg.wait("document.querySelector('#main h1')&&document.querySelector('#main h1').textContent.includes('Вітаємо')", 'перший запуск'); pg.shot('welcome'); pg.js("APPI.first=false;provOpen(null,'groq')"); pg.wait("$('pv-key')&&document.activeElement===$('pv-key')", 'знову Groq')
     assert pg.js("!document.querySelector('.pcard.on')&&!!document.querySelector('.verrow button[aria-label^=\"Налаштування\"]')"), 'шестерня біля версії, проєкт не відкритий' 
     for w in (1024, 1440):
         pg.size(w); time.sleep(0.2); pg.shot(f'settings_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: «Налаштування» без горизонтальної прокрутки' 
@@ -285,15 +308,49 @@ def test(pg, d):
     assert gk not in pg.js("JSON.stringify(PROV)+document.body.innerHTML"), 'сторінка ключа Groq не бачить'
     g = S.prov_cfg('groq'); assert (g['model'], g['budget_usd'], g['price_in']) == ('llama-x', 1.0, 0.5), g
     # who works here: the name that signs edits and spending (edits/<id>.jsonl, usage/<id>.jsonl)
+    pg.js("setSec('general')"); pg.wait("$('me-name')&&$('me-name').placeholder!==\"Ім'я\"", 'розділ «Загальні»')
     S.PL.APPDATA = tempfile.mkdtemp(); pg.js("$('me-name').value='  Олена   Ткач ';meSave($('me-save'))")
     pg.wait("$('me-name').value==='Олена Ткач'&&$('me-note').textContent===''", "ім'я збережено")
     assert S.PL.me() == {'name': 'Олена Ткач', 'id': 'олена-ткач'}, S.PL.me()
-    pg.wait("$('bkcard')&&$('bkcard').textContent.includes('Обрати теку')", 'картка «Резервні копії в хмару»')
+    pg.js("setSec('projects')"); pg.wait("$('bkcard')&&$('bkcard').textContent.includes('Обрати теку')", 'картка «Резервні копії в хмару»')
     bk = tempfile.mkdtemp(); S._picked.add(os.path.normcase(os.path.abspath(bk))); pg.js(f"api('/api/backup/set',{{path:{json.dumps(bk)}}}).then(backupCard)")
     pg.wait("$('bkcard').textContent.includes('Остання копія')&&$('bkcard').textContent.includes('Зробити зараз')", 'резервну копію зроблено', 30); pg.shot('backup')
     bad = json.loads(pg.js(A11Y)); assert not bad, f'резервні копії: {bad}'
     assert any(x.startswith('T_UA.') for x in os.listdir(os.path.join(bk, 'ЇҐЄ Studio — резервні копії'))), 'тека проєкту з ідентифікатором'
     pg.js("api('/api/backup/set',{off:true})")
+    # every section of the settings, switches, search and keys; the real Run key and folders of Windows are not touched
+    run = ['']; S.PC.autostart = lambda: run[0]; S.PC.autostart_set = lambda c: run.__setitem__(0, c)
+    for k in ('general', 'look', 'notify', 'projects', 'keys', 'about'):
+        pg.js(f"setSec('{k}')"); time.sleep(0.3)
+        for w in (1024, 1440):
+            pg.size(w); time.sleep(0.15); pg.shot(f'set_{k}_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{k}, {w}px: без горизонтальної прокрутки'
+        bad = json.loads(pg.js(A11Y)); assert not bad, f'налаштування «{k}»: {bad}'
+    pg.js("setSec('general')"); pg.wait("$('pf-autostart')&&!$('pf-autostart').disabled", 'стан автозапуску'); pg.js("$('pf-autostart').click()"); pg.wait("SI.autostart", 'автозапуск увімкнено')
+    assert run[0] == S.PC.start_command(S.ROOT), run
+    pg.js("setSec('look')"); pg.js("$('pf-motion').click();$('pf-term_font').value='16';$('pf-term_font').onchange()"); pg.wait("SI.prefs.motion===false&&SI.prefs.term_font===16", 'вигляд збережено')
+    assert pg.js("document.documentElement.classList.contains('still')") and S.prefs()['term_font'] == 16 and pg.js("$('pf-zoom').disabled&&$('pf-glass').disabled"), 'поза власним вікном масштаб і прозорість недоступні'
+    pg.js("$('set-q').value='заснути';setFind()"); assert pg.js("$('set-nav').children.length") == 1, 'пошук'; pg.js("$('set-nav').firstChild.click()"); pg.wait("SEC==='general'&&document.activeElement===$('pf-awake')", 'пошук веде до перемикача')
+    pg.js("setSec('about')"); time.sleep(0.2); pg.js("prefReset([...document.querySelectorAll('#set-body button')].pop())"); pg.wait("PF.motion===true&&!document.documentElement.classList.contains('still')", 'типові налаштування'); assert run[0], 'скидання не чіпає автозапуску'
+    pg.js("window.SAID=[];noticeShow=(a,b)=>SAID.push(a+': '+b);document.hasFocus=()=>false;notice({kind:'ai',id:'x',title:'Гра',text:'чекає'});PF.n_ai=false;notice({kind:'ai',id:'x',title:'Гра',text:'ще'});PF.n_ai=true;delete document.hasFocus")
+    assert pg.js("SAID.join('|')") == 'Гра: чекає', 'вимкнене сповіщення не показується'
+    pg.js("dispatchKey=()=>document.dispatchEvent(new KeyboardEvent('keydown',{ctrlKey:true,code:'Comma',key:',',bubbles:true}));dispatchKey()"); pg.wait("CUR==='T_UA'&&DET", 'Ctrl+, повертає до гри')
+    pg.js("dispatchKey()"); pg.wait("$('setpage')&&CUR===null", 'Ctrl+, відкриває налаштування')
+    # the sidebar hides and comes back; focus mode leaves only the open tab, the text being typed stays
+    pg.js("dispatchKey()"); pg.wait("CUR==='T_UA'&&DET", 'назад до гри'); pg.js("setTab('editor')"); pg.wait("$('eduk')", 'редактор')
+    press = lambda code, ctrl='false': pg.js(f"document.dispatchEvent(new KeyboardEvent('keydown',{{ctrlKey:{ctrl},code:'{code}',key:'{code}',bubbles:true}}))")
+    vis = lambda q: pg.js(f"!!document.querySelector('{q}').getClientRects().length")
+    assert vis('aside') and not vis('.sideshow') and not vis('.focusbar'), 'звичайний вигляд'
+    for w in (1024, 1440):
+        pg.size(w); press('KeyB', 'true'); pg.wait("SI.prefs.side===false", 'панель сховано й запам\'ятовано'); assert vis('.sideshow') and vis('#gear') and not vis('#side') and not vis('.sidehide') and pg.js("document.querySelector('aside').offsetWidth") == 48, 'у смужці — «Розгорнути» й налаштування'; time.sleep(0.2); pg.shot(f'noside_{w}')
+        assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1&&$("main").clientWidth>innerWidth-70'), f'{w}px: вкладка на всю ширину'
+        bad = json.loads(pg.js(A11Y)); assert not bad, f'без панелі: {bad}'
+        pg.js("document.querySelector('.sideshow').click()"); pg.wait("SI.prefs.side===true", 'панель повернуто'); assert vis('#side') and vis('#gear') and not vis('.sideshow')
+        pg.js("$('eduk').value+=' ще'"); draft = pg.js("$('eduk').value"); press('F11'); time.sleep(0.3)
+        assert vis('.focusbar') and not vis('aside') and not vis('.toolbar') and not vis('.hero') and pg.js("$('eduk').value") == draft, 'фокус: лише редактор, набране на місці'
+        pg.shot(f'focus_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1&&$("main").scrollHeight<=$("main").clientHeight+1'), f'{w}px: фокус без прокрутки сторінки'
+        bad = json.loads(pg.js(A11Y)); assert not bad, f'фокус: {bad}'
+        pg.js("$('focus-out').click()"); assert vis('aside') and vis('.toolbar') and not pg.js('FOCUS'), 'вихід з фокусу'; pg.js("edCancel()")
+    press('F11'); assert pg.js('FOCUS'); pg.js("openGlobal(false,'look')"); pg.wait("$('setpage')&&!FOCUS", 'налаштування виходять з фокусу')
     # the provider told 14 models: all of them are in the list, not only those that look like the chosen one
     raw = S.prov_raw(); raw['groq']['models'] = [f'llama-{i}' for i in range(14)]; S.PL.save(S.PROV_FILE, raw)
     pg.js("provOpen(null,'groq')"); pg.wait("$('pv-model')&&$('pv-model').tagName==='SELECT'&&$('pv-model').options.length===16&&$('pv-model').value==='llama-x'", 'усі 14 моделей у списку')
@@ -467,7 +524,7 @@ def main():
     if not edge: print('Edge не знайдено — тест пропущено'); return
     tmp = tempfile.mkdtemp(prefix='ukr_uitest_'); pr = None
     try:
-        S.ROOT = tmp; d = os.path.join(tmp, 'T_UA'); os.makedirs(d)
+        S.WHERE.APPDATA = os.path.join(tmp, 'app'); S.PROV_FILE = os.path.join(tmp, 'app', 'providers.json'); S.find_claude = S.PC.find_claude = lambda: 'claude.exe'; os.environ.pop('ANTHROPIC_API_KEY', None); S.WHERE.INSTALLED = False; S.HOME = tmp; d = os.path.join(tmp, 'T_UA'); os.makedirs(d)
         put(os.path.join(d, 'project.json'), {'game_path': tmp, 'title': 'Тестова гра'})
         put(os.path.join(d, 'units.json'), [{'key': 'a', 'en': 'One\r\nTwo'}, {'key': 'b', 'en': 'Kill them'},
                                             {'key': 'c', 'en': 'Kill them'}, {'key': 'v', 'en': 'Value {0}'}])

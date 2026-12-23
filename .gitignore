@@ -14,10 +14,12 @@
 !/studio/
 !/dicts/
 !/tools/
+!/installer/
 !/site/
 !/CHANGELOG.md
 !/ROADMAP.md
 !/CLAUDE.md
+!/.github/
 !/.claude/
 /.claude/*
 !/.claude/settings.json
@@ -26,3 +28,5 @@ __pycache__/
 /studio/shell/bin/
 *.py[cod]
 *.log
+/installer/build/
+/installer/dist/

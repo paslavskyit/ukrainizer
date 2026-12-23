@@ -25,6 +25,14 @@ def program():
                                                        os.path.expandvars(r'%ProgramFiles%\Ollama\ollama.exe')) if os.path.isfile(p)), None)
 
 
+def set_models_dir(path):
+    """Models go to another drive: the variable Ollama itself reads, for this Windows user and for what Studio starts from now on."""
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, 'Environment', 0, winreg.KEY_SET_VALUE) as k: winreg.SetValueEx(k, 'OLLAMA_MODELS', 0, winreg.REG_SZ, path)
+    os.environ['OLLAMA_MODELS'] = path
+    ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x1A, 0, ctypes.c_wchar_p('Environment'), 2, 1000, None)  # WM_SETTINGCHANGE: programs started later see it
+
+
 def models(url=None):
     """Names of the installed models, or None when the server does not answer."""
     try:

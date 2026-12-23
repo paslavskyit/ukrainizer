@@ -22,8 +22,10 @@ input,select{font:inherit;color:var(--text);background:var(--panel2);border:1px 
 input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(74,141,255,.25)}::placeholder{color:var(--muted);opacity:1}::selection{background:rgba(74,141,255,.4)}
 .aistat{display:flex;flex-direction:column;gap:4px;margin-top:auto;padding:0 2px}.aistat:empty{display:none}.aistat+.appver{margin-top:0}.aistat:empty+.appver{margin-top:auto}
 .aistat button{width:100%;height:auto;min-height:32px;padding:6px 10px;display:flex;gap:8px;align-items:center;text-align:left;font-size:12px;line-height:1.35;white-space:normal}.aistat .ic{flex:none;color:var(--green)}.aistat .cl .ic{color:var(--orange)}.aistat .nums{color:var(--muted);font-variant-numeric:tabular-nums}
-.side-top{padding:2px 2px 8px}.side-top button{width:100%;justify-content:center;height:32px}
+.side-top{padding:2px 2px 8px;display:flex;gap:6px}.side-top button{flex:1;justify-content:center;height:32px}.side-top .iconly{flex:none}
 .wrap{display:grid;grid-template-columns:262px 1fr;min-height:0}
+.sideshow{display:none}.focusbar{display:none}html.focus .focusbar{display:flex;gap:10px;align-items:center;padding:5px 14px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);flex:none}.focusbar b{color:var(--text2);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.focusbar button{height:26px;font-size:12px}.focusbar .out{margin-left:auto}
+html.focus :is(aside,.hero,#livebox,.stepsbox,.toolbar){display:none!important}html.focus main.fill>.page{padding:10px 14px}
 aside{border-right:1px solid var(--line);overflow:auto;padding:8px;background:var(--side)}
 .pcard{display:flex;gap:9px;padding:6px;border-radius:8px;cursor:pointer;border:1px solid transparent;margin-bottom:2px;align-items:center}
 .pcard:hover{background:var(--panel)}.pcard.on{background:var(--panel2);border-color:var(--line)}
@@ -66,6 +68,7 @@ button.cltab.waiting{border-color:var(--orange)}.cltab.waiting .cst{color:var(--
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none}
 /* less motion: nothing moves, but what is busy still shows it by slowly fading */
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-duration:.01ms!important}.spin,.pulse,.lbar.ind i,.sk,.hero.loading,.step.active .dot:after,.cltab.working .cst i{animation:fa 2.4s ease-in-out infinite!important}.lbar.ind i{width:100%!important}}
+html.still *,html.still *:before,html.still *:after{animation:none!important;transition-duration:.01ms!important}html.still .spin,html.still .pulse,html.still .lbar.ind i,html.still .sk,html.still .hero.loading,html.still .step.active .dot:after,html.still .cltab.working .cst i{animation:fa 2.4s ease-in-out infinite!important}html.still .lbar.ind i{width:100%!important}  /* «Анімації» off in Studio's own settings */
 @keyframes fa{50%{opacity:.4}}
 @media (prefers-contrast:more){:root{--line:#4a5364;--line2:#7b8699;--muted:#c0c7d3;--text2:#e6e8ed}}
 @media (forced-colors:active){.bar,.lbar{border:1px solid}.bar i,.lbar i,.dotst,.pulse,.cst i{background:Highlight!important;forced-color-adjust:none}.pcard.on,.er.on,.game.on{outline:2px solid Highlight;outline-offset:-2px}}
@@ -102,6 +105,15 @@ button.cltab.waiting{border-color:var(--orange)}.cltab.waiting .cst{color:var(--
 .md-ver{border-bottom:1px solid var(--line)}.md-ver:last-child{border-bottom:0}.md-ver>summary{cursor:pointer;padding:10px 2px;display:flex;align-items:baseline;gap:10px;font-size:14px}
 .md{line-height:1.55;font-size:13px}.md p{margin:0 0 8px}.md ul{margin:0 0 10px;padding-left:20px}.md li{margin:0 0 6px}.md h4{margin:10px 0 6px;font-size:13px}
 .md code{background:var(--panel2);border-radius:4px;padding:1px 5px;font-size:12px}.md pre{background:var(--well);border-radius:6px;padding:8px 10px;white-space:pre-wrap;font-size:12px;margin:0 0 8px}
+.setgrid{display:grid;grid-template-columns:200px minmax(0,1fr);gap:18px;align-items:start}.setside{position:sticky;top:14px}.setside input{width:100%;margin-bottom:8px}#set-nav{display:flex;flex-direction:column;gap:2px}
+#set-nav button{justify-content:flex-start;text-align:left;width:100%;height:auto;min-height:32px;padding:6px 10px;white-space:normal;flex-wrap:wrap}#set-nav button.on{background:var(--panel2);color:var(--text)}#set-nav button .small{width:100%}
+#set-body{display:flex;flex-direction:column;gap:14px;min-width:0}
+.setrow{display:flex;gap:16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}h2+.setrow{border-top:0}.setrow>span:first-child{flex:1;min-width:0}.setrow span.small{display:block;margin-top:2px;overflow-wrap:anywhere}.setrow b{font-weight:600}label.setrow{cursor:pointer}
+.sw{appearance:none;flex:none;width:38px;height:22px;margin:0;padding:0;border-radius:11px;background:var(--track);border:1px solid var(--muted);position:relative;cursor:pointer}.sw:before{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--text2);transition:transform .15s}
+.sw:checked{background:var(--brand);border-color:var(--brand)}.sw:checked:before{transform:translateX(16px);background:var(--text)}.sw:disabled{opacity:.45;cursor:default}input.sw:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.keys td:first-child{width:1%;white-space:nowrap;padding-right:22px}kbd{background:var(--panel2);border:1px solid var(--line2);border-radius:5px;padding:1px 7px;font:12px Consolas,monospace}
+@media (max-width:860px){.setgrid{grid-template-columns:1fr}.setside{position:static}#set-nav{flex-direction:row;flex-wrap:wrap}#set-nav button{width:auto}}
+.pcrow{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}.pcrow:first-child{border-top:0}.pcrow .small{overflow-wrap:anywhere;margin-top:2px}.pcrow .rowflex{justify-content:flex-end;max-width:420px}
 .provform .rowflex{flex-wrap:wrap;gap:8px;margin-bottom:10px}.provform input{min-width:0}.provform label{min-width:130px}
 @media (max-width:760px){.provgrid{grid-template-columns:1fr}.provlist{flex-direction:row;flex-wrap:wrap}.provlist button{width:auto}}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -235,6 +247,9 @@ aside{display:flex;flex-direction:column}#side{flex:1 0 auto}
 .srow .pr{flex:1;min-width:0}.srow .ptx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Windows 11 acrylic: only inside the Studio window (studio/shell), the Edge fallback keeps solid colours */
 html.acrylic{--panel:rgba(255,255,255,.035);--panel2:rgba(255,255,255,.065);--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.13)}
+/* folded sidebar: a narrow strip with «Розгорнути» at the top, an update (if any) and the settings at the bottom */
+html.noside .wrap{grid-template-columns:48px minmax(0,1fr)}html.focus .wrap{grid-template-columns:minmax(0,1fr)}
+html.noside aside{padding:8px 6px}html.noside :is(#side,.aistat,.side-top .primary,.sidehide,.appver .wide,.verrow button:not(#gear)){display:none}html.noside .sideshow,html.noside #gear{display:inline-flex;align-items:center;justify-content:center;flex:none;margin:0 auto}html.noside .appver{margin-top:auto;padding:8px 0 2px}html.noside .appver .ic{margin:0}html.noside .appver .primary{padding:0}
 html.acrylic,html.acrylic aside,html.acrylic .hero{background:transparent}
 html.acrylic body{background:rgba(8,9,12,.68)}  /* dark glass: the system acrylic alone is light grey */
 html.acrylic main{background:rgba(10,11,14,.72)}  /* glass is for the sidebar; the content side is nearly solid, for reading */
@@ -253,14 +268,14 @@ button.imgbtn{display:block;width:100%;height:auto;padding:0;border:0;background
 .relgrid{display:grid;grid-template-columns:3fr 2fr;gap:14px;margin-bottom:14px}#m-close{z-index:11}
 #m-img .x{position:absolute;top:14px;right:14px}#img-box img{display:block;max-width:94vw;max-height:90vh;border-radius:12px}
 /* a narrow window: the sidebar becomes a strip of covers */
-@media (max-width:900px){.wrap{grid-template-columns:70px 1fr}.wide,.pcard>div:not(.thumb),.appver .ghost{display:none}.side-top .ic,.appver .ic{margin:0}.pcard{justify-content:center}
+@media (max-width:900px){.wrap{grid-template-columns:70px 1fr}.side-top{flex-direction:column}.wide,.pcard>div:not(.thumb),.appver .ghost{display:none}.side-top .ic,.appver .ic{margin:0}.pcard{justify-content:center}
  .page{padding:14px 14px 24px}.toolbar,.stepsbox{padding-left:14px;padding-right:14px}.toolbar{flex-wrap:wrap}.tabs{overflow-x:auto}.tab{padding-left:8px;padding-right:8px}.relgrid{grid-template-columns:1fr}.card{overflow-x:auto}}
 .variant+.variant{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}.variant-h{font-size:13.5px;font-weight:600;margin-bottom:4px}.variant-h .muted{font-weight:400;margin-left:4px}
 .spot{margin:0 0 8px;line-height:1.5;overflow-wrap:anywhere}.spot-id{font-family:Consolas,monospace;font-size:11px;color:var(--muted);margin-left:4px}.spot .rowlink:hover b{text-decoration:underline}.spot-at{font-size:11px!important;color:var(--muted)!important}.spot-at:hover{text-decoration:underline}td summary{cursor:pointer;color:var(--blue-text);margin-bottom:6px}
 .imgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.imgrid label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
 #imp-list .check{padding:5px 0}#imp-list{max-height:200px;overflow:auto}
 </style></head><body>
-<div class="wrap"><aside aria-label="Проєкти"><div class="side-top"><button class="primary" onclick="openNew()" title="Новий проєкт"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span class="wide">Новий проєкт</span></button></div><div id="side"></div><div id="aistat" class="aistat"></div><div id="appver" class="appver"></div></aside><main id="main"><div class="empty"><div class="spin"></div></div></main></div>
+<div class="wrap"><aside aria-label="Проєкти"><div class="side-top"><button class="primary" onclick="openNew()" title="Новий проєкт"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span class="wide">Новий проєкт</span></button><button class="ghost iconly sidehide" onclick="sideToggle()" title="Згорнути панель проєктів (Ctrl+B)" aria-label="Згорнути панель проєктів"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14M16 9.5L13.5 12l2.5 2.5"/></svg></button><button class="ghost iconly sideshow" onclick="sideToggle()" title="Розгорнути панель проєктів (Ctrl+B)" aria-label="Розгорнути панель проєктів"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14M13.5 9.5L16 12l-2.5 2.5"/></svg></button></div><div id="side"></div><div id="aistat" class="aistat"></div><div id="appver" class="appver"></div></aside><main id="main"><div class="empty"><div class="spin"></div></div></main></div>
 
 <div class="modal" id="m-new" role="dialog" aria-modal="true" aria-labelledby="m-new-h"><div class="dlg"><div class="hd"><h2 id="m-new-h">Новий проєкт</h2><input id="g-q" aria-label="Пошук гри" placeholder="Пошук гри…" oninput="renderGames()" style="width:240px"><button class="ghost iconly" onclick="closeM('m-new')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="bd"><div id="games" class="games"></div></div>
@@ -293,16 +308,13 @@ button.imgbtn{display:block;width:100%;height:auto;padding:0;border:0;background
 <div class="rowflex small" style="margin-bottom:10px;flex-wrap:wrap"><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" style="margin:0" id="rp-w" checked onchange="rpStale()"> ціле слово</label><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" style="margin:0" id="rp-c" onchange="rpStale()"> зважати на великі й малі літери</label><span class="muted">Відмінки не змінюються: кожну форму слова замінюйте окремо.</span></div>
 <div id="rp-list"></div></div>
 <div class="ft"><span class="muted small" id="rp-n" style="margin-right:auto"></span><button class="ghost" onclick="closeM('m-rep')">Закрити</button><button class="primary" id="rp-do" onclick="rpDo(this)" disabled>Замінити</button></div></div></div>
-<div class="modal" id="m-pay" role="dialog" aria-modal="true" aria-labelledby="m-pay-h"><div class="dlg" style="width:min(560px,94vw)"><div class="hd"><h2 id="m-pay-h">Хто платить за ШІ</h2><button class="ghost iconly" onclick="closeM('m-pay')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-<div class="bd" id="pay-body"></div>
-<div class="ft"><button class="ghost" onclick="closeM('m-pay')">Закрити</button><button class="primary" id="pay-save" onclick="paySave(this)">Зберегти</button></div></div></div>
 <div class="modal" id="m-img" role="dialog" aria-modal="true" aria-label="Обкладинка" onclick="closeM('m-img')"><button class="iconly x" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="img-box"></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 const TOKEN="__TOKEN__";
 const SVG=d=>`<svg class="ic" aria-hidden="true" viewBox="0 0 24 24">${d}</svg>`;
-const I={gpu:SVG('<rect x="3" y="6" width="18" height="11" rx="2"/><circle cx="9" cy="11.5" r="2.6"/><path d="M15 9.5h3M15 13.5h3M6 17v3M10 17v3"/>'),spark:SVG('<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/>'),plus:SVG('<path d="M12 5v14M5 12h14"/>'),folder:SVG('<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.2h7.5A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>'),term:SVG('<path d="M5 8l4 4-4 4M11 17h8"/>'),refresh:SVG('<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>'),gear:SVG('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),eye:SVG('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),calc:SVG('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01"/>'),search:SVG('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'),
+const I={focus:SVG('<path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/><circle cx="12" cy="12" r="2.2"/>'),gpu:SVG('<rect x="3" y="6" width="18" height="11" rx="2"/><circle cx="9" cy="11.5" r="2.6"/><path d="M15 9.5h3M15 13.5h3M6 17v3M10 17v3"/>'),spark:SVG('<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/>'),plus:SVG('<path d="M12 5v14M5 12h14"/>'),folder:SVG('<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.2h7.5A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>'),term:SVG('<path d="M5 8l4 4-4 4M11 17h8"/>'),refresh:SVG('<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>'),gear:SVG('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),eye:SVG('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),calc:SVG('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01"/>'),search:SVG('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'),
  copy:SVG('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),up:SVG('<path d="M6 15l6-6 6 6"/>'),down:SVG('<path d="M6 9l6 6 6-6"/>'),
  pause:SVG('<path d="M8.5 5v14M15.5 5v14"/>'),clock:SVG('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),x:SVG('<path d="M6 6l12 12M18 6L6 18"/>'),ring:SVG('<circle cx="12" cy="12" r="8"/>'),
  play:SVG('<path d="M7 5v14l11-7z"/>'),stop:SVG('<rect x="6" y="6" width="12" height="12" rx="2"/>'),ext:SVG('<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>'),trash:SVG('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>'),check:SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),warn:SVG('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>'),info:SVG('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
@@ -310,7 +322,9 @@ const I={gpu:SVG('<rect x="3" y="6" width="18" height="11" rx="2"/><circle cx="9
 const ST=k=>I[k].replace('class="ic"','class="ic st"');  // a state mark inside text
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue("--"+v).trim();
 const APP="ЇҐЄ Studio";
-const ACRYLIC=!!(window.chrome&&chrome.webview);if(ACRYLIC)document.documentElement.classList.add("acrylic");  // inside studio/shell
+let PF=__PREFS__;  // Studio's settings (studio.py PREFS)
+const ACRYLIC=!!(window.chrome&&chrome.webview),SHELLV=+(/StudioShell\/(\d+)/.exec(navigator.userAgent)||[])[1]||0;  // inside studio/shell; what that window understands
+const GLASS=()=>ACRYLIC&&PF.glass;document.documentElement.classList.toggle("acrylic",GLASS());document.documentElement.classList.toggle("still",!PF.motion);document.documentElement.classList.toggle("noside",!PF.side);
 /* Edge --app window (no StudioShell): an Edge that already runs in the background ignores --window-size, so the page gives
    its own window the default size (WINDOW in studio.py) once per window; reloads and later resizing by hand are left alone */
 if(!ACRYLIC&&!sessionStorage.sized){sessionStorage.sized=1;const W=[__WINDOW__],w=Math.min(W[0],Math.round(screen.availWidth*.95)),h=Math.min(W[1],Math.round(screen.availHeight*.95));
@@ -321,7 +335,7 @@ const shortEng=e=>String(e||"").split(" (")[0];
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const img=p=>p?`/img?p=${encodeURIComponent(p)}&t=${TOKEN}`:"";
 async function api(path,body){const r=await fetch(path+(path.includes("?")?"&":"?")+"t="+TOKEN,body?{method:"POST",headers:{"Content-Type":"application/json","X-Token":TOKEN},body:JSON.stringify(body)}:{headers:{"X-Token":TOKEN}});
- const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j;}
+ const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);if(j&&j.agent&&j.agent.auth)AG=j.agent;return j;}
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),Math.max(2200,t.length*60));}
 function copy(t){navigator.clipboard.writeText(t).then(()=>toast("Скопійовано"));}
 /* Dialogs: the page behind is inert (no Tab, no clicks), focus goes in and comes back to where it was. */
@@ -367,7 +381,19 @@ function clState(a){const h=a&&a.claude;
  if(h&&h.state==="idle"&&(a.term||h.age<1800))return["idle","відповів"];return["",""];}
 function clTabHTML(){const[c,t]=clState(DET&&DET.activity),on=TAB==="claude",sig=[on,c,t].join("|");
  return `<button class="cltab ${on?"on":""} ${c}" id="cltab" data-sig="${sig}" ${on?'aria-current="page"':""} onclick="setTab('claude')" title="ШІ у Studio. Ctrl+\` — перемкнутися між ШІ і вкладкою, з якої прийшли">${I.term}ШІ${t?`<span class="cst"><i></i><span>${t}</span></span>`:""}</button>`;}
-function renderLive(){if(!DET)return;const l=$("livebox"),s=$("stepsbox"),c=$("cltab");if(l)l.innerHTML=liveHTML(DET.activity);if(s)s.innerHTML=stepsHTML(DET.pipeline);
+function sideToggle(){if(FOCUS)return focusMode(false);const on=!PF.side,had=document.activeElement&&document.activeElement.matches(".sideshow,.sidehide");setPref("side",on);
+ if($("pf-side"))$("pf-side").checked=on;if(had){const b=document.querySelector(on?".sidehide":".sideshow");if(b)b.focus();}}
+/* Focus mode: only the open tab, on the whole screen (PF.focus_full). It lasts till it is left, never till the next start. */
+let FOCUS=false;
+function focusMode(on){if(on===FOCUS||on&&(!CUR||!DET))return;FOCUS=on;document.documentElement.classList.toggle("focus",on);
+ if(SHELLV)chrome.webview.postMessage(on&&PF.focus_full?"full 1":"full 0");
+ else if(on&&PF.focus_full)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+ focusAi();const t=TERMS[CUR],a=document.activeElement;
+ if(TAB==="claude"&&t&&t.opened)t.term.focus();else if(!a||a===document.body||!a.getClientRects().length){const e=on?(TAB==="editor"&&($("eduk")||$("edlist"))||$("focus-out")):$("focus-in");if(e)e.focus({preventScroll:true});}}
+document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement)focusMode(false);});  // Esc in Edge
+function focusAi(){const b=$("focusai");if(!b)return;const a=DET&&DET.activity||{},w=a.claude&&a.claude.state==="waiting",h=TAB==="claude"?"":w?`<button onclick="setTab('claude')">${esc(a.claude.text)}</button>`:a.live?`<span class="spin"></span> ШІ працює${a.total?`: ${a.done} з ${a.total}`:""}`:"";
+ if(b._h!==h){b._h=h;b.innerHTML=h;}}
+function renderLive(){if(!DET)return;focusAi();const l=$("livebox"),s=$("stepsbox"),c=$("cltab");if(l)l.innerHTML=liveHTML(DET.activity);if(s)s.innerHTML=stepsHTML(DET.pipeline);
  if(c){const n=clTabHTML();if(c.dataset.sig!==/data-sig="([^"]*)"/.exec(n)[1]){const f=document.activeElement===c;c.outerHTML=n;if(f)$("cltab").focus();}}  // only when the state changed: keeps hover and the glow animation
  winTitle();}
 /* window title (StudioShell shows it in its title bar and on the taskbar): game first, then its stage and progress.
@@ -425,7 +451,7 @@ function pageVals(){const m=new Map();document.querySelectorAll("#page .card").f
  c.querySelectorAll(".big,.kv,.check,table tr").forEach((e,i)=>m.set(h+"|"+(e.matches(".big")?"#"+i:(e.firstElementChild||e).textContent),[e.textContent,e]));});return m;}
 function flashChanged(before){pageVals().forEach(([v,e],k)=>{const b=before.get(k);if(b&&b[0]!==v){e.classList.remove("upd");void e.offsetWidth;e.classList.add("upd");}});}
 
-async function loadProjects(keep){PROJECTS=await api("/api/projects");renderSide();
+async function loadProjects(keep,only){PROJECTS=await api("/api/projects");renderSide();if(only)return;
  if(keep&&CUR)return select(CUR);
  if(!CUR&&PROJECTS.length){let last=null;try{last=localStorage.lastProject;}catch(e){}  // the game that was open when Studio was closed
   select(PROJECTS.some(p=>p.id===last)?last:PROJECTS[0].id);}else if(!PROJECTS.length)$("main").innerHTML=`<div class="empty"><div>Проєктів ще немає</div><button class="primary" onclick="openNew()">${I.plus}Створити перший</button></div>`;}
@@ -447,10 +473,12 @@ function renderMain(keepHero){const d=DET,p=d.project,st=d.stats,im=d.images;
   <h1>${im.logo?fadeImg(im.logo,"logo",p.title):esc(p.title)}</h1>
   <div class="chips"><span class="chip">Рушій: <b>${esc(shortEng(p.engine)||"?")}</b></span><span class="chip">${esc((p.store||"").toUpperCase()||"тека")}${d.build?` · збірка <b>${esc(d.build)}</b>`:""}</span><span class="chip"><b>${w}</b></span></div></div></div>
  <div id="livebox"></div><div class="stepsbox" id="stepsbox" ${TAB==="editor"||TAB==="claude"?'style="display:none"':""}></div>
+ <div class="focusbar"><b>${esc(p.title)}</b><span>${TAB==="claude"?"ШІ":({overview:"Огляд",strings:"Прогрес",gloss:"Глосарій",editor:"Редактор",check:"Перевірка",cost:"Витрати",release:"Реліз",settings:"Налаштування"})[TAB]}</span><span id="focusai"></span><button class="ghost out" id="focus-out" onclick="focusMode(false)">${I.x}Вийти з фокусу (F11)</button></div>
  <div class="toolbar"><nav class="tabs" aria-label="Розділи проєкту">${[["overview","Огляд"],["strings","Прогрес"],["gloss","Глосарій"],["editor","Редактор"],["check","Перевірка"],["cost","Витрати"],["release","Реліз"],["settings","Налаштування"]].map(([k,t])=>`<button class="tab ${TAB===k?"on":""}" ${TAB===k?'aria-current="page"':""} onclick="setTab('${k}')" ${k==="settings"?`title="${t}: хто перекладає, ключі API й ліміти" aria-label="${t}"`:""}>${k==="settings"?`${I.gear}<span class="tl">${t}</span>`:t}</button>`).join("")}</nav>
   <span class="tabsep"></span>${clTabHTML()}
   <div class="tools"><button class="ghost" onclick="openDir('game',this)" title="Відкрити теку гри в Провіднику">${I.folder}<span class="tl">Гра</span></button><button class="ghost" onclick="openDir('project',this)" title="Відкрити робочу теку проєкту">${I.folder}<span class="tl">Проєкт</span></button>
-  <button class="ghost" onclick="busy(this,refreshDetails)" title="Перечитати дані проєкту">${I.refresh}<span class="tl">Оновити</span></button></div></div>
+  <button class="ghost" onclick="busy(this,refreshDetails)" title="Перечитати дані проєкту">${I.refresh}<span class="tl">Оновити</span></button>
+  <button class="ghost iconly" id="focus-in" onclick="focusMode(true)" title="Режим фокусу: лише ця вкладка (F11)" aria-label="Режим фокусу">${I.focus}</button></div></div>
  <div class="page" id="page"></div>`;
  if(!oldBg&&im.hero){const pre=new Image();pre.onload=()=>{const b=$("herobg");if(!b)return;b.style.backgroundImage=`url('${img(im.hero)}')`;b.classList.add("in");b.parentElement.classList.remove("loading");};pre.src=img(im.hero);}
  else if(!im.hero)document.querySelector(".hero").classList.remove("loading");
@@ -468,7 +496,7 @@ const MODES=t=>[["claude","Агент"],["mixed","Агент + "+pshort(t)],["lo
 const who=l=>l.provider==="ollama"?"Локальна модель":l.ptitle;  // the translator that is not Claude Code
 async function locModels(btn){LOC={wait:true};try{LOC=await busy(btn,()=>api("/api/local/models"));}catch(e){LOC={ok:false,models:[]};}LOC.t=Date.now();locWatch();}
 async function locInstall(btn){try{LOC=await busy(btn,()=>api("/api/local/install",{id:CUR}));}catch(e){toast(e.message);}locWatch();}
-async function locWatch(){for(;;){if(TAB==="overview"&&DET&&DET.local)renderOverview();if(!(LOC&&LOC.job&&LOC.job.on))return;  // the download goes on in the server, whatever tab is open
+async function locWatch(){for(;;){if($("pcset"))pcDraw();else if(TAB==="overview"&&DET&&DET.local)renderOverview();if(!(LOC&&LOC.job&&LOC.job.on))return;  // the download goes on in the server, whatever tab is open
  await new Promise(r=>setTimeout(r,1500));try{LOC=await api("/api/local/models");}catch(e){}}}
 async function locDo(what,body,btn){const id=CUR;if(document.activeElement)document.activeElement.blur();  // a focused list would stop the live updates
  try{const r=await busy(btn,()=>api("/api/local/"+what,{id,...body}));if(id!==CUR)return;DET.local=r;
@@ -616,7 +644,7 @@ function revHTML(){const a=CK.ai;if(!a)return"";const r=a.run,usd=x=>"$"+(x<1?x.
   <select aria-label="Які рядки" onchange="RVS=this.value;ckDraw()">${op("all",RVS,`Усе, чого ще не читав (${fmt(a.all[0])})`)}${a.local[0]?op("local",RVS,`Лише після локальної моделі (${fmt(a.local[0])})`):""}</select>
   <select aria-label="Скільки" onchange="RVN=this.value;ckDraw()">${op("200",RVN,"перші 200")}${op("1000",RVN,"перші 1000")}${op("0",RVN,"усі")}</select>
   <button class="primary" onclick="revDo('start',this)">${I.search}Почати · ≈ ${usd(cost)}</button></div>
-  <div class="small muted" style="margin-top:6px">ШІ звіряє переклад з оригіналом і глосарієм: зміст, відмінки й рід, русизми, терміни. Сам нічого не змінює. Ціна — API-еквівалент, на підписці витрачає ліміт.</div>${last}</div>`;}
+  <div class="small muted" style="margin-top:6px">ШІ звіряє переклад з оригіналом і глосарієм: зміст, відмінки й рід, русизми, терміни. Сам нічого не змінює. Ціна: ${agentCost()}.</div>${last}</div>`;}
 async function revDo(what,btn){const id=CUR;try{const a=await busy(btn,()=>api("/api/review/"+what,{id,scope:RVS,limit:+RVN}));if(CK&&CK.id===id)CK.ai=a;}catch(e){toast(e.message);return;}if(TAB==="check"&&CUR===id){if(what==="start"&&!(CK.ai.run&&CK.ai.run.on))return renderCheck("ai");ckDraw();}revWatch();}
 function revWatch(){clearTimeout(REVT);if(!CK||!CK.ai||!CK.ai.run||!CK.ai.run.on)return;const id=CK.id;
  REVT=setTimeout(async()=>{let a;try{a=await api("/api/review?id="+encodeURIComponent(id));}catch(e){return revWatch();}if(!CK||CK.id!==id)return;CK.ai=a;
@@ -640,7 +668,7 @@ function ckDraw(){const K=CK.kinds;if(!K.some(k=>k.key===CKK)||CKK==="ai"&&!K.fi
   <td class="small">${x.forms?forms(i,x):x.fix?fixed(i,x):lines(i,x,mark)}</td>
   <td style="width:1%;white-space:nowrap">${x.fix?`<button onclick="ckFix(${i},this)" title="Записати запропонований текст у переклад">${I.check}Прийняти</button>`:""}<button class="ghost" onclick="ckOpen(${i})">${I.edit}Виправити</button><button class="ghost" onclick="ckOk(${i},this)" title="Більше не показувати${x.sum?", поки текст не зміниться":""}">${I.check}Залишити</button></td></tr>`;};
  $("page").innerHTML=`${revHTML()}<div class="rowflex" style="margin-bottom:12px;flex-wrap:wrap">${K.map(k=>`<button class="${k.key===CKK?"primary":"ghost"}" onclick="CKK='${k.key}';ckDraw()">${esc(k.name)} · ${k.key==="spell"&&!CK.dict?"—":fmt(k.count)}</button>`).join("")}</div>
- ${!tot&&CK.dict?`<div class="banner">${I.check}<span>Усе переглянуто, нових зауважень немає.</span></div>`:""}${CKK==="spell"&&!CK.dict?`<div class="banner warn">${I.warn}<span>Словник недоступний — запустіть setup.bat.</span></div>`:""}
+ ${!tot&&CK.dict?`<div class="banner">${I.check}<span>Усе переглянуто, нових зауважень немає.</span></div>`:""}${CKK==="spell"&&!CK.dict?`<div class="banner warn">${I.warn}<span>Словник недоступний — ${FIX()}.</span></div>`:""}
  <div class="card"><div class="muted small" style="margin-bottom:8px">${L.length&&CKK!=="ai"?`<button class="ghost mini" style="float:right" onclick="ckClaude(this)" title="ШІ перечитає лише ці рядки й запропонує, що справді варто виправити">${I.term}Розібрати з ШІ</button>`:""}${CKH[CKK]}${hid?` Залишено як є: ${fmt(hid)} <button class="rowlink" style="text-decoration:underline" onclick="ckBack()">повернути</button>.`:""}${n>L.length?` Показано перші ${fmt(L.length)} з ${fmt(n)}.`:""}</div>
   ${L.length?`<table>${L.map(row).join("")}</table>`:n?"":`<span class="ok">${ST("check")} Тут усе гаразд</span>`}</div>`;}
 function ckOpen(i,k){const x=CK.items[i],r=k&&x.forms?x.forms.flatMap(f=>f.places).find(p=>p.id===k):k?{id:k}:x.rows[0];ED.g="";ED.f="all";ED.q=k&&!x.forms?k:x.kind==="spell"||x.kind==="rus"?x.label:x.kind==="same"?r.en:r.id;ED.sel=r.id;TAB="editor";renderMain(true);}
@@ -920,7 +948,7 @@ async function edCheck(){const t=$("eduk");if(!t||!ED.row)return;const text=edVa
   if(low.length)out.push(`<div class="ck warn">${I.book}Немає у словнику ВЕСУМ: ${low.map(w=>`<span class="w bad">${esc(w)}</span>`).join(" ")}<span class="muted">— описка, русизм чи неправильна форма?</span></div>`);
   if(cap.length)out.push(`<div class="ck">${I.book}Імена, яких немає у словнику: ${cap.map(w=>`<span class="w">${esc(w)}</span>`).join(" ")}<span class="muted">— звірте з глосарієм</span></div>`);
   if(r.spell.marked.length)out.push(`<div class="ck">${I.book}Розмовне чи застаріле: ${r.spell.marked.map(([w,tg])=>`<span class="w" title="${esc(tg)}">${esc(w)}</span>`).join(" ")}<span class="muted">— нормально в діалогах, підозріло в меню</span></div>`);}
- else if(!r.dict&&text.trim())out.push(`<div class="ck muted">${I.book}Словник недоступний — запустіть setup.bat</div>`);
+ else if(!r.dict&&text.trim())out.push(`<div class="ck muted">${I.book}Словник недоступний — ${FIX()}</div>`);
  const gr=(r.mech||[]).concat(r.spell&&r.spell.gram||[]);if(gr.length)out.push(`<div class="ck warn">${I.warn}Граматика: ${gr.map(([w,x])=>`<span class="w bad" title="${esc(w)}">${esc(x)}</span>`).join(" ")}<span class="muted">— ${esc(gr[0][0])}</span></div>`);
  if(r.rusisms.length)out.push(`<div class="ck warn">${I.warn}Можливі русизми: ${r.rusisms.map(x=>`<span class="w" title="${esc(x.name)}">${esc(x.match)}</span>`).join(" ")}<span class="muted">— перевірте очима, бувають хибні збіги</span></div>`);
  if(!out.length&&text.trim())out.push(`<div class="ck ok">${I.check}Змінні й переноси на місці, у словнику все є, русизмів не видно</div>`);
@@ -978,9 +1006,9 @@ const dur=s=>s<60?Math.round(s)+" с":s<5400?Math.round(s/60)+" хв":(s/3600).t
 async function useLoad(){const id=CUR;let r;try{r=await api("/api/usage?id="+encodeURIComponent(id));}catch(e){r=null;}const box=$("use");if(!box||id!==CUR)return;
  if(!r){box.innerHTML=`<span class="muted">Не вдалося прочитати журнал.</span>`;return;}
  if(!r.length){box.innerHTML=`<span class="muted small">Порожньо. Тут з'являться час, токени й електрика, коли перекладатиме локальна модель або кнопки «Перекласти» в редакторі.</span>`;return;}
- const row=g=>{const loc=g.by==="local";return `<tr><td>${g.by==="claude"?"ШІ":esc(g.model.replace(/^hf\.co\/[^/]+\//,"").replace(/-GGUF(:.*)?$/,""))}<div class="small muted">${loc?"на цьому комп'ютері":g.by==="claude"?"окремі рядки й перевірка":"через API: "+esc(provTitle(g.by))}</div></td><td class="num">${fmt(g.lines)}</td><td class="num">${dur(g.sec)}</td><td class="num">${tok(g.in)}</td><td class="num">${tok(g.out)}</td><td class="num">${loc?(g.sec?Math.round(g.out/g.sec)+"/с":"—"):"—"}</td><td class="num">${loc&&g.wh?(g.wh/1000).toFixed(g.wh<10?3:2).replace(".",",")+" кВт·год":"—"}</td><td class="num">${g.unpriced&&!g.usd?`<span class="warn" title="Ціна моделі невідома: впишіть її в налаштуваннях Studio (шестерня внизу бічної панелі)">?</span>`:g.usd?usd(g.usd):"$0"}</td></tr>`;};
+ const row=g=>{const loc=g.by==="local";return `<tr><td>${g.by==="claude"?"ШІ":esc(g.model.replace(/^hf\.co\/[^/]+\//,"").replace(/-GGUF(:.*)?$/,""))}<div class="small muted">${loc?"на цьому комп'ютері":g.by==="claude"?"окремі рядки й перевірка"+(g.via==="key"?" · ключ API":""):"через API: "+esc(provTitle(g.by))}</div></td><td class="num">${fmt(g.lines)}</td><td class="num">${dur(g.sec)}</td><td class="num">${tok(g.in)}</td><td class="num">${tok(g.out)}</td><td class="num">${loc?(g.sec?Math.round(g.out/g.sec)+"/с":"—"):"—"}</td><td class="num">${loc&&g.wh?(g.wh/1000).toFixed(g.wh<10?3:2).replace(".",",")+" кВт·год":"—"}</td><td class="num">${g.unpriced&&!g.usd?`<span class="warn" title="Ціна моделі невідома: впишіть її в налаштуваннях Studio (шестерня внизу бічної панелі)">?</span>`:g.usd?usd(g.usd):"$0"}</td></tr>`;};
  box.innerHTML=`<table><tr><th>Модель</th><th class="num">Рядків</th><th class="num">Час</th><th class="num">Токени: запит</th><th class="num">Токени: відповідь</th><th class="num">Швидкість</th><th class="num">Електрика</th><th class="num">Ціна</th></tr>${r.map(row).join("")}</table>
- <div class="small muted" style="margin-top:6px">Електрика — лише відеокарта. Ціна ШІ — API-еквівалент: на підписці окремо не списується, але витрачає ліміт. Ціна інших провайдерів — справжні гроші з вашого балансу в них.</div>`;}
+ <div class="small muted" style="margin-top:6px">Електрика — лише відеокарта. Ціна ШІ — API-еквівалент: на підписці окремо не списується, але витрачає ліміт; рядок «ключ API» — справжні гроші. Ціна інших провайдерів — справжні гроші з вашого балансу в них.</div>`;}
 /* other translators: keys, prices and monthly limits (studio.py providers_*); what was spent is counted over every game */
 let PROV=null,PSEL=null;
 async function provLoad(){try{PROV=await api("/api/providers");}catch(e){}return PROV;}
@@ -1005,27 +1033,159 @@ function provCard(){const box=$("provcard");if(!box)return;if(!PROV){box.innerHT
  const cl=PROV.claude;
  box.innerHTML=(on.length?`<div style="overflow-x:auto"><table><tr><th>Провайдер</th><th class="num">Цього місяця</th><th>Ліміт на місяць</th><th>Баланс у провайдера</th><th>Квоти</th><th><span class="vh">Дії</span></th></tr>${on.map(row).join("")}</table></div>`
    :`<div class="small muted">Окрім агента, перекладати можуть інші моделі: локальна (Ollama, LM Studio) або хмарна з вашим ключем API — Anthropic, OpenAI, Gemini, OpenRouter, Groq, DeepSeek, Mistral чи будь-який сумісний сервер. Тут буде видно, скільки кожен витратив і скільки лишилося до ліміту.</div>`)
-  +(cl&&cl.usd?`<div class="small muted" style="margin-top:8px">ШІ для окремих рядків і «Перевірки» цього місяця: ${usd(cl.usd)} API-еквівалента (${ntok(cl.tokens)} токенів) — на підписці окремо не списується.</div>`:"")
+  +(cl&&cl.usd?`<div class="small muted" style="margin-top:8px">ШІ для окремих рядків і «Перевірки» цього місяця: ${usd(cl.usd)} API-еквівалента (${ntok(cl.tokens)} токенів) — через акаунт Claude, на підписці окремо не списується.</div>`:"")
   +`<div class="small muted" style="margin-top:6px">Лічильники — за ${esc(PROV.month)}, по всіх іграх. Коли витрати дійдуть до ліміту, переклад зупиниться сам, а готове збережеться.</div>`;}
 /* «Налаштування»: who translates this game (project.json) and every provider's key, price and limits (shared by all games) */
-/* Studio's own settings (the gear next to the version): providers' keys, prices and limits, who pays for the AI sessions.
+/* Studio's own settings (the gear next to the version): the agent, providers' keys, prices and limits.
    They are for every game, so no project is open meanwhile; a project card in the sidebar goes back. */
+/* «Цей комп'ютер»: what Studio found, what is missing and one button to add it (studio.py setup_info / setup_do) */
+let PCS=null,PC_SEQ=0,PC_LOGIN=0,PC_TIMER=0,WELCOME=false;
+async function pcLoad(btn){const n=++PC_SEQ;try{const r=await busy(btn,()=>api("/api/setup"+(btn?"?fresh=1":"")));if(n!==PC_SEQ)return;PCS=r;}catch(e){if(btn)toast(e.message);return;}pcDraw();pcWatch();}
+async function pcDo(what,btn,more){++PC_SEQ;try{PCS=await busy(btn,()=>api("/api/setup",{do:what,...more}));
+  if(what==="login"){PC_LOGIN=Date.now();toast("Відкрито вікно входу: підтвердьте вхід у браузері, Studio побачить це сама");}
+  if(what==="home")loadProjects(false,true);}catch(e){toast(e.message);return;}pcDraw();pcWatch();}
+function pcWatch(){clearTimeout(PC_TIMER);const waiting=PC_LOGIN&&Date.now()-PC_LOGIN<300e3&&PCS&&PCS.claude.signed===false;
+ if(!$("pcset")||!PCS||!(PCS.job&&PCS.job.on||waiting))return;
+ PC_TIMER=setTimeout(async()=>{try{PCS=await api("/api/setup"+(waiting?"?fresh=1":""));}catch(e){}if(PC_LOGIN&&PCS.claude.signed){PC_LOGIN=0;toast("Вхід виконано");}pcDraw();pcWatch();},waiting?4000:1500);}
+const pcBtn=(js,x,cls="ghost")=>`<button class="${cls}" onclick="${js}">${x}</button>`;
+const pcRow=(ok,name,text,go="")=>`<div class="pcrow"><span class="${ok===true?"ok":ok===false?"warn":"muted"}" aria-hidden="true">${ok===true?I.check:ok===false?I.warn:"○"}</span><div><b>${name}</b><div class="small muted">${text}</div></div><div class="rowflex">${go}</div></div>`;
+/* «Агент»: Claude Code, what it works through (the account or the shared key of «Anthropic API») and its instructions.
+   AG: the same choice for every other place that shows it; api() takes it from any answer that has it. */
+let AG=null,AG_ASK=false;
+const agentLabel=()=>{const a=AG||{};return a.auth==="key"?`Ключ API …${esc(a.tail)}`:a.signed===false?"Акаунт Claude: потрібен вхід":a.how?esc(cap(a.how)):"Акаунт Claude";};
+const agentCost=()=>AG&&AG.auth==="key"?"агент працює через ключ API, тож це справжні гроші з балансу Anthropic":"API-еквівалент: на підписці окремо не списується, але витрачає її ліміт";
+function agOpen(){openGlobal(false,"ai");}
+function agKey(){PSEL="anthropic";provDraw();$("provset").scrollIntoView({block:"nearest"});$("pv-key").focus();}
+async function agSet(auth,btn){const i=$("ag-key"),key=auth==="key"&&i?i.value.trim():"";
+ if(auth==="key"&&!key&&!(AG&&AG.key)){AG_ASK=true;agDraw();$("ag-key").focus();return;}
+ if(auth==="account"&&AG&&AG.auth==="account"){AG_ASK=false;agDraw();return;}
+ try{PROV=await busy(btn,()=>api("/api/agent",{auth,...(key?{key}:{})}));}catch(e){toast(e.message);agDraw(true);return;}
+ AG_ASK=false;agDraw(true);if($("prov-body"))provDraw();const on=document.querySelector("#ag-body input:checked");if(on)on.focus();
+ toast((auth==="key"?"Агент працює через ключ API":"Агент працює через акаунт Claude")+(Object.values(TERMS).some(t=>t.running)?". Сесія, що вже працює, перейде після перезапуску":""));}
+function agDraw(force){const box=$("ag-body");if(!box||!PCS)return;const s=PCS,c=s.claude,a=AG||s.agent,key=a.auth==="key"||AG_ASK;let h="";
+ if(s.job&&s.job.on)h+=pcRow(null,"Claude Code",`<span class="spin"></span> ${esc(s.job.text)} Це може тривати кілька хвилин.`);
+ else if(!c.path)h+=pcRow(false,"Claude Code","ШІ-агент, що веде проєкт: аналіз гри, глосарій, редактура, збірка. Без нього працюють лише редактор і перевірки. Потрібна платна підписка Claude або ключ API."+(s.job&&s.job.error?`<div class="warn">${esc(s.job.error)}</div>`:""),pcBtn("pcDo('claude',this)","Встановити","primary"));
+ else{const opt=(k,t,chip,d)=>`<label class="tropt"><input type="radio" name="agauth" value="${k}" ${(k==="key")===key?"checked":""} onchange="agSet('${k}')"><span class="t">${t}${chip?`<span class="trchip">${chip}</span>`:""}</span><span class="d">${d}</span></label>`;
+  const under=key?(a.key?`<span class="small muted" style="flex:1;min-width:220px">Коли Claude Code уперше спитає «Do you want to use this API key?», оберіть «Yes». Місячний ліміт провайдера зупиняє «Перевірку» й переклад окремих рядків, а сесій у вкладці «ШІ» не бачить: для них задайте ліміт у Console → Spend limits.</span>${pcBtn("agKey()","Ключ і ліміт…")}`
+    :`<input id="ag-key" type="password" autocomplete="off" spellcheck="false" style="flex:1;min-width:220px" aria-label="Ключ Anthropic API" placeholder="Ключ API: sk-ant-…" onkeydown="if(event.key==='Enter')agSet('key',$('ag-save'))"><button class="primary" id="ag-save" onclick="agSet('key',this)">Зберегти й увімкнути</button><span class="small muted" style="flex-basis:100%">Ключ створюють на platform.claude.com → API keys. Studio зберігає його зашифрованим лише на цьому комп'ютері.</span>`)
+   :`<span class="small muted" style="flex:1;min-width:220px">${c.signed?"Увійшли в Claude Code на цьому комп'ютері.":c.signed===false?"Лишилося увійти: відкриється вікно входу й браузер.":"Чи виконано вхід, ця версія не каже: перший запуск ШІ сам запропонує увійти."}</span>${c.signed===false?pcBtn("pcDo('login',this)","Увійти","primary"):pcBtn("pcDo('login',this)",c.signed?"Увійти іншим акаунтом…":"Увійти…")}`;
+  h+=pcRow(true,"Claude Code",`Встановлено${c.version?`, версія ${esc(c.version)}`:""}. Веде проєкти: аналіз гри, глосарій, редактура, збірка.`)
+   +`<fieldset class="tropts" style="margin:4px 0 0"><legend class="vh">Через що працює агент</legend>
+    ${opt("account","Акаунт Claude",c.signed?esc(c.how||"вхід виконано"):c.signed===false?"потрібен вхід":"","Робота входить у вашу підписку й витрачає її ліміти.")}
+    ${opt("key","Ключ Anthropic API",a.key?"…"+esc(a.tail):"","Кожен запит списується з балансу в Anthropic. Ключ спільний із провайдером «Anthropic API» нижче.")}</fieldset>
+    <div class="rowflex" style="padding:10px 0 12px;flex-wrap:wrap">${under}</div>`;}
+ const k=s.skill;
+ h+=k.state==="ok"?pcRow(true,"Скіл ukrainizer","Підключено до Claude Code.")
+  :pcRow(false,"Скіл ukrainizer",k.state==="other"?`Claude Code користується скілом іншої копії Studio: ${esc(k.at)}. Поки що інструкції й скрипти беруться звідти.`:k.state==="copy"?"У Claude Code лежить окрема копія скіла. Якщо підключити цю, стару буде перенесено в резервну теку.":"Claude Code ще не бачить інструкцій з українізації.",pcBtn("pcDo('skill',this)",k.state==="other"||k.state==="copy"?"Перемкнути на цю копію":"Підключити","primary"));
+ h+=pcRow(s.git?true:null,"Git для Windows",s.git?"Знайдено.":"Не обов'язково, але радимо: з ним Claude Code має більше інструментів. Без нього працює через PowerShell.",s.git?"":`<a class="small" href="https://git-scm.com/downloads/win" target="_blank" rel="noopener">Завантажити</a>`);
+ if(force||box._h!==h){const v=$("ag-key")&&$("ag-key").value;box._h=h;box.innerHTML=h;if(v&&$("ag-key"))$("ag-key").value=v;}}
+function pcDraw(){agDraw();const box=$("pc-body");if(!box||!PCS)return;const s=PCS,btn=pcBtn,row=pcRow;let h="";
+ const l=LOC,g=l&&l.gpu,gb=l?String(l.gb).replace(".",","):"";
+ if(!l||l.wait)h+=row(null,"Локальна модель (Ollama)",`<span class="spin"></span> Шукаю…`);
+ else if(l.job&&l.job.on)h+=row(null,"Локальна модель (Ollama)",`<span class="spin"></span> ${esc(l.job.text)}${l.job.share!=null?` · ${Math.floor(l.job.share*100)}%`:""}. Можна працювати далі, лише не закривайте Studio.`);
+ else{const card=g?`Відеокарта: ${esc(g[0])}, ${g[1]} ГБ${g[1]<10?" — замало для моделі, перекладатиме повільно":""}.`:"Відеокарти NVIDIA не знайдено: переклад може бути дуже повільним.";
+  const err=l.job&&l.job.error?`<div class="warn">${esc(l.job.error)}</div>`:"";
+  if(l.models&&l.models.length)h+=row(true,"Локальна модель (Ollama)",`Моделі: ${l.models.map(m=>esc(m.replace(/^hf\.co\/[^/]+\//,""))).join(", ")}. ${card}`);
+  else h+=row(null,"Локальна модель (Ollama)",`Не обов'язково: перекладає на вашому комп'ютері без токенів Claude. ${l.ok?"Ollama працює, бракує моделі.":l.program?"Ollama встановлено, але не запущено.":"Потрібні безкоштовна програма Ollama й модель."} ${card}${l.ok?"":` Тека моделей: ${esc(s.models_dir)}.`}${err}`,
+   btn("locInstall(this)",!l.ok&&l.program?"Запустити й перевірити":l.ok?`Завантажити модель (${gb} ГБ)`:`Встановити (≈ ${gb} ГБ)`)+(l.ok?"":btn("pcDo('models',this)","Інша тека моделей…")));}
+ h+=row(s.home_ok,"Тека проєктів",`${esc(s.home)}${s.home_ok?` · проєктів ${s.projects} · вільно ${s.free} ГБ`:" — такої теки зараз немає"}${s.installed?". Якщо обрати іншу, наявні проєкти самі не перенесуться: скопіюйте туди теку games.":""}`,s.installed?btn("pcDo('home',this)","Змінити…"):"");
+ h+=row(s.steam||s.games?true:null,"Ігри",s.steam?`Steam: ${esc(s.steam)}. Знайдено ігор: ${s.games} (Steam і Epic).`:s.games?`Знайдено ігор: ${s.games}.`:"Steam і Epic не знайдено. Теку гри можна вказати вручну в «Новому проєкті».");
+ if(!s.dict)h+=row(false,"Українські словники",`Недоступні: ${FIX()}.`);
+ if(box._h!==h){box._h=h;box.innerHTML=h;}}
+const FIX=()=>APPI&&APPI.installed?"встановіть Studio ще раз (проєкти лишаться)":"запустіть setup.bat";
+async function firstRun(){for(let i=0;i<50&&!APPI;i++)await new Promise(r=>setTimeout(r,100));
+ if(!APPI||!APPI.first)return;WELCOME=true;await openGlobal(false,"ai");WELCOME=false;api("/api/setup",{do:"seen"}).catch(()=>{});}
 function provOpen(btn,name){if(name)PSEL=name;openGlobal(true);}
-async function openGlobal(focus){if(edDirty()){toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни в рядку");return;}
- termDetach();CUR=null;DET=null;document.querySelectorAll(".pcard").forEach(c=>{c.classList.remove("on");c.removeAttribute("aria-current");});
- const m=$("main");m.classList.remove("fill");
- m.innerHTML=`<div class="page"><h1 style="margin:6px 0 16px;font-size:22px">Налаштування ${APP}</h1>
+/* Sections of Studio's settings; only the open one is in the page. PF: settings of the look and notifications (studio.py PREFS). */
+const SECS=[["general","Загальні"],["look","Вигляд"],["notify","Сповіщення"],["ai","ШІ й моделі"],["projects","Проєкти й копії"],["keys","Клавіші"],["about","Про програму"]];
+let SEC="general",SI=null;
+const SETIDX=[["general","Запускати разом із Windows","автозапуск старт"],["general","Не давати комп'ютеру заснути","сон живлення"],["general","Ваше ім'я","підпис автор"],
+ ["look","Масштаб","розмір збільшити zoom"],["look","Прозорість вікна","скло акрил фон"],["look","Анімації","рух"],["look","Шрифт термінала","розмір тексту ШІ"],["look","Панель проєктів","бічна меню сховати список ігор"],["look","Фокус на весь екран","режим фокусу"],["look","Пам'ятати розмір і місце вікна","вікно монітор"],
+ ["notify","ШІ чекає на вас","сповіщення відповів"],["notify","Модель закінчила переклад","сповіщення локальна"],["notify","Блимати на панелі завдань","сповіщення"],
+ ["ai","Агент: акаунт Claude чи ключ API","claude code встановлення вхід login підписка оплата платить баланс"],["ai","Локальна модель (Ollama)","відеокарта"],["ai","Скіл ukrainizer",""],["ai","Провайдери ШІ: ключі, ціни й ліміти","api openai gemini groq"],
+ ["projects","Тека проєктів","ігри диск"],["projects","Резервні копії в хмару","google drive onedrive dropbox backup"],
+ ["keys","Скорочення клавіш","гарячі клавіші"],["about","Оновлення","версія"],["about","Теки й журнал помилок","лог"],["about","Ліцензії",""],["about","Типові налаштування","скинути"]];
+const swRow=(k,name,text,off)=>`<label class="setrow"><span><b>${name}</b><span class="small muted">${text}</span></span><input type="checkbox" role="switch" class="sw" id="pf-${k}" ${PF[k]&&!off?"checked":""} ${off?"disabled":""} onchange="setPref('${k}',this.checked)"></label>`;
+const numRow=(k,name,text,vals,unit,off)=>`<div class="setrow"><span><b><label for="pf-${k}">${name}</label></b><span class="small muted">${text}</span></span><select id="pf-${k}" ${off?"disabled":""} onchange="setPref('${k}',+this.value)">${[...new Set([...vals,PF[k]])].sort((a,b)=>a-b).map(v=>`<option value="${v}" ${v===PF[k]?"selected":""}>${v}${unit}</option>`).join("")}</select></div>`;
+const KEYS=()=>[["Усюди",[["Ctrl+`","ШІ ↔ попередня вкладка"],["F11","Режим фокусу: лише відкрита вкладка"],["Ctrl+B","Згорнути або розгорнути панель проєктів (не в терміналі ШІ)"],["Ctrl+,","Налаштування Studio й назад до гри"],...(SHELLV?[["Ctrl+1 … Ctrl+8","Вкладки гри за порядком"]]:[]),["Ctrl + / Ctrl −","Збільшити або зменшити масштаб"],["Ctrl+0","Звичайний масштаб"],["Esc","Закрити вікно"]]],
+ ["Редактор",[["Ctrl+Enter","Зберегти й перейти до наступного рядка"],["Ctrl+S","Зберегти й лишитися"],["Alt+↓ / Alt+↑","Наступний / попередній рядок"],["Ctrl+H","Знайти й замінити"],["Esc","Скасувати зміни в рядку"]]],
+ ["Термінал ШІ",[["Ctrl+C","Скопіювати виділене, а без виділення — перервати ШІ"],["Ctrl+V","Вставити"]]]];
+const SECHTML={
+ general:()=>`<div class="card"><h2>Робота програми</h2><label class="setrow"><span><b>Запускати разом із Windows</b><span class="small muted">Studio відкриватиметься після входу в Windows.</span></span><input type="checkbox" role="switch" class="sw" id="pf-autostart" ${SI&&SI.autostart?"checked":""} ${SI?"":"disabled"} onchange="setAuto(this)"></label>
+  ${swRow("awake","Не давати комп'ютеру заснути","Поки працює ШІ чи перекладає модель. Екран вимикається, як звичайно.")}</div>
+  <div class="card"><h2><label for="me-name">Ваше ім'я</label></h2><div class="small muted" style="margin:-4px 0 10px">Ним підписані ваші правки й витрати в проєктах — щоб у грі, яку перекладають кілька людей, було видно, чия правка чия.</div>
+   <div class="rowflex"><input id="me-name" maxlength="60" spellcheck="false" style="flex:0 1 320px" placeholder="Ім'я"><button class="ghost" id="me-save" onclick="meSave(this)">${I.check}Зберегти</button><span class="small muted" id="me-note"></span></div></div>`,
+ look:()=>`<div class="card"><h2>Вигляд</h2>${numRow("zoom","Масштаб",SHELLV?"Розмір усього в Studio. Те саме роблять Ctrl + і Ctrl −.":"У вікні Edge масштаб змінюють Ctrl + і Ctrl −.",[80,90,100,110,125,150],"%",!SHELLV)}
+  ${swRow("glass","Прозорість вікна",ACRYLIC?"Крізь бічну панель видно розмитий фон.":"Доступна лише у власному вікні Studio.",!ACRYLIC)}
+  ${swRow("motion","Анімації","Плавні переходи. Якщо анімації вимкнено у Windows, їх не буде й тут.")}
+  ${numRow("term_font","Шрифт термінала","Розмір тексту у вкладці «ШІ».",[11,12,13,14,15,16,18,20]," px")}
+  ${swRow("side","Панель проєктів","Список ігор ліворуч. Її згортає й розгортає Ctrl+B.")}
+  ${swRow("focus_full","Фокус на весь екран","Режим фокусу (F11) лишає тільки відкриту вкладку. Якщо вимкнути, вікно не змінить розміру.")}
+  ${swRow("window","Пам'ятати розмір і місце вікна",SHELLV?"Інакше Studio щоразу відкривається посередині екрана. Діє з наступного запуску.":"Доступно лише у власному вікні Studio.",!SHELLV)}</div>`,
+ notify:()=>`<div class="card">${cardHead("Сповіщення",`<button class="ghost" onclick="noticeTest()">Показати приклад</button>`)}<div class="small muted" style="margin:-2px 0 6px">З'являються, коли вікно Studio згорнуте або не попереду. Якщо їх не видно, перевірте режим «Не турбувати» у Windows.</div>
+  ${swRow("n_ai","ШІ чекає на вас","Відповів, поставив запитання або просить дозволу.")}${swRow("n_local","Модель закінчила переклад","Локальна або через API; також якщо переклад зупинився через помилку.")}
+  ${swRow("flash","Блимати на панелі завдань",SHELLV?"Кнопка Studio підсвічується, доки ви не відкриєте вікно.":"Доступно лише у власному вікні Studio.",!SHELLV)}</div>`,
+ ai:()=>`<div class="card" id="agset"><h2>Агент</h2><div id="ag-body"><span class="spin"></span></div></div>
+  <div class="card" id="pcset">${cardHead("Цей комп'ютер",`<button class="ghost" onclick="pcLoad(this);locModels()">${I.refresh}Перевірити ще раз</button>`)}<div id="pc-body"><span class="spin"></span></div></div>
   <div class="card" id="provset">${cardHead("Провайдери ШІ: ключі, ціни й ліміти",`<button class="primary" id="prov-save" onclick="provSave(this)">${I.check}Зберегти</button>`)}
-   <div class="small muted" style="margin:-4px 0 12px">Для всіх ігор. Ключі зберігаються зашифрованими лише на цьому комп'ютері. Хто перекладає конкретну гру — у її вкладці «Налаштування», скільки витрачено — у «Витратах».</div><div id="prov-body"><span class="spin"></span></div></div>
-  <div class="card" style="margin-top:14px"><h2>Хто платить за ШІ</h2><div class="rowflex"><span class="small muted" style="flex:1">Підписка (акаунт, з яким зроблено /login) чи баланс API з ключа Console — для сесій ШІ й рецензента у «Перевірці».</span><button class="ghost" onclick="payOpen(this)">Змінити…</button></div></div>
-  <div class="card" style="margin-top:14px" id="bkcard"><h2>Резервні копії в хмару</h2><span class="spin"></span></div>
-  <div class="card" style="margin-top:14px"><h2><label for="me-name">Ваше ім'я</label></h2><div class="small muted" style="margin:-4px 0 10px">Ним підписані ваші правки й витрати в проєктах — щоб у грі, яку перекладають кілька людей, було видно, чия правка чия.</div>
-   <div class="rowflex"><input id="me-name" maxlength="60" spellcheck="false" style="flex:0 1 320px" placeholder="Ім'я"><button class="ghost" id="me-save" onclick="meSave(this)">${I.check}Зберегти</button><span class="small muted" id="me-note"></span></div></div></div>`;
- backupCard();api("/api/me").then(m=>{const i=$("me-name");if(!i||CUR)return;i.value=m.set?m.name:"";i.placeholder=m.default||"Ім'я";$("me-note").textContent=m.set?"":"Поки що — ім'я користувача Windows";}).catch(()=>{});
- await provLoad();if(CUR||!$("prov-body"))return;
- if(!PROV){$("prov-body").innerHTML=`<span class="muted">Не вдалося прочитати налаштування провайдерів.</span>`;return;}
- if(!PSEL||!PROV.providers.some(p=>p.name===PSEL))PSEL=(PROV.providers.find(p=>p.kind==="cloud"&&p.key)||PROV.providers.find(p=>p.name==="anthropic")).name;
- provDraw();if(focus)($("pv-key")||$("pv-model")).focus();}
+   <div class="small muted" style="margin:-4px 0 12px">Для всіх ігор. Ключі зберігаються зашифрованими лише на цьому комп'ютері. Хто перекладає конкретну гру — у її вкладці «Налаштування», скільки витрачено — у «Витратах».</div><div id="prov-body"><span class="spin"></span></div></div>`,
+ projects:()=>`<div class="card"><h2>Тека проєктів</h2><div class="rowflex"><span style="flex:1;min-width:200px"><span id="home-path" style="overflow-wrap:anywhere">${esc(SI?SI.paths.home:"…")}</span><span class="small muted" style="display:block;margin-top:2px">${SI&&SI.installed?"Якщо обрати іншу, наявні проєкти самі не перенесуться: скопіюйте туди теку games.":"У копії з git проєкти лежать поруч із програмою, тож теку змінити не можна."}</span></span>
+   <button class="ghost" onclick="setOpen('home',this)">${I.folder}Відкрити</button>${SI&&SI.installed?`<button class="ghost" onclick="homePick(this)">Змінити…</button>`:""}</div></div>
+  <div class="card" id="bkcard"><h2>Резервні копії в хмару</h2><span class="spin"></span></div>`,
+ keys:()=>KEYS().map(([h,r])=>`<div class="card"><h2>${h}</h2><table class="keys">${r.map(([k,x])=>`<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(x)}</td></tr>`).join("")}</table></div>`).join(""),
+ about:()=>`<div class="card"><h2>${APP} ${esc(APPI?APPI.version:"")}</h2><div class="rowflex"><span class="small muted" style="flex:1;min-width:200px">${APPI&&APPI.update?`Є нова версія: ${esc(APPI.update.version)}.`:SI&&SI.installed?"Встановлена програма.":"Копія з git: оновлюється через git pull."}</span>
+   <button class="ghost" onclick="showMd('Що нового в ${APP}',APPI.changelog)">Що нового</button>${APPI&&APPI.update?`<button class="primary" onclick="showUpdate()">Оновити…</button>`:`<button class="ghost" onclick="checkUpdate(this)">${I.refresh}Перевірити оновлення</button>`}</div>
+   ${swRow("updates","Шукати оновлення автоматично","Під час запуску й раз на 6 годин. Встановлює лише ваша кнопка.")}</div>
+  <div class="card"><h2>Теки й файли</h2>${[["app","Програма"],["data","Налаштування й ключі"],["log","Журнал помилок"]].map(([k,n])=>{const v=SI&&SI.paths[k];return `<div class="setrow"><span><b>${n}</b><span class="small muted">${v?esc(v):"Помилок ще не було, файлу немає."}</span></span>${v?`<button class="ghost" onclick="setOpen('${k}',this)" aria-label="Відкрити: ${n}">Відкрити</button>`:""}</div>`;}).join("")}</div>
+  <div class="card"><h2>Інше</h2>${SI&&SI.licenses?`<div class="setrow"><span><b>Ліцензії</b><span class="small muted">Програми, пакети й словники, які входять у Studio.</span></span><button class="ghost" onclick="licShow(this)">Показати</button></div>`:""}
+   <div class="setrow"><span><b>Типові налаштування</b><span class="small muted">Повертає «Вигляд», «Сповіщення» та решту перемикачів. Проєкти, ключі, ім'я, теки й запуск разом із Windows не змінюються.</span></span><button class="ghost" onclick="prefReset(this)">Повернути</button></div></div>`};
+async function openGlobal(focus,sec){if(edDirty()){toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни в рядку");return;}
+ focusMode(false);termDetach();CUR=null;DET=null;document.querySelectorAll(".pcard").forEach(c=>{c.classList.remove("on");c.removeAttribute("aria-current");});
+ const m=$("main");m.classList.remove("fill");m.scrollTop=0;
+ m.innerHTML=`<div class="page" id="setpage"><h1 style="margin:6px 0 16px;font-size:22px">${WELCOME?`Вітаємо в ${APP}`:`Налаштування ${APP}`}</h1>
+  ${WELCOME?`<div class="banner blue" style="margin-bottom:14px"><span>Studio перевірила комп'ютер. Додайте те, чого бракує, а потім створіть перший проєкт. Сюди завжди можна повернутися: шестерня внизу бічної панелі.</span><button class="primary" onclick="openNew()">${I.plus}Новий проєкт</button></div>`:""}
+  <div class="setgrid"><div class="setside"><input id="set-q" type="search" placeholder="Знайти налаштування" aria-label="Знайти налаштування" spellcheck="false" oninput="setFind()"><nav id="set-nav" aria-label="Розділи налаштувань"></nav></div><div id="set-body"></div></div></div>`;
+ await setSec(sec||(focus?"ai":SEC),focus);}
+function setNav(){const q=$("set-q").value.trim().toLowerCase(),n=$("set-nav");
+ if(!q){n.innerHTML=SECS.map(([k,t])=>`<button class="ghost ${k===SEC?"on":""}" ${k===SEC?'aria-current="page"':""} data-sec="${k}" onclick="setSec('${k}')">${t}</button>`).join("");return;}
+ const f=SETIDX.map((x,i)=>[x,i]).filter(([x])=>q.split(/\s+/).every(w=>(x[1]+" "+x[2]+" "+SECS.find(s=>s[0]===x[0])[1]).toLowerCase().includes(w)));
+ n.innerHTML=f.length?f.map(([x,i])=>`<button class="ghost" onclick="setGo(${i})">${esc(x[1])}<span class="small muted">${SECS.find(s=>s[0]===x[0])[1]}</span></button>`).join(""):`<div class="small muted" role="status" style="padding:6px 10px">Нічого не знайдено</div>`;}
+const setFind=setNav;
+async function setGo(i){const[s,name]=SETIDX[i];$("set-q").value="";await setSec(s);
+ const e=[...$("set-body").querySelectorAll("b,h2")].find(x=>x.textContent.trim()===name);if(!e)return;const r=e.closest(".setrow,.card");r.scrollIntoView({block:"center"});r.classList.add("upd");setTimeout(()=>r.classList.remove("upd"),1800);
+ const c=r.querySelector("input,select,button");if(c)c.focus({preventScroll:true});}
+async function setSec(k,focus){const had=document.activeElement&&document.activeElement.dataset.sec;SEC=k;setNav();if(had)$("set-nav").querySelector(".on").focus();
+ const draw=()=>{$("set-body").innerHTML=SECHTML[k]();},here=()=>$("set-body")&&SEC===k&&!CUR;draw();
+ if(k==="ai"){pcLoad();locModels();await provLoad();if(!here()||!$("prov-body"))return;
+  if(!PROV){$("prov-body").innerHTML=`<span class="muted">Не вдалося прочитати налаштування провайдерів.</span>`;return;}
+  if(!PSEL||!PROV.providers.some(p=>p.name===PSEL))PSEL=(PROV.providers.find(p=>p.kind==="cloud"&&p.key)||PROV.providers.find(p=>p.name==="anthropic")).name;
+  provDraw();if(focus)($("pv-key")||$("pv-model")).focus();return;}
+ if(k==="general"||k==="projects"||k==="about"){const first=!SI;try{SI=await api("/api/settings");}catch(e){}if(!here())return;if(first)draw();
+  if(k==="general"){if(SI)$("pf-autostart").checked=SI.autostart;try{const m=await api("/api/me");if(!here())return;const i=$("me-name");i.value=m.set?m.name:"";i.placeholder=m.default||"Ім'я";$("me-note").textContent=m.set?"":"Поки що — ім'я користувача Windows";}catch(e){}}
+  if(k==="projects")backupCard();}}
+let SAVING=Promise.resolve();  // one change after another: the last answer is the last state
+async function setPref(k,v){const was=PF[k];PF[k]=v;applyPrefs(k);
+ try{const job=SAVING.then(()=>api("/api/settings",{prefs:{[k]:v}}));SAVING=job.catch(()=>{});SI=await job;}catch(e){PF[k]=was;applyPrefs(k);const i=$("pf-"+k);if(i){if(i.type==="checkbox")i.checked=was;else i.value=was;}toast(e.message);}}
+async function setAuto(i){try{SI=await api("/api/settings",{autostart:i.checked});i.checked=SI.autostart;}catch(e){i.checked=!i.checked;toast(e.message);}}
+async function setOpen(k,b){try{await busy(b,()=>api("/api/settings",{open:k}));}catch(e){toast(e.message);}}
+async function homePick(b){try{await busy(b,()=>api("/api/setup",{do:"home"}));SI=await api("/api/settings");await loadProjects(false,true);if($("home-path"))$("home-path").textContent=SI.paths.home;}catch(e){toast(e.message);}}
+async function prefReset(b){try{SI=await busy(b,()=>api("/api/settings",{reset:true}));PF=SI.prefs;applyPrefs();if(SEC==="about")setSec("about");toast("Типові налаштування повернуто");}catch(e){toast(e.message);}}
+async function licShow(b){try{const r=await busy(b,()=>api("/api/licenses"));showText("Ліцензії",r.text);}catch(e){toast(e.message);}}
+/* ---- the look: applied at start (the settings come with the page) and at every change */
+function termTheme(){return{background:GLASS()?"rgba(0,0,0,0)":css("well"),foreground:css("text"),cursor:css("yellow"),selectionBackground:css("blue-line")};}
+function applyPrefs(k){const c=document.documentElement.classList;c.toggle("acrylic",GLASS());c.toggle("still",!PF.motion);c.toggle("noside",!PF.side);
+ if(SHELLV&&(!k||k==="zoom"))chrome.webview.postMessage("zoom "+PF.zoom/100);
+ for(const t of Object.values(TERMS)){if(!k||k==="glass")t.term.options.theme=termTheme();if(!k||k==="term_font"){t.term.options.fontSize=PF.term_font;if(t.el.isConnected)try{t.fit.fit();}catch(e){}}}}
+function zoomStep(d){const v=[80,90,100,110,125,150],n=d?(d>0?v.find(x=>x>PF.zoom):[...v].reverse().find(x=>x<PF.zoom)):100;if(!n||n===PF.zoom)return;setPref("zoom",n);if($("pf-zoom"))$("pf-zoom").value=n;toast("Масштаб "+n+"%");}
+/* ---- notifications: the server answers the moment something happens (studio.py notices), also while the window is minimized */
+function noticeShow(title,text){if(SHELLV>=2)chrome.webview.postMessage(["notify",title.replace(/\s+/g," "),text.replace(/\s+/g," "),PF.flash?1:0].join("\n"));
+ else if(window.Notification&&Notification.permission==="granted"){const n=new Notification(title,{body:text});n.onclick=()=>{window.focus();n.close();};}}
+function notice(x){if(!PF[x.kind==="ai"?"n_ai":"n_local"])return;const front=!document.hidden&&document.hasFocus();
+ if(!front)return noticeShow(x.title,x.text);
+ if(!(CUR===x.id&&(TAB==="claude"||x.kind==="local")))toast(`${x.title}: ${x.text}`);}  // in front: a quiet line, and nothing about what is on the screen already
+async function noticeLoop(){let since=-1;for(;;){try{const r=await api("/api/notices?since="+since);since=r.seq;r.items.forEach(notice);}catch(e){await new Promise(r=>setTimeout(r,5000));since=-1;}}}
+async function noticeTest(){if(!SHELLV&&window.Notification&&Notification.permission==="default")await Notification.requestPermission();
+ if(!SHELLV&&!(window.Notification&&Notification.permission==="granted")){toast("Edge не дозволяє сповіщень для цієї сторінки");return;}noticeShow(APP,"Так виглядатиме сповіщення.");}
 async function meSave(b){const i=$("me-name");b.disabled=true;
  try{const m=await api("/api/me",{name:i.value});i.value=m.set?m.name:"";$("me-note").textContent=m.set?"":"Поки що — ім'я користувача Windows";toast("Збережено");}
  catch(e){toast(e.message);}finally{b.disabled=false;}}
@@ -1129,6 +1289,7 @@ function trSet(){const box=$("trset"),l=DET&&DET.local;if(!box)return;
   <div class="trmodel ${cl?"off":""}"><span class="trlbl" aria-hidden="true">Модель</span>
    <select id="sprov" aria-label="Провайдер" style="min-width:200px" ${dis} onchange="PSEL=this.value;locDo('set',{provider:this.value})">${ps.map(x=>`<option value="${x.name}" ${x.name===l.provider?"selected":""}>${esc(x.title)}${x.ready?"":String(x.why).includes("ключ")?" (немає ключа)":" (ліміт вичерпано)"}</option>`).join("")}</select>${model}</div>
   <div class="trstate small muted">${state}</div>
+  <div class="small muted" style="margin-top:6px">Агент працює через: ${agentLabel()}. <button class="ghost mini" onclick="agOpen()">Змінити</button></div>
   <div class="small ${off?"warn":"muted"}" style="margin-top:6px">${off?"Зараз іде переклад. Щоб змінити вибір, зупиніть його в «Огляді».":"Вибір діє на рядки без перекладу. Запуск і прогрес — в «Огляді»."}</div>`;
  trPrices();}
 /* a small price tag beside each choice: the forecast of the whole project, as in «Витрати» (asked once per provider and model) */
@@ -1136,20 +1297,21 @@ let TRP=null;
 async function trPrices(){const id=CUR,l=DET&&DET.local;if(!l)return;const k=id+"|"+l.provider+"|"+l.model;
  if(!TRP||TRP.k!==k){TRP={k,v:undefined};trChips();try{TRP.v=await api("/api/mode_prices?id="+encodeURIComponent(id));}catch(e){TRP.v=false;}if(TRP.k!==k)return;}
  trChips();}
-function trChips(){const v=TRP&&TRP.v,tip="Прогноз усього проєкту, як у «Витратах»: агент (аналіз, глосарій, редактура, збірка) за цінами API — на підписці окремо не списується; після «+» — час відеокарти або гроші провайдера.";
+function trChips(){const v=TRP&&TRP.v,tip="Прогноз усього проєкту, як у «Витратах»: агент (аналіз, глосарій, редактура, збірка) за цінами API ("+agentCost()+"); після «+» — час відеокарти або гроші провайдера.";
  document.querySelectorAll("#trset .trchip").forEach(c=>{const x=v&&v[c.dataset.mode];
   c.textContent=v===undefined?"…":v===false?"":v===null?"ціна — після аналізу":!x||x.usd==null?"":"≈ $"+Math.round(x.usd)+(x.gpu?" + "+x.gpu:x.other!=null?" + "+usd(x.other):"");
   c.title=v?tip:"";});}
 function provDraw(){if(!$("prov-body")||!PROV)return;const p=PROV.providers.find(x=>x.name===PSEL),m=p.month||{},pr=p.price,b=p.balance,num=x=>x==null?"":String(x).replace(".",",");
  const list=PROV.providers.map(x=>`<button class="ghost ${x.name===PSEL?"on":""}" ${x.name===PSEL?'aria-current="true"':""} onclick="PSEL='${x.name}';provDraw();($('pv-key')||$('pv-model')).focus()"><span>${esc(x.title)}</span><span class="small ${x.ready?"ok":"muted"}">${x.kind==="local"?"на ПК":x.key?"ключ є":"без ключа"}</span></button>`).join("");
- const key=p.kind==="local"?"":`<div class="rowflex"><label for="pv-key">Ключ API</label><input id="pv-key" type="password" autocomplete="off" spellcheck="false" style="flex:1;min-width:220px" placeholder="${p.key?`Є ключ …${esc(p.tail)}${p.key_from==="claude"?" з «Хто платить за ШІ»":p.key_from==="env"?` зі змінної ${esc(p.env)}`:""}. Вставте новий, щоб замінити`:p.needs_key?"Вставте ключ":"Не обов'язково"}">${p.key_from==="own"?`<button class="ghost danger" onclick="provForget(this)">Забути ключ</button>`:""}</div>${p.keys?`<div class="small muted" style="margin:-4px 0 10px">Де взяти: ${esc(p.keys)}</div>`:""}`;
+ const key=p.kind==="local"?"":`<div class="rowflex"><label for="pv-key">Ключ API</label><input id="pv-key" type="password" autocomplete="off" spellcheck="false" style="flex:1;min-width:220px" placeholder="${p.key?`Є ключ …${esc(p.tail)}${p.key_from==="env"?` зі змінної ${esc(p.env)}`:""}. Вставте новий, щоб замінити`:p.needs_key?"Вставте ключ":"Не обов'язково"}">${p.key_from==="own"?`<button class="ghost danger" onclick="provForget(this)">Забути ключ</button>`:""}</div>${p.keys?`<div class="small muted" style="margin:-4px 0 10px">Де взяти: ${esc(p.keys)}</div>`:""}`;
+ const ag=p.name==="anthropic"&&AG&&p.key?`<div class="kv"><span>Хто користується ключем</span><b>${AG.auth==="key"?"агент і переклад":"лише переклад; агент — через акаунт"}</b></div>`:"";
  $("prov-body").innerHTML=`<div class="provgrid"><div class="provlist" aria-label="Провайдери">${list}</div><div class="provform">
   ${p.note?`<div class="small muted" style="margin-bottom:10px">${esc(p.note)}</div>`:""}${key}
   ${p.url_edit?`<div class="rowflex"><label for="pv-url">Адреса сервера</label><input id="pv-url" spellcheck="false" style="flex:1;min-width:220px" value="${esc(p.url)}" placeholder="http://127.0.0.1:8000/v1"></div>`:""}
   <div class="rowflex"><label for="pv-model">Модель за замовчуванням</label>${modelPick("pv-model",p.models,p.model,"",false,"Натисніть «Перевірити»")}<button class="ghost" onclick="provCheck(this)" title="Спитати в провайдера, які моделі є і скільки грошей лишилося">${I.search}Перевірити</button></div>
   ${p.kind==="local"?"":`<div class="rowflex"><label for="pv-pin">Ціна за 1 млн токенів, $</label><input id="pv-pin" inputmode="decimal" style="width:84px" value="${num(p.price_in)}" placeholder="${pr?num(pr[0]):"запит"}"><input id="pv-pout" inputmode="decimal" style="width:84px" aria-label="Ціна відповіді за 1 млн токенів, $" value="${num(p.price_out)}" placeholder="${pr?num(pr[1]):"відповідь"}"><span class="small muted">${p.price_in!=null?"ваша ціна":pr?"ціна провайдера: залиште порожнім":"ціна невідома: впишіть, щоб рахувати гроші"}</span></div>
   <div class="rowflex"><label for="pv-bu">Ліміт на місяць, $</label><input id="pv-bu" inputmode="decimal" style="width:84px" value="${num(p.budget_usd)}" placeholder="немає"><label for="pv-bt" style="min-width:0">і токенів</label><input id="pv-bt" inputmode="numeric" style="width:120px" value="${p.budget_tokens??""}" placeholder="немає"></div>`}
-  <div class="kv"><span>Цього місяця</span><b>${usd(m.usd||0)} · ${ntok(m.tokens||0)} токенів · ${fmt(m.lines||0)} рядків</b></div>
+  ${ag}<div class="kv"><span>Цього місяця</span><b>${usd(m.usd||0)} · ${ntok(m.tokens||0)} токенів · ${fmt(m.lines||0)} рядків</b></div>
   ${p.left_usd!=null||p.left_tokens!=null?`<div class="kv"><span>Лишилося до ліміту</span><b>${[p.left_usd!=null?usd(p.left_usd):"",p.left_tokens!=null?ntok(p.left_tokens)+" токенів":""].filter(Boolean).join(" · ")}</b></div>`:""}
   ${b?`<div class="kv"><span>Баланс у провайдера</span><b class="${b.error?"warn":""}">${b.error?esc(b.error):(b.left!=null?usd(+b.left):"—")+(b.limit!=null?` (ліміт ключа ${usd(+b.limit)})`:"")}</b></div>`:""}
   ${p.rl?`<div class="kv"><span>Квоти в останній відповіді</span><b>${rlText(p.rl)||"—"}</b></div>`:""}
@@ -1159,10 +1321,10 @@ function provBody(){const v=id=>$(id)?$(id).value.trim():null,body={name:PSEL},k
  for(const[f,id]of[["url","pv-url"],["model","pv-model"],["price_in","pv-pin"],["price_out","pv-pout"],["budget_usd","pv-bu"],["budget_tokens","pv-bt"]])if($(id))body[f]=v(id);return body;}
 async function provAfter(){provCard();if(!CUR||!DET)return;if(TAB==="overview"){refreshDetails(true);return;}
  if(TAB==="settings"){const id=CUR;try{const a=await api("/api/activity?id="+encodeURIComponent(id));if(id===CUR&&a.local){DET.local=a.local;trSet();}}catch(e){}}}
-async function provSave(btn){try{PROV=await busy(btn,()=>api("/api/providers/set",provBody()));toast("Збережено");}catch(e){toast(e.message);return;}provDraw();provAfter();}
+async function provSave(btn){try{PROV=await busy(btn,()=>api("/api/providers/set",provBody()));toast("Збережено");agDraw();}catch(e){toast(e.message);return;}provDraw();provAfter();}
 async function provCheck(btn){try{await busy(btn,async()=>{PROV=await api("/api/providers/set",provBody());const r=await api("/api/providers/check",{name:PSEL});PROV=r;
   toast(r.found?`Ключ працює. Моделей: ${fmt(r.found)}`:"Зв'язок є, але моделей не знайдено");});}catch(e){toast(e.message);}provDraw();provAfter();}
-async function provForget(btn){try{PROV=await busy(btn,()=>api("/api/providers/set",{name:PSEL,forget:true}));toast("Ключ забуто");}catch(e){toast(e.message);return;}provDraw();provAfter();if($("pv-key"))$("pv-key").focus();}
+async function provForget(btn){try{PROV=await busy(btn,()=>api("/api/providers/set",{name:PSEL,forget:true}));toast("Ключ забуто"+(PSEL==="anthropic"?". Агент працює через акаунт Claude":""));agDraw();}catch(e){toast(e.message);return;}provDraw();provAfter();if($("pv-key"))$("pv-key").focus();}
 async function runEst(btn){$("est").innerHTML=`<div class="lbar ind"><i></i></div><span class="muted">Рахую прогноз…</span>`;await busy(btn,async()=>{const r=await api(`/api/estimate?id=${encodeURIComponent(CUR)}&cx=${$("cx").value}`);$("est").innerHTML=`<pre>${esc(r.text)}</pre>`;});}
 async function runActual(btn){$("act").innerHTML=`<div class="lbar ind"><i></i></div><span class="muted">Читаю журнали ШІ (великі файли — до хвилини)…</span>`;
  const r=await busy(btn,()=>api(`/api/actual?id=${encodeURIComponent(CUR)}`));
@@ -1291,7 +1453,16 @@ async function createProject(){if(!SEL)return;const b=$("g-create");b.disabled=t
  try{const r=await api("/api/create",{game_path:SEL.path,name:$("g-name").value,title:SEL.title,store:SEL.store,appid:SEL.appid,translator:mode,provider:prov});
   closeM("m-new");CUR=r.id;TAB="overview";await loadProjects(true);if(need){PSEL=prov;await openGlobal(true);}toast(need?`Проєкт створено. Додайте ключ ${pv.title}, тоді поверніться до гри в бічній панелі`:"Проєкт створено");}catch(e){toast(e.message);b.disabled=false;}finally{b.textContent="Створити";}}
 function toggleClaude(){if(!CUR||!DET)return;setTab(TAB==="claude"?(PREV&&PREV!=="claude"?PREV:"overview"):"claude");}
-document.addEventListener("keydown",e=>{const modal=document.querySelector(".modal.on");
+/* keys that belong to the whole program, also inside the terminal -> what to do, or null */
+function appKey(e){if(e.code==="F11"&&!e.ctrlKey&&!e.altKey&&!e.shiftKey)return CUR&&DET?()=>{if(!e.repeat)focusMode(!FOCUS);}:null;
+ if(!e.ctrlKey||e.altKey||e.metaKey)return null;
+ if(e.code==="KeyB"&&!e.shiftKey)return e.target.closest&&e.target.closest(".xterm")?null:()=>{if(!e.repeat)sideToggle();};  // in the terminal Ctrl+B is Claude's own key
+ if(e.code==="Comma"&&!e.shiftKey)return()=>{let last=null;try{last=localStorage.lastProject;}catch(x){}if($("setpage")){if(PROJECTS.some(p=>p.id===last))select(last);}else openGlobal();};
+ if(!SHELLV)return null;  // Edge has its own zoom and tab keys
+ if(e.code==="Equal"||e.code==="NumpadAdd")return()=>zoomStep(1);if(e.code==="Minus"||e.code==="NumpadSubtract")return()=>zoomStep(-1);if(e.code==="Digit0"||e.code==="Numpad0")return()=>zoomStep(0);
+ const n=/^Digit([1-8])$/.exec(e.code);return n&&!e.shiftKey?()=>{const b=document.querySelectorAll(".tabs .tab")[n[1]-1];if(b)b.click();}:null;}
+document.addEventListener("keydown",e=>{const modal=document.querySelector(".modal.on"),ak=appKey(e);
+ if(ak&&(!modal||!/^(Comma|KeyB|F11|Digit[1-8])$/.test(e.code))){e.preventDefault();ak();return;}
  if(e.ctrlKey&&e.code==="Backquote"&&!modal){e.preventDefault();toggleClaude();return;}  // Claude <-> the tab we came from
  if((e.key==="Enter"||e.key===" ")&&e.target.matches('[role="button"]')){e.preventDefault();e.target.click();return;}
  if(TAB==="editor"&&!modal&&$("eduk")){
@@ -1321,13 +1492,12 @@ function loadXterm(){return XT||(XT=new Promise((ok,bad)=>{const l=document.crea
  const s=document.createElement("script");s.src=`/vendor/xterm.js?t=${TOKEN}`;s.onerror=bad;
  s.onload=()=>{const f=document.createElement("script");f.src=`/vendor/addon-fit.js?t=${TOKEN}`;f.onload=ok;f.onerror=bad;document.head.appendChild(f);};document.head.appendChild(s);}));}
 function termEnsure(pid){if(TERMS[pid])return TERMS[pid];const el=document.createElement("div");el.className="term";const inner=document.createElement("div");inner.className="termin";el.appendChild(inner);
- const term=new Terminal({fontFamily:'"Cascadia Mono",Consolas,monospace',fontSize:13,cursorBlink:true,scrollback:8000,allowTransparency:ACRYLIC,
-  theme:{background:ACRYLIC?"rgba(0,0,0,0)":css("well"),foreground:css("text"),cursor:css("yellow"),selectionBackground:css("blue-line")}});
+ const term=new Terminal({fontFamily:'"Cascadia Mono",Consolas,monospace',fontSize:PF.term_font,cursorBlink:true,scrollback:8000,allowTransparency:ACRYLIC,theme:termTheme()});
  const fit=new FitAddon.FitAddon();term.loadAddon(fit);
  let q="",sending=false;const flush=async()=>{if(sending||!q)return;sending=true;const d=q;q="";  // one request at a time: keys never overtake each other
   try{await api("/api/term/input",{id:pid,data:d});}catch(e){}sending=false;flush();};
  term.onData(d=>{q+=d;flush();});
- term.attachCustomKeyEventHandler(e=>{if(e.ctrlKey&&e.code==="Backquote")return false;  // Studio: back to the previous tab (document keydown)
+ term.attachCustomKeyEventHandler(e=>{if(e.ctrlKey&&e.code==="Backquote"||appKey(e))return false;  // Studio: back to the previous tab (document keydown)
   if(e.type!=="keydown"||!e.ctrlKey)return true;
   if(e.code==="KeyC"&&term.hasSelection()){navigator.clipboard.writeText(term.getSelection());term.clearSelection();return false;}  // copy, like Windows Terminal
   return e.code!=="KeyV";});  // Ctrl+V: the browser pastes
@@ -1361,8 +1531,8 @@ function clBar(){const b=$("clbar");if(!b||!CL)return;const t=TERMS[CUR],run=!!(
  const cx=ctx?` · <span class="${heavy?"warn":"muted"}" title="Стільки ШІ перечитує з кожним запитом — це найбільша частина витрат. Нова сесія починає майже з нуля й отримує від Studio стан проєкту.">контекст ${fmt(kt)} тис.${heavy?" — після завершення етапу дешевше почати нову сесію":""}</span>`:"";
  const nx=DET&&DET.next,busyCl=h&&h.state==="working"||DET&&DET.activity&&DET.activity.agents_active;  // the next stage has its own session; never offered while Claude works
  const nb=nx&&CL.claude&&!(run&&busyCl)?`<button class="primary" onclick="clNext(this)" title="Нова сесія дешевша: вона не перечитує всієї попередньої розмови">${I.play}Почати сесію «${esc(nx.name)}»</button>`:"";
- const pay=CL.pay||{mode:"sub"},pb=`<button class="ghost" onclick="payOpen(this)" title="Підписка (/login) чи баланс API з ключа Console">${pay.mode==="api"?"Оплата: баланс API":"Оплата: підписка"}</button>`;
- b.innerHTML=`<div class="st">${st}${cx}</div>${nb}${pb}`+(!CL.claude?`<span class="bad small">Claude Code не встановлено (немає команди claude)</span>`:run
+ const pb=`<button class="ghost" id="cl-agent" onclick="agOpen()" title="Через що працює агент. Змінити можна в налаштуваннях Studio">${agentLabel()}</button>`;
+ b.innerHTML=`<div class="st">${st}${cx}</div>${nb}${pb}`+(!CL.claude?`<span class="bad small">Claude Code не встановлено</span><button class="primary" onclick="openGlobal(false,'ai')">Встановити…</button>`:run
   ?`<span class="small muted">Ctrl+C перериває ШІ, із виділеним текстом копіює</span><button class="ghost" onclick="clStop(this)">${I.stop}Зупинити</button>`
   :(last?`<button class="${heavy||nb?"ghost":"primary"}" onclick="clStart('${last.id}')">${I.play}Продовжити останню сесію</button>`:"")
    +`<button class="${last&&!heavy||nb?"ghost":"primary"}" onclick="clStart('')">${I.plus}Нова сесія</button>`
@@ -1379,21 +1549,6 @@ async function clStart(sid,prompt){const pid=CUR;try{await loadXterm();}catch(e)
  t.running=true;clBar();termStream(pid);t.term.focus();}
 async function clStop(btn){try{await busy(btn,()=>api("/api/term/stop",{id:CUR}));}catch(e){toast(e.message);}}
 async function clWT(sid,btn){try{await busy(btn,()=>api("/api/claude/wt",{id:CUR,session:sid||null}));toast("Відкрито у Windows Terminal");}catch(e){toast(e.message);}}
-async function payOpen(btn){let p;try{p=await busy(btn,()=>api("/api/pay"));}catch(e){toast(e.message);return;}
- $("pay-body").innerHTML=`<div class="rowflex" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><label for="pay-mode">Платить</label> <select id="pay-mode"><option value="sub" ${p.mode==="sub"?"selected":""}>Підписка — акаунт, з яким зроблено /login</option><option value="api" ${p.mode==="api"?"selected":""}>Баланс API — ключ із Console</option></select></div>
- <div class="rowflex" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><input id="pay-key" type="password" autocomplete="off" spellcheck="false" style="flex:1;min-width:240px" aria-label="Ключ API" placeholder="${p.key?"Ключ збережено (…"+esc(p.tail)+"). Вставте новий, щоб замінити":"Ключ API: sk-ant-…"}">${p.key?`<button class="ghost danger" onclick="payForget(this)">Забути ключ</button>`:""}</div>
- <ul class="small muted" style="margin:0;padding-left:18px;line-height:1.5">
- <li>Ключ створюють на platform.claude.com → API keys. Studio зберігає його на цьому комп'ютері зашифрованим для вашого користувача Windows; у проєкти й на сторінку він не потрапляє.</li>
- <li>Підніміть ліміт витрат у Console (Spending → Spend limits): коли витрати його досягнуть, ШІ зупиниться.</li>
- <li>Уперше з ключем ШІ спитає «Do you want to use this API key?» — оберіть «Yes».</li>
- <li>Діє на нові сесії ШІ і на рецензента у «Перевірці». Сесію, що вже працює, зупиніть і продовжте — вона підхопить вибір. Помічники ШІ платять так само, як сесія.</li>
- <li>«Підписка» — це акаунт із /login. Якщо там увійдено акаунтом Console, платитиме API: перевірте командою /status.</li></ul>`;
- openM("m-pay",$("pay-mode"));}
-async function paySave(btn){const k=$("pay-key").value.trim(),mode=$("pay-mode").value;
- try{const p=await busy(btn,()=>api("/api/pay",{mode,...(k?{key:k}:{})}));$("pay-key").value="";closeM("m-pay");if(CL)CL.pay=p;clBar();
-  toast((p.mode==="api"?"ШІ платитиме з балансу API":"ШІ працюватиме з підписки")+(TERMS[CUR]&&TERMS[CUR].running?". Сесія, що вже працює, — до перезапуску по-старому":""));}
- catch(e){toast(e.message);}}
-async function payForget(btn){try{const p=await busy(btn,()=>api("/api/pay",{forget:true}));closeM("m-pay");if(CL)CL.pay=p;clBar();toast("Ключ API забуто. ШІ працюватиме з підписки");}catch(e){toast(e.message);}}
 async function clNext(btn){const n=DET&&DET.next,pid=CUR;if(!n)return;  // the finished session is closed first: one terminal per project
  const x=DET.activity||{};if(TERMS[pid]&&TERMS[pid].running&&(x.claude&&x.claude.state==="working"||x.agents_active)){toast("ШІ ще працює. Почніть нову сесію, коли він закінчить");return;}
  const run=async()=>(await api("/api/claude?id="+encodeURIComponent(pid))).running;
@@ -1411,22 +1566,29 @@ let NOTES=[],APPI=null;
 async function loadApp(start){try{APPI=await api("/api/app"+(start?"?wait=1":""));}catch(e){return;}const u=APPI.update;
  $("appver").innerHTML=(u?`<button class="primary" onclick="showUpdate()" title="Оновлення v${esc(u.version)}">${I.refresh}<span class="wide">Оновлення v${esc(u.version)}</span></button>`:"")
   +`<div class="verrow">${APPI.version?`<button class="ghost mini" onclick="showMd('Що нового в ${APP}',APPI.changelog)" title="Що нового">${APP} v${esc(APPI.version)}</button>`:""}`
-  +`<button class="ghost mini iconly" onclick="openGlobal()" title="Налаштування ${APP}: ключі API, ліміти, оплата" aria-label="Налаштування ${APP}">${I.gear}</button>`
+  +`<button class="ghost mini iconly" id="gear" onclick="openGlobal()" title="Налаштування ${APP} (Ctrl+,)" aria-label="Налаштування ${APP}">${I.gear}</button>`
   +(u?"":(t=>`<button class="ghost mini iconly ${APPI.update_error?"warn":""}" onclick="checkUpdate(this)" title="${t}" aria-label="${t}">${APPI.update_error?I.warn:I.refresh}</button>`)(APPI.update_error?"Оновлення не перевірено — натисніть, щоб перевірити ще раз":"Перевірити оновлення"))+`</div>`
   +(!ACRYLIC&&APPI.shell===false?`<button class="ghost mini" onclick="showText('Вікно без прозорості',NOSHELL())">${I.warn}Немає власного вікна</button>`:"");
  if(start&&u&&localStorage.updSeen!==u.version){localStorage.updSeen=u.version;showUpdate();}}  // once per new version, only at start (not mid-edit)
 const UPERR={offline:"Немає зв'язку з GitHub. Studio спробує ще раз за 10 хвилин.",noaccess:"GitHub не дав доступу до репозиторію. Якщо він приватний, автор має додати вас до нього, а ви — один раз увійти: у PowerShell виконайте git pull у теці Studio.",
+ norelease:"На GitHub ще немає жодної версії для завантаження.",
  noclone:"Цю копію завантажено архівом, а не через git, тому нових версій вона не бачить. Завантажте Studio командою git clone, як написано в README, і перенесіть туди теку games.",nogit:"Не знайдено програму git. Встановіть її з git-scm.com і запустіть Studio знову."};
 async function checkUpdate(btn){try{APPI=await busy(btn,()=>api("/api/app?check=1"));}catch(e){toast(e.message);return;}
  await loadApp();if(APPI.update)showUpdate();else if(APPI.update_error)showText("Не вдалося перевірити оновлення",UPERR[APPI.update_error]||APPI.update_error);else toast(`У вас найновіша версія ${APPI.version}`);}
-const NOSHELL=()=>`${APP} відкрилася в Edge, бо її власного вікна (studio\\shell\\bin\\StudioShell.exe) немає. Тому немає прозорості й прогресу на панелі завдань.\n\nЯк повернути: закрийте ${APP}, у PowerShell виконайте\n  cd "${APPI.root}"; .\\setup.bat\nі запустіть ${APP} знову.`;
-function showUpdate(){const u=APPI.update,cmd=`cd "${APPI.root}"; git pull; .\\setup.bat`;
+const NOSHELL=()=>`${APP} відкрилася в Edge, бо її власного вікна (studio\\shell\\bin\\StudioShell.exe) немає. Тому немає прозорості й прогресу на панелі завдань.\n\nЯк повернути: `+(APPI.installed?`встановіть ${APP} ще раз. Проєкти й налаштування лишаться.`:`закрийте ${APP}, у PowerShell виконайте\n  cd "${APPI.root}"; .\\setup.bat\nі запустіть ${APP} знову.`);
+async function updNow(btn){if(edDirty()){toast("Спершу збережіть або скасуйте зміни в рядку");return;}
+ const box=$("upd-st"),end=t=>{btn.disabled=false;box.textContent=t;};btn.disabled=true;
+ try{let j=await api("/api/update",{});
+  for(;;){if(j.error)return end(j.error);if(j.ready)break;box.textContent="Завантажую"+(j.share!=null?`: ${Math.floor(j.share*100)}%`:"…");await new Promise(r=>setTimeout(r,700));j=(await api("/api/app")).job||{error:"Оновлення перервалося"};}
+  box.textContent=`Встановлюю. ${APP} закриється й відкриється знову сама.`;setTimeout(()=>{if(ACRYLIC)chrome.webview.postMessage("close");else window.close();},1200);}catch(e){end(e.message);}}
+function showUpdate(){const u=APPI.update;if(APPI.installed){showMd(`Оновлення ${APP} до v${u.version}`,u.notes,`<div class="rowflex" style="margin-top:14px"><button class="primary" onclick="updNow(this)">${I.refresh}Оновити зараз${u.size?` (${Math.round(u.size/1e6)} МБ)`:""}</button><span class="small muted" id="upd-st" role="status">Проєкти й налаштування лишаться на місці.</span></div>`);return;}
+ const cmd=`cd "${APPI.root}"; git pull; .\\setup.bat`;
  showMd(`Оновлення ${APP} до v${u.version}`,u.notes,`<div class="md" style="margin-top:12px"><h4>Як оновити</h4><p>Закрийте ${APP}, у PowerShell виконайте</p><pre>${esc(cmd)}</pre><p>і запустіть ${APP} знову.</p></div>`);T_RAW=u.notes+`\n\nЯк оновити: закрийте ${APP}, у PowerShell виконайте\n  ${cmd}\nі запустіть ${APP} знову.`;}
 loadApp();loadApp(true);setInterval(loadApp,3600e3);  // version right away, then again after the start-up git check
 const CID=Math.random().toString(36).slice(2);  // this window; closing it (X) stops Studio unless another window is open
 setInterval(()=>api("/api/ping?cid="+CID).catch(()=>{}),30000);api("/api/ping?cid="+CID);
 addEventListener("pagehide",()=>navigator.sendBeacon(`/api/bye?t=${TOKEN}&cid=${CID}`,"{}"));
-{const h=new URLSearchParams(location.hash.slice(1));if(h.get("tab"))TAB=h.get("tab");if(h.get("p"))CUR=h.get("p");loadProjects(!!CUR).then(poll);setInterval(poll,4000);
+{const h=new URLSearchParams(location.hash.slice(1));if(h.get("tab"))TAB=h.get("tab");if(h.get("p"))CUR=h.get("p");loadProjects(!!CUR).then(()=>{poll();firstRun();});noticeLoop();setInterval(poll,4000);
  if(h.get("act")==="new")openNew();}
 window.addEventListener("error",e=>console.error("[studio] "+e.message+" @"+e.lineno));
 </script></body></html>

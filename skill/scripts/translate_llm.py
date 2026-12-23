@@ -92,6 +92,7 @@ def log_usage(cl, work, kind, rows):
     row = {'t': round(time.time()), 'by': cl.by, 'model': cl.model, 'kind': kind, 'lines': len(rows), 'words': sum(len(x['en'].split()) for x in rows),
            'in': tin, 'out': out, 'sec': round(sec, 1), 'wh': round(wh, 3), 'usd': round(usd, 5)}
     if getattr(cl, 'limits', None): row['rl'] = cl.limits  # what the provider said about its limits in the last answer
+    if getattr(cl, 'via', ''): row['via'] = cl.via  # Claude Code through an API key: real money, not the subscription
     if getattr(cl, 'price', 1) is None and (tin or out) and not usd: row['unpriced'] = True
     os.makedirs(os.path.join(work, USAGE), exist_ok=True)
     with open(usage_path(work), 'a', encoding='utf-8') as f: f.write(json.dumps(row, ensure_ascii=False) + '\n')

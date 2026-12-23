@@ -1,7 +1,10 @@
 // ЇҐЄ Studio window: the same page (studio/index.html from the Python server) in WebView2, on the Windows 11 acrylic
 // backdrop, with translation progress on the taskbar icon. setup.ps1 builds it with the C# compiler that ships with
 // Windows (.NET Framework 4, C# 5: no $"" strings, no ?.). Without this window Studio opens in Edge, as before.
-//   StudioShell.exe <url>
+//   StudioShell.exe <url> [--zoom 1.25] [--default-size]
+// The page talks to the window with short text messages (chrome.webview.postMessage): "close", "asking", "zoom 1.1", "full 1" / "full 0",
+// "notify\n<title>\n<text>\n<1 = blink on the taskbar>", else taskbar progress. The page knows what this window can do from
+// "StudioShell/<n>" at the end of the user agent: raise the number when a new message appears.
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -12,12 +15,20 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
+[assembly: System.Reflection.AssemblyTitle("ЇҐЄ Studio")]  // the name Windows shows on notifications
+[assembly: System.Reflection.AssemblyProduct("ЇҐЄ Studio")]
+
 static class StudioShell {
     [STAThread]
     static void Main(string[] args) {
         if (args.Length < 1) return;
+        double zoom = 1; bool restore = true;
+        for (int i = 1; i < args.Length; i++) {
+            if (args[i] == "--default-size") restore = false;
+            else if (args[i] == "--zoom" && i + 1 < args.Length) double.TryParse(args[++i], NumberStyles.Float, CultureInfo.InvariantCulture, out zoom);
+        }
         Application.EnableVisualStyles();
-        Application.Run(new ShellForm(args[0]));
+        Application.Run(new ShellForm(args[0], zoom, restore));
     }
 }
 
@@ -25,17 +36,24 @@ class ShellForm : Form {
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
     [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins m);
     [StructLayout(LayoutKind.Sequential)] struct Margins { public int Left, Right, Top, Bottom; }
+    [DllImport("user32.dll")] static extern bool FlashWindowEx(ref FlashInfo f);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd, int cmd);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
+    [StructLayout(LayoutKind.Sequential)] struct FlashInfo { public uint Size; public IntPtr Hwnd; public uint Flags, Count, Timeout; }
     const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20, DWMWA_CAPTION_COLOR = 35, DWMWA_SYSTEMBACKDROP_TYPE = 38, DWMSBT_TRANSIENTWINDOW = 3;  // 3 = acrylic
     const int CAPTION = 0x00191514;  // RGB(20,21,25): dark title bar in tune with the page's dark glass (COLORREF is 0x00BBGGRR)
 
     readonly WebView2 web = new WebView2();
-    readonly string url;
+    readonly string url, placeFile;
+    readonly bool remember;
+    NotifyIcon tray;  // lives only while a notification waits for the user: Windows shows them through a tray icon
     ITaskbarList3 taskbar;
-    bool leaving;
+    bool leaving, full;
+    Rectangle fullBounds; FormWindowState fullState;  // where the window was before the whole screen
     readonly Timer askTimer = new Timer { Interval = 2000 };  // the page did not answer "close?" (still loading, or broken): close anyway
 
-    public ShellForm(string url) {
-        this.url = url;
+    public ShellForm(string url, double zoom, bool remember) {
+        this.url = url; this.remember = remember;
         Text = "ЇҐЄ Studio";
         BackColor = Color.Black;  // black + the frame extended over the whole window = the backdrop shows through
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
@@ -45,11 +63,17 @@ class ShellForm : Form {
         Size = new Size(Math.Min((int)(1415 * k), area.Width * 95 / 100), Math.Min((int)(1311 * k), area.Height * 95 / 100));
         MinimumSize = new Size((int)(760 * k), (int)(480 * k));
         StartPosition = FormStartPosition.CenterScreen;
+        // next to Studio's settings (the same folder studio.py uses, so a test may point both elsewhere)
+        placeFile = Path.Combine(Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "YiGeYe"), "window.txt");
+        if (remember) RestorePlace();
+        Activated += (s, e) => { if (tray != null) tray.Visible = false; };  // the user is back: the notification has done its work
         askTimer.Tick += (s, e) => Leave();
         web.Dock = DockStyle.Fill;
         web.DefaultBackgroundColor = Color.Transparent;
         web.CreationProperties = new CoreWebView2CreationProperties {
-            UserDataFolder = Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ЇҐЄ Studio"), "WebView2")
+// for tests: the WebView2 runtime itself does not always read these two variables
+            UserDataFolder = Environment.GetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER") ?? Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ЇҐЄ Studio"), "WebView2"),
+            AdditionalBrowserArguments = Environment.GetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS")
         };
         Controls.Add(web);
         Load += async (s, e) => {
@@ -57,11 +81,21 @@ class ShellForm : Form {
             catch (Exception) { FallBackToEdge(); return; }
             CoreWebView2 cw = web.CoreWebView2;
             cw.Settings.IsStatusBarEnabled = false;
+            cw.Settings.UserAgent = cw.Settings.UserAgent + " StudioShell/2";
+            web.ZoomFactor = Math.Max(0.5, Math.Min(2, zoom));
             cw.DocumentTitleChanged += (s2, e2) => { Text = cw.DocumentTitle; };
             cw.WebMessageReceived += (s2, e2) => {
                 try {
                     string m = e2.TryGetWebMessageAsString();
-                    if (m == "close") Leave(); else if (m == "asking") askTimer.Stop(); else Progress(m);
+                    if (m == null) return;
+                    if (m == "close") Leave(); else if (m == "asking") askTimer.Stop();
+                    else if (m.StartsWith("zoom ")) {
+                        double z;
+                        if (double.TryParse(m.Substring(5), NumberStyles.Float, CultureInfo.InvariantCulture, out z)) web.ZoomFactor = Math.Max(0.5, Math.Min(2, z));
+                    }
+                    else if (m == "full 1") Full(true); else if (m == "full 0") Full(false);
+                    else if (m.StartsWith("notify\n")) { string[] p = m.Split('\n'); if (p.Length > 2) Notify(p[1], p[2], p.Length > 3 && p[3] == "1"); }
+                    else Progress(m);
                 } catch (Exception) { }
             };
             cw.NewWindowRequested += (s2, e2) => { e2.Handled = true; OpenOutside(e2.Uri); };
@@ -92,6 +126,64 @@ class ShellForm : Form {
             e.Cancel = true; web.CoreWebView2.PostWebMessageAsString("close?"); askTimer.Start(); return;
         }
         base.OnFormClosing(e);
+    }
+
+    // "x y width height maximized" of the last session; a place that is no longer on any screen (a monitor was unplugged) is ignored
+    void RestorePlace() {
+        try {
+            string[] p = File.ReadAllText(placeFile).Trim().Split(' ');
+            Rectangle r = new Rectangle(int.Parse(p[0], CultureInfo.InvariantCulture), int.Parse(p[1], CultureInfo.InvariantCulture), int.Parse(p[2], CultureInfo.InvariantCulture), int.Parse(p[3], CultureInfo.InvariantCulture));
+            if (r.Width < MinimumSize.Width || r.Height < MinimumSize.Height) return;
+            bool seen = false;
+            foreach (Screen s in Screen.AllScreens) { Rectangle v = Rectangle.Intersect(s.WorkingArea, r); if (v.Width >= 200 && v.Height >= 120) seen = true; }
+            if (!seen) return;
+            StartPosition = FormStartPosition.Manual; Bounds = r;
+            if (p.Length > 4 && p[4] == "1") WindowState = FormWindowState.Maximized;
+        } catch (Exception) { }  // no file yet, or not ours: the default size
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e) {
+        if (tray != null) { tray.Visible = false; tray.Dispose(); }
+        if (remember) try {
+            Rectangle r = full ? fullBounds : WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            Directory.CreateDirectory(Path.GetDirectoryName(placeFile));
+            File.WriteAllText(placeFile, string.Format(CultureInfo.InvariantCulture, "{0} {1} {2} {3} {4}", r.X, r.Y, r.Width, r.Height, (full ? fullState : WindowState) == FormWindowState.Maximized ? 1 : 0));
+        } catch (Exception) { }
+        base.OnFormClosed(e);
+    }
+
+    // Focus mode: no title bar, the whole screen the window is on; back to the same place and state
+    void Full(bool on) {
+        if (on == full) return;
+        if (on) {
+            fullState = WindowState == FormWindowState.Maximized ? FormWindowState.Maximized : FormWindowState.Normal;
+            fullBounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            Rectangle screen = Screen.FromHandle(Handle).Bounds;
+            full = true; WindowState = FormWindowState.Normal; FormBorderStyle = FormBorderStyle.None; Bounds = screen;
+        } else {
+            full = false; FormBorderStyle = FormBorderStyle.Sizable; WindowState = FormWindowState.Normal; Bounds = fullBounds; WindowState = fullState;
+        }
+    }
+
+    // A Windows notification (the page sends it only while the window is not in front) and, if asked, the blinking taskbar button
+    void Notify(string title, string text, bool flash) {
+        if (title.Length == 0 || text.Length == 0) return;
+        if (tray == null) {
+            tray = new NotifyIcon { Icon = Icon ?? SystemIcons.Application, Text = "ЇҐЄ Studio" };
+            tray.BalloonTipClicked += (s, e) => ShowUp();
+            tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowUp(); };
+        }
+        tray.Visible = true;
+        tray.ShowBalloonTip(10000, title, text, ToolTipIcon.None);
+        if (flash && ActiveForm != this) {
+            FlashInfo f = new FlashInfo { Hwnd = Handle, Flags = 2 | 12, Count = uint.MaxValue };  // FLASHW_TRAY | FLASHW_TIMERNOFG: until the window comes to the front
+            f.Size = (uint)Marshal.SizeOf(f); FlashWindowEx(ref f);
+        }
+    }
+
+    void ShowUp() {
+        if (WindowState == FormWindowState.Minimized) ShowWindow(Handle, 9);  // SW_RESTORE: back to the size it had, maximized included
+        Activate(); SetForegroundWindow(Handle);
     }
 
     // Leaving the page lets it say goodbye to the server (which then stops); about:blank loaded = close the window.

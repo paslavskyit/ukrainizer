@@ -12,6 +12,8 @@ Stages: analysis -> translate -> review -> release;  hotfix — after a release;
 session.json = {"now": {"stage", "t"} | null, "next": {"stage", "t", "done", "open"} | null}.  Decisions live in coord_notes.md, not here.
 """
 import glob, json, os, sys, time
+if (_here := os.path.dirname(os.path.abspath(__file__))) not in sys.path: sys.path.insert(0, _here)
+import where  # noqa: E402
 
 STAGES = {  # id: (name of the session, instruction file, what comes after)
     'analysis':  ('Аналіз і тестовий мод', 'stages/1-analysis.md', 'translate'),
@@ -121,8 +123,7 @@ def main():
     if stage not in STAGES: sys.exit(f'Невідомий етап «{stage}». Є: {", ".join(STAGES)}')
     if cmd == 'start':
         write(work, {'now': {'stage': stage, 't': time.time()}, 'next': None})
-        root = os.path.normpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..'))
-        if os.path.normcase(root) != os.path.normcase(r'D:\UKRAINIZER'): print(f'На цьому комп\'ютері інструменти лежать у {root}: усюди, де в інструкціях стоїть D:\\UKRAINIZER, бери цей шлях.')
+        if n := where.note(): print(n)
         print(f'Сесія «{STAGES[stage][0]}». Прочитай зараз: {os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", STAGES[stage][1]))}'); return
     nxt = opt('--next') or STAGES[stage][2]
     if nxt and nxt not in STAGES: sys.exit(f'Невідомий етап «{nxt}»')

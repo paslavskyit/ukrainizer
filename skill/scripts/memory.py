@@ -11,12 +11,21 @@ import collections, json, os, re, sys
 
 sys.stdout.reconfigure(encoding='utf-8')
 HERE = os.path.dirname(os.path.realpath(__file__))  # realpath: suggest() needs studio/ next to the real folder, not the link ~/.claude/skills
-FILE = os.path.join(HERE, '..', 'references', 'ui_memory.json')
+if HERE not in sys.path: sys.path.insert(0, HERE)
+import where  # noqa: E402
+SHIPPED = os.path.join(HERE, '..', 'references', 'ui_memory.json')
+FILE = where.own('ui_memory.json', SHIPPED)  # installed copy: only own labels, over the shipped ones
 TAIL = re.compile(r'\s*(?::|\.\.\.|…)\s*$')
 
 
+def read(f): return json.load(open(f, encoding='utf-8')) if os.path.exists(f) else {'auto': {}, 'hint': {}}
+
+
 def load():
-    return json.load(open(FILE, encoding='utf-8')) if os.path.exists(FILE) else {'auto': {}, 'hint': {}}
+    mem = read(SHIPPED)
+    if FILE != SHIPPED:
+        for k, v in read(FILE)['auto'].items(): mem['hint'].pop(k, None); mem['auto'][k] = v
+    return mem
 
 
 def norm(en): return TAIL.sub('', en).strip().lower()
@@ -52,10 +61,10 @@ def suggest():
 
 
 def add(en, uk):
-    mem = load(); k = norm(en); mem['hint'].pop(k, None); mem['auto'][k] = uk; mem['auto'] = dict(sorted(mem['auto'].items()))
+    mem = read(FILE); k = norm(en); mem['hint'].pop(k, None); mem['auto'][k] = uk; mem['auto'] = dict(sorted(mem['auto'].items()))
     j = lambda x: json.dumps(x, ensure_ascii=False)
     part = lambda n: f' "{n}": {{\n' + ',\n'.join(f'  {j(a)}: {j(b)}' for a, b in mem[n].items()) + '\n }'
-    tmp = FILE + '.tmp'
+    os.makedirs(os.path.dirname(FILE), exist_ok=True); tmp = FILE + '.tmp'
     with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
         f.write('{\n "_": ' + j(mem.get('_', '')) + ',\n' + part('auto') + ',\n' + part('hint') + '\n}\n')
     os.replace(tmp, FILE); print(k, '->', uk)
