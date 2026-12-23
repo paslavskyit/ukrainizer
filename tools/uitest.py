@@ -270,7 +270,7 @@ def test(pg, d):
     pg.js("$('ag-body').querySelector('input[value=key]').click()"); pg.wait("$('ag-key')&&document.activeElement===$('ag-key')", 'без ключа — поле для нього'); assert S.agent_info()['auth'] == 'account', 'сам вибір без ключа нічого не змінює'
     bad = json.loads(pg.js(A11Y)); assert not bad, f'агент, новий ключ: {bad}'; pg.shot('agent_newkey')
     pg.js("$('ag-key').value='не ключ';$('ag-save').click()"); pg.wait("$('toast').textContent.includes('sk-ant-')&&!$('ag-save').disabled", 'помилковий ключ відхилено'); assert S.agent_info()['auth'] == 'account'
-    pg.js("$('ag-key').value=" + json.dumps(key) + ";$('ag-save').click()"); pg.wait("AG.auth==='key'&&!$('ag-key')&&$('ag-body').textContent.includes('…WXYZ')&&$('prov-body').textContent.includes('агент і переклад')", 'агент через ключ')
+    pg.js("$('ag-key').value=" + json.dumps(key) + ";$('ag-save').click()"); pg.wait("AG.auth==='key'&&!$('ag-key')&&$('ag-body').textContent.includes('…WXYZ')", 'агент через ключ'); pg.js('agKey()'); pg.wait("$('pv-form')&&$('pv-form').textContent.includes('агент і переклад')", 'ключ і ліміт — у провайдері')
     assert key not in open(S.PROV_FILE, encoding='utf-8').read() and S.claude_env()['ANTHROPIC_API_KEY'] == S.prov_key('anthropic') == key, 'ключ зашифровано, він один для агента й провайдера'
     assert key not in pg.js("JSON.stringify([PROV,PCS,AG])+document.body.innerHTML"), 'сторінка ключа не бачить'
     for w in (1024, 1440):
@@ -302,8 +302,21 @@ def test(pg, d):
     for w in (1024, 1440):
         pg.size(w); time.sleep(0.2); pg.shot(f'settings_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: «Налаштування» без горизонтальної прокрутки' 
     bad = json.loads(pg.js(A11Y)); assert not bad, f'провайдери: {bad}'
-    pg.js(f"$('pv-key').value='{gk}';$('pv-model').value='llama-x';$('pv-bu').value='1';$('pv-pin').value='0,5';$('pv-pout').value='1';provSave($('prov-save'))")
-    pg.wait("PROV&&PROV.providers.find(p=>p.name==='groq').key", 'ключ Groq збережено')
+    # a refused key says why and stays; an accepted one opens the rest; every field is saved by itself, nothing is lost on the way to another provider
+    pv_models, pv_bal = S.PV.models, S.PV.balance; S.PV.balance = lambda n, k: None
+    def refuse(*a): raise ValueError('Провайдер не прийняв ключ')
+    S.PV.models = refuse; pg.js("$('pv-check').click()"); pg.wait("$('pv-state').textContent.includes('Вставте ключ')", 'без ключа')
+    pg.js(f"$('pv-key').value='{gk}';$('pv-check').click()"); pg.wait("$('pv-state').textContent.includes('не прийняв')&&!$('pv-key')&&$('pv-form').textContent.includes('…QRST')", 'відмова провайдера'); pg.shot('prov_refused')
+    S.PV.models = lambda n, k=None, url=None: (['llama-x', 'llama-y'], {}); pg.js("$('pv-check').click()"); pg.wait("$('pv-state').textContent.includes('Моделей: 2')&&$('pv-model').value==='llama-x'", 'підключено')
+    pg.js("for(const[i,v]of[['pv-pin','0,5'],['pv-pout','1'],['pv-bu','1']]){$(i).value=v;$(i).dispatchEvent(new Event('change'))}window.KEPT=$('pv-bt')"); pg.wait("PROV.providers.find(p=>p.name==='groq').budget_usd===1&&document.querySelector('[data-pv=groq]').textContent.includes('з $1')", 'поля збережено самі')
+    assert pg.js("KEPT===$('pv-bt')"), 'збереження не перемальовує форми'
+    pg.js("$('pv-bu').value='багато';$('pv-bu').dispatchEvent(new Event('change'))"); pg.wait("$('pv-bu').getAttribute('aria-invalid')==='true'&&$('pv-state').textContent.includes('не число')", 'хибне число'); assert S.prov_cfg('groq')['budget_usd'] == 1.0
+    pg.js("$('pv-bu').value='1';$('pv-bu').dispatchEvent(new Event('change'))"); pg.wait("!$('pv-bu').hasAttribute('aria-invalid')", 'виправлено')
+    for w in (1024, 1440):
+        pg.size(w); time.sleep(0.2); pg.js("$('provset').scrollIntoView()"); pg.shot(f'prov_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: провайдери без горизонтальної прокрутки'
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'форма провайдера: {bad}'
+    pg.js("document.querySelector('[data-pv=openai]').click()"); pg.wait("PSEL==='openai'&&document.querySelectorAll('.provform').length===1", 'відкрито інший рядок'); pg.js("document.querySelector('[data-pv=openai]').click()"); assert pg.js("PSEL===null&&!$('pv-form')"), 'рядок згорнуто'
+    S.PV.models, S.PV.balance = pv_models, pv_bal
     assert gk not in open(S.PROV_FILE, encoding='utf-8').read() and S.prov_key('groq') == gk, 'ключ Groq зашифровано'
     assert gk not in pg.js("JSON.stringify(PROV)+document.body.innerHTML"), 'сторінка ключа Groq не бачить'
     g = S.prov_cfg('groq'); assert (g['model'], g['budget_usd'], g['price_in']) == ('llama-x', 1.0, 0.5), g

@@ -15,7 +15,7 @@ env:
   RELEASES_REPO: paslavskyit/yigeye-studio
 
 jobs:
-  # A wrong tag or a missing token is found in seconds, not after the whole build
+  # A wrong tag is found in seconds, not after the whole build
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -25,13 +25,6 @@ jobs:
       - name: Tag is the top version of CHANGELOG.md
         env: {TAG: "${{ github.event_name == 'push' && github.ref_name || '' }}"}
         run: python3 -I installer/notes.py ${TAG:+"$TAG"}
-      - name: Releases repository is reachable and has no such release yet
-        if: github.event_name == 'push'
-        env: {GH_TOKEN: "${{ secrets.RELEASES_TOKEN }}", TAG: "${{ github.ref_name }}"}
-        run: |
-          [ -n "$GH_TOKEN" ] || { echo "::error::немає секрету RELEASES_TOKEN"; exit 1; }
-          [ "$(gh api "repos/$RELEASES_REPO" --jq .permissions.push)" = true ] || { echo "::error::RELEASES_TOKEN не може писати в $RELEASES_REPO"; exit 1; }
-          if gh api "repos/$RELEASES_REPO/releases/tags/$TAG" >/dev/null 2>&1; then echo "::error::реліз $TAG уже опубліковано"; exit 1; fi
 
   build:
     needs: check
@@ -80,14 +73,29 @@ jobs:
           venv_uk/Scripts/python -I installer/notes.py --out installer/dist/notes.md
           cd installer/dist && sha256sum -t *.exe > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: {name: installer, path: installer/dist/, if-no-files-found: error, retention-days: 7}
+        with: {name: installer, path: installer/dist/, if-no-files-found: error, retention-days: 30}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with: {name: screenshots, path: "${{ runner.temp }}/shots", if-no-files-found: ignore, retention-days: 7}
 
-  # The token is only here: nothing that builds or tests the program can read it
+  # Apart from the build: without the repository or the token the installer is still built and tested,
+  # and later «Re-run failed jobs» only publishes it
+  target:
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Releases repository is reachable and has no such release yet
+        env: {GH_TOKEN: "${{ secrets.RELEASES_TOKEN }}", TAG: "${{ github.ref_name }}"}
+        run: |
+          [ -n "$GH_TOKEN" ] || { echo "::error::немає секрету RELEASES_TOKEN"; exit 1; }
+          [ "$(gh api "repos/$RELEASES_REPO" --jq .permissions.push)" = true ] || { echo "::error::RELEASES_TOKEN не може писати в $RELEASES_REPO"; exit 1; }
+          if gh api "repos/$RELEASES_REPO/releases/tags/$TAG" >/dev/null 2>&1; then echo "::error::реліз $TAG уже опубліковано"; exit 1; fi
+
+  # The token is only in «target» and here: nothing that builds or tests the program can read it
   publish:
-    needs: build
+    needs: [build, target]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10

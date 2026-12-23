@@ -3102,7 +3102,7 @@ def _providers_set(n, body):
         k = str(body['key']).strip()
         if n == 'anthropic' and not API_KEY.fullmatch(k): raise ValueError('Це не схоже на ключ Anthropic API: він починається з «sk-ant-». Скопіюйте його з platform.claude.com → API keys')
         if not re.fullmatch(r'\S{8,500}', k): raise ValueError('Це не схоже на ключ API: скопіюйте його цілим, без пробілів')
-        e['key'] = _dpapi(k.encode(), True).hex()
+        e['key'] = _dpapi(k.encode(), True).hex(); e.pop('checked', None); e.pop('balance', None)  # they were about the old key
     if 'url' in body and n in URL_EDIT:
         u = str(body['url']).strip().rstrip('/')
         if u and not re.match(r'https?://[^\s/]+', u): raise ValueError('Адреса має починатися з http:// або https://')
@@ -3119,14 +3119,15 @@ def providers_check(body):
     n = body.get('name')
     if n not in PV.CATALOG: raise ValueError('Невідомий провайдер')
     cfg = prov_cfg(n); key = prov_key(n)
-    if PV.needs_key(n) and not key: raise ValueError('Спершу вставте ключ і збережіть')
+    if PV.needs_key(n) and not key: raise ValueError('Спершу вставте ключ')
     ms, listed = PV.models(n, key, cfg['url']); bal = None
     try: bal = PV.balance(n, key)
     except ValueError as x: bal = {'error': str(x)}
-    raw = prov_raw(); e = raw.setdefault(n, {}); e.update(models=ms[:2000], listed={m: listed[m] for m in ms[:2000] if m in listed}, checked=round(time.time()))
-    if bal is not None: e['balance'] = {**bal, 't': round(time.time())}
-    if ms and not e.get('model'): e['model'] = cfg.get('model') if cfg.get('model') in ms else ms[0]
-    os.makedirs(os.path.dirname(PROV_FILE), exist_ok=True); PL.save(PROV_FILE, raw)
+    with PROV_LOCK:
+        raw = prov_raw(); e = raw.setdefault(n, {}); e.update(models=ms[:2000], listed={m: listed[m] for m in ms[:2000] if m in listed}, checked=round(time.time()))
+        if bal is not None: e['balance'] = {**bal, 't': round(time.time())}
+        if ms and not e.get('model'): e['model'] = cfg.get('model') if cfg.get('model') in ms else ms[0]
+        os.makedirs(os.path.dirname(PROV_FILE), exist_ok=True); PL.save(PROV_FILE, raw)
     return {**providers_info(), 'found': len(ms)}
 
 

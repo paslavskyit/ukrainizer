@@ -89,8 +89,7 @@ html.still *,html.still *:before,html.still *:after{animation:none!important;tra
 .bar{height:6px;background:var(--track);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--blue);border-radius:4px}
 .bar i.full{background:var(--green)}
 .bar i.near{background:var(--orange)}.bar i.over{background:var(--red)}
-.provgrid{display:grid;grid-template-columns:210px 1fr;gap:16px;align-items:start}.provlist{display:flex;flex-direction:column;gap:2px}
-.provlist button{justify-content:space-between;width:100%;text-align:left;gap:8px}.provlist button>span:first-child{min-width:0;white-space:normal}.provlist button>span+span{flex-shrink:0}.provlist button.on{background:var(--hover);outline:1px solid var(--line)}
+.pvgroup{font-size:12px;color:var(--muted);margin:14px 0 2px}.pvrow{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;height:auto;min-height:44px;padding:7px 8px;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:none;white-space:normal;font-weight:400}.pvrow:hover{background:var(--hover)}.pvrow b,.pvrow .small{display:block}.pvrow .small{margin-top:1px;overflow-wrap:anywhere}.pvrow .ic{margin:0}.pvrow .chev{color:var(--muted);transition:transform .15s}.pvrow[aria-expanded=true] .chev{transform:rotate(180deg)}
 .tropts{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:0;padding:0;min-width:0}
 .tropt{display:grid;grid-template-columns:20px 1fr;gap:2px 12px;align-items:start;padding:11px 14px;cursor:pointer}.tropt+.tropt{border-top:1px solid var(--line)}
 .tropt:hover{background:var(--hover)}.tropt:has(input:checked){background:var(--blue-bg)}.tropt:has(input:checked) .t{font-weight:600}
@@ -114,8 +113,8 @@ html.still *,html.still *:before,html.still *:after{animation:none!important;tra
 .keys td:first-child{width:1%;white-space:nowrap;padding-right:22px}kbd{background:var(--panel2);border:1px solid var(--line2);border-radius:5px;padding:1px 7px;font:12px Consolas,monospace}
 @media (max-width:860px){.setgrid{grid-template-columns:1fr}.setside{position:static}#set-nav{flex-direction:row;flex-wrap:wrap}#set-nav button{width:auto}}
 .pcrow{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}.pcrow:first-child{border-top:0}.pcrow .small{overflow-wrap:anywhere;margin-top:2px}.pcrow .rowflex{justify-content:flex-end;max-width:420px}
-.provform .rowflex{flex-wrap:wrap;gap:8px;margin-bottom:10px}.provform input{min-width:0}.provform label{min-width:130px}
-@media (max-width:760px){.provgrid{grid-template-columns:1fr}.provlist{flex-direction:row;flex-wrap:wrap}.provlist button{width:auto}}
+.provform{padding:4px 8px 16px 38px}.provform .rowflex{flex-wrap:wrap;gap:8px;margin-bottom:10px}.provform input{min-width:0}.provform .rowflex>label:first-child,.provform .rowflex>.lbl{min-width:132px}.provform .pair{display:inline-flex;gap:8px;align-items:center;white-space:nowrap}.provform input[aria-invalid=true]{border-color:var(--red)}#pv-state{min-height:18px}
+@media (max-width:760px){.provform{padding-left:8px}}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 tr:last-child td{border-bottom:none}
 th{color:var(--muted);font-weight:600;font-size:12px;}
@@ -1055,7 +1054,7 @@ let AG=null,AG_ASK=false;
 const agentLabel=()=>{const a=AG||{};return a.auth==="key"?`Ключ API …${esc(a.tail)}`:a.signed===false?"Акаунт Claude: потрібен вхід":a.how?esc(cap(a.how)):"Акаунт Claude";};
 const agentCost=()=>AG&&AG.auth==="key"?"агент працює через ключ API, тож це справжні гроші з балансу Anthropic":"API-еквівалент: на підписці окремо не списується, але витрачає її ліміт";
 function agOpen(){openGlobal(false,"ai");}
-function agKey(){PSEL="anthropic";provDraw();$("provset").scrollIntoView({block:"nearest"});$("pv-key").focus();}
+function agKey(){PSEL="anthropic";PVKEY=false;provDraw();provFocus();}
 async function agSet(auth,btn){const i=$("ag-key"),key=auth==="key"&&i?i.value.trim():"";
  if(auth==="key"&&!key&&!(AG&&AG.key)){AG_ASK=true;agDraw();$("ag-key").focus();return;}
  if(auth==="account"&&AG&&AG.auth==="account"){AG_ASK=false;agDraw();return;}
@@ -1095,7 +1094,7 @@ function pcDraw(){agDraw();const box=$("pc-body");if(!box||!PCS)return;const s=P
 const FIX=()=>APPI&&APPI.installed?"встановіть Studio ще раз (проєкти лишаться)":"запустіть setup.bat";
 async function firstRun(){for(let i=0;i<50&&!APPI;i++)await new Promise(r=>setTimeout(r,100));
  if(!APPI||!APPI.first)return;WELCOME=true;await openGlobal(false,"ai");WELCOME=false;api("/api/setup",{do:"seen"}).catch(()=>{});}
-function provOpen(btn,name){if(name)PSEL=name;openGlobal(true);}
+function provOpen(btn,name){PSEL=name||null;PVKEY=false;openGlobal(true);}
 /* Sections of Studio's settings; only the open one is in the page. PF: settings of the look and notifications (studio.py PREFS). */
 const SECS=[["general","Загальні"],["look","Вигляд"],["notify","Сповіщення"],["ai","ШІ й моделі"],["projects","Проєкти й копії"],["keys","Клавіші"],["about","Про програму"]];
 let SEC="general",SI=null;
@@ -1127,8 +1126,8 @@ const SECHTML={
   ${swRow("flash","Блимати на панелі завдань",SHELLV?"Кнопка Studio підсвічується, доки ви не відкриєте вікно.":"Доступно лише у власному вікні Studio.",!SHELLV)}</div>`,
  ai:()=>`<div class="card" id="agset"><h2>Агент</h2><div id="ag-body"><span class="spin"></span></div></div>
   <div class="card" id="pcset">${cardHead("Цей комп'ютер",`<button class="ghost" onclick="pcLoad(this);locModels()">${I.refresh}Перевірити ще раз</button>`)}<div id="pc-body"><span class="spin"></span></div></div>
-  <div class="card" id="provset">${cardHead("Провайдери ШІ: ключі, ціни й ліміти",`<button class="primary" id="prov-save" onclick="provSave(this)">${I.check}Зберегти</button>`)}
-   <div class="small muted" style="margin:-4px 0 12px">Для всіх ігор. Ключі зберігаються зашифрованими лише на цьому комп'ютері. Хто перекладає конкретну гру — у її вкладці «Налаштування», скільки витрачено — у «Витратах».</div><div id="prov-body"><span class="spin"></span></div></div>`,
+  <div class="card" id="provset"><h2>Провайдери ШІ</h2>
+   <div class="small muted" style="margin:-4px 0 0">Моделі, які можуть перекладати замість агента або разом із ним, у всіх іграх. Зміни зберігаються одразу, ключі — зашифрованими й лише на цьому комп'ютері.</div><div id="prov-body"><span class="spin"></span></div></div>`,
  projects:()=>`<div class="card"><h2>Тека проєктів</h2><div class="rowflex"><span style="flex:1;min-width:200px"><span id="home-path" style="overflow-wrap:anywhere">${esc(SI?SI.paths.home:"…")}</span><span class="small muted" style="display:block;margin-top:2px">${SI&&SI.installed?"Якщо обрати іншу, наявні проєкти самі не перенесуться: скопіюйте туди теку games.":"У копії з git проєкти лежать поруч із програмою, тож теку змінити не можна."}</span></span>
    <button class="ghost" onclick="setOpen('home',this)">${I.folder}Відкрити</button>${SI&&SI.installed?`<button class="ghost" onclick="homePick(this)">Змінити…</button>`:""}</div></div>
   <div class="card" id="bkcard"><h2>Резервні копії в хмару</h2><span class="spin"></span></div>`,
@@ -1158,8 +1157,7 @@ async function setSec(k,focus){const had=document.activeElement&&document.active
  const draw=()=>{$("set-body").innerHTML=SECHTML[k]();},here=()=>$("set-body")&&SEC===k&&!CUR;draw();
  if(k==="ai"){pcLoad();locModels();await provLoad();if(!here()||!$("prov-body"))return;
   if(!PROV){$("prov-body").innerHTML=`<span class="muted">Не вдалося прочитати налаштування провайдерів.</span>`;return;}
-  if(!PSEL||!PROV.providers.some(p=>p.name===PSEL))PSEL=(PROV.providers.find(p=>p.kind==="cloud"&&p.key)||PROV.providers.find(p=>p.name==="anthropic")).name;
-  provDraw();if(focus)($("pv-key")||$("pv-model")).focus();return;}
+  provDraw();if(focus){$("provset").scrollIntoView({block:"start"});provFocus();}return;}
  if(k==="general"||k==="projects"||k==="about"){const first=!SI;try{SI=await api("/api/settings");}catch(e){}if(!here())return;if(first)draw();
   if(k==="general"){if(SI)$("pf-autostart").checked=SI.autostart;try{const m=await api("/api/me");if(!here())return;const i=$("me-name");i.value=m.set?m.name:"";i.placeholder=m.default||"Ім'я";$("me-note").textContent=m.set?"":"Поки що — ім'я користувача Windows";}catch(e){}}
   if(k==="projects")backupCard();}}
@@ -1287,7 +1285,7 @@ function trSet(){const box=$("trset"),l=DET&&DET.local;if(!box)return;
    ${opt("mixed","Агент + "+t,`Діалоги й записки — агент; інтерфейс, предмети й описи — ${t}.`)}
    ${opt("local",t,`Усе перекладає ${t} ${l.pkind==="local"?"на вашому комп'ютері":"через API з вашим ключем"}. Після нього потрібна вичитка.`)}</fieldset>
   <div class="trmodel ${cl?"off":""}"><span class="trlbl" aria-hidden="true">Модель</span>
-   <select id="sprov" aria-label="Провайдер" style="min-width:200px" ${dis} onchange="PSEL=this.value;locDo('set',{provider:this.value})">${ps.map(x=>`<option value="${x.name}" ${x.name===l.provider?"selected":""}>${esc(x.title)}${x.ready?"":String(x.why).includes("ключ")?" (немає ключа)":" (ліміт вичерпано)"}</option>`).join("")}</select>${model}</div>
+   <select id="sprov" aria-label="Провайдер" style="min-width:200px" ${dis} onchange="locDo('set',{provider:this.value})">${ps.map(x=>`<option value="${x.name}" ${x.name===l.provider?"selected":""}>${esc(x.title)}${x.ready?"":String(x.why).includes("ключ")?" (немає ключа)":" (ліміт вичерпано)"}</option>`).join("")}</select>${model}</div>
   <div class="trstate small muted">${state}</div>
   <div class="small muted" style="margin-top:6px">Агент працює через: ${agentLabel()}. <button class="ghost mini" onclick="agOpen()">Змінити</button></div>
   <div class="small ${off?"warn":"muted"}" style="margin-top:6px">${off?"Зараз іде переклад. Щоб змінити вибір, зупиніть його в «Огляді».":"Вибір діє на рядки без перекладу. Запуск і прогрес — в «Огляді»."}</div>`;
@@ -1301,30 +1299,55 @@ function trChips(){const v=TRP&&TRP.v,tip="Прогноз усього проє�
  document.querySelectorAll("#trset .trchip").forEach(c=>{const x=v&&v[c.dataset.mode];
   c.textContent=v===undefined?"…":v===false?"":v===null?"ціна — після аналізу":!x||x.usd==null?"":"≈ $"+Math.round(x.usd)+(x.gpu?" + "+x.gpu:x.other!=null?" + "+usd(x.other):"");
   c.title=v?tip:"";});}
-function provDraw(){if(!$("prov-body")||!PROV)return;const p=PROV.providers.find(x=>x.name===PSEL),m=p.month||{},pr=p.price,b=p.balance,num=x=>x==null?"":String(x).replace(".",",");
- const list=PROV.providers.map(x=>`<button class="ghost ${x.name===PSEL?"on":""}" ${x.name===PSEL?'aria-current="true"':""} onclick="PSEL='${x.name}';provDraw();($('pv-key')||$('pv-model')).focus()"><span>${esc(x.title)}</span><span class="small ${x.ready?"ok":"muted"}">${x.kind==="local"?"на ПК":x.key?"ключ є":"без ключа"}</span></button>`).join("");
- const key=p.kind==="local"?"":`<div class="rowflex"><label for="pv-key">Ключ API</label><input id="pv-key" type="password" autocomplete="off" spellcheck="false" style="flex:1;min-width:220px" placeholder="${p.key?`Є ключ …${esc(p.tail)}${p.key_from==="env"?` зі змінної ${esc(p.env)}`:""}. Вставте новий, щоб замінити`:p.needs_key?"Вставте ключ":"Не обов'язково"}">${p.key_from==="own"?`<button class="ghost danger" onclick="provForget(this)">Забути ключ</button>`:""}</div>${p.keys?`<div class="small muted" style="margin:-4px 0 10px">Де взяти: ${esc(p.keys)}</div>`:""}`;
- const ag=p.name==="anthropic"&&AG&&p.key?`<div class="kv"><span>Хто користується ключем</span><b>${AG.auth==="key"?"агент і переклад":"лише переклад; агент — через акаунт"}</b></div>`:"";
- $("prov-body").innerHTML=`<div class="provgrid"><div class="provlist" aria-label="Провайдери">${list}</div><div class="provform">
-  ${p.note?`<div class="small muted" style="margin-bottom:10px">${esc(p.note)}</div>`:""}${key}
-  ${p.url_edit?`<div class="rowflex"><label for="pv-url">Адреса сервера</label><input id="pv-url" spellcheck="false" style="flex:1;min-width:220px" value="${esc(p.url)}" placeholder="http://127.0.0.1:8000/v1"></div>`:""}
-  <div class="rowflex"><label for="pv-model">Модель за замовчуванням</label>${modelPick("pv-model",p.models,p.model,"",false,"Натисніть «Перевірити»")}<button class="ghost" onclick="provCheck(this)" title="Спитати в провайдера, які моделі є і скільки грошей лишилося">${I.search}Перевірити</button></div>
-  ${p.kind==="local"?"":`<div class="rowflex"><label for="pv-pin">Ціна за 1 млн токенів, $</label><input id="pv-pin" inputmode="decimal" style="width:84px" value="${num(p.price_in)}" placeholder="${pr?num(pr[0]):"запит"}"><input id="pv-pout" inputmode="decimal" style="width:84px" aria-label="Ціна відповіді за 1 млн токенів, $" value="${num(p.price_out)}" placeholder="${pr?num(pr[1]):"відповідь"}"><span class="small muted">${p.price_in!=null?"ваша ціна":pr?"ціна провайдера: залиште порожнім":"ціна невідома: впишіть, щоб рахувати гроші"}</span></div>
-  <div class="rowflex"><label for="pv-bu">Ліміт на місяць, $</label><input id="pv-bu" inputmode="decimal" style="width:84px" value="${num(p.budget_usd)}" placeholder="немає"><label for="pv-bt" style="min-width:0">і токенів</label><input id="pv-bt" inputmode="numeric" style="width:120px" value="${p.budget_tokens??""}" placeholder="немає"></div>`}
-  ${ag}<div class="kv"><span>Цього місяця</span><b>${usd(m.usd||0)} · ${ntok(m.tokens||0)} токенів · ${fmt(m.lines||0)} рядків</b></div>
-  ${p.left_usd!=null||p.left_tokens!=null?`<div class="kv"><span>Лишилося до ліміту</span><b>${[p.left_usd!=null?usd(p.left_usd):"",p.left_tokens!=null?ntok(p.left_tokens)+" токенів":""].filter(Boolean).join(" · ")}</b></div>`:""}
-  ${b?`<div class="kv"><span>Баланс у провайдера</span><b class="${b.error?"warn":""}">${b.error?esc(b.error):(b.left!=null?usd(+b.left):"—")+(b.limit!=null?` (ліміт ключа ${usd(+b.limit)})`:"")}</b></div>`:""}
-  ${p.rl?`<div class="kv"><span>Квоти в останній відповіді</span><b>${rlText(p.rl)||"—"}</b></div>`:""}
-  ${p.kind==="cloud"&&!b?`<div class="small muted" style="margin-top:8px">Скільки грошей лишилося на рахунку, ${esc(p.title)} не повідомляє — дивіться ${esc(p.billing||"на сайті провайдера")}. Ліміт тут рахує витрати за ціною моделі.</div>`:""}
- </div></div>`;}
-function provBody(){const v=id=>$(id)?$(id).value.trim():null,body={name:PSEL},k=v("pv-key");if(k)body.key=k;
- for(const[f,id]of[["url","pv-url"],["model","pv-model"],["price_in","pv-pin"],["price_out","pv-pout"],["budget_usd","pv-bu"],["budget_tokens","pv-bt"]])if($(id))body[f]=v(id);return body;}
+/* One row per provider, its form opens under the row (PSEL; null: all closed). Every field is saved on change by itself:
+   after that only the summaries are redrawn (provPaint), so the field being typed in next is never replaced. */
+let PVKEY=false,PVQ=Promise.resolve();
+const provNum=x=>x==null?"":String(x).replace(".",","),provOn=p=>p.kind==="local"?!!(p.checked||(p.all||{}).lines):p.name==="custom"?!!p.url:p.key;
+function provSum(p){const m=p.month||{},spent=p.kind==="local"?"":` · цього місяця ${usd(m.usd||0)}${p.budget_usd!=null?` з ${usd(p.budget_usd)}`:""}`;
+ if(!provOn(p))return p.kind==="local"?"На цьому комп'ютері, безкоштовно":"Не підключено";
+ if(p.why&&p.key)return `<span class="warn">${esc(cap(p.why))}</span>`;
+ return `${p.model?esc(p.model.replace(/^hf\.co\/[^/]+\//,"")):"Модель не обрано"}${spent}${p.kind==="cloud"&&!p.checked?" · ще не перевірено":""}`;}
+const provIcon=p=>!provOn(p)?`<span class="muted" aria-hidden="true">○</span>`:p.kind==="cloud"&&(p.why||!p.checked)?`<span class="warn" aria-hidden="true">${I.warn}</span>`:`<span class="ok" aria-hidden="true">${I.check}</span>`;
+function provFacts(p){const m=p.month||{},b=p.balance;let h="";
+ if(p.budget_usd!=null)h+=`<div class="small muted">${usd(m.usd||0)} з ${usd(p.budget_usd)}</div>${limBar(m.usd||0,p.budget_usd,"Витрати цього місяця: "+p.title)}`;
+ if(p.budget_tokens!=null)h+=`<div class="small muted" style="margin-top:4px">${ntok(m.tokens||0)} з ${ntok(p.budget_tokens)} токенів</div>${limBar(m.tokens||0,p.budget_tokens,"Токени цього місяця: "+p.title)}`;
+ h+=`<div style="margin-top:8px"><div class="kv"><span>Цього місяця</span><b>${p.kind==="local"?"":usd(m.usd||0)+" · "}${ntok(m.tokens||0)} токенів · ${fmt(m.lines||0)} рядків</b></div>`;
+ if(b)h+=`<div class="kv"><span>Баланс у провайдера</span><b class="${b.error?"warn":""}">${b.error?esc(b.error):(b.left!=null?usd(+b.left):"—")+(b.limit!=null?` (ліміт ключа ${usd(+b.limit)})`:"")}</b></div>`;
+ else if(p.kind==="cloud"&&p.billing)h+=`<div class="kv"><span>Баланс у провайдера</span><b>${provLink(p.billing)}</b></div>`;
+ if(p.rl)h+=`<div class="kv"><span>Квоти в останній відповіді</span><b>${rlText(p.rl)||"—"}</b></div>`;
+ if(p.name==="anthropic"&&AG&&p.key)h+=`<div class="kv"><span>Хто користується ключем</span><b>${AG.auth==="key"?"агент і переклад":"лише переклад; агент — через акаунт"}</b></div>`;
+ return h+"</div>";}
+const provLink=t=>{const[h,...r]=t.split(" → ");return /^[a-z0-9.-]+\.[a-z]+$/.test(h)?`<a href="https://${h}" target="_blank" rel="noopener">${h}</a>${r.map(x=>" → "+esc(x)).join("")}`:esc(t);};
+const provPrice=p=>p.price_in!=null||p.price_out!=null?"ваша ціна":p.price?"ціна провайдера; впишіть свою, якщо вона інша":"ціна невідома: впишіть, щоб рахувати гроші";
+function provForm(p){const pr=p.price,cloud=p.kind==="cloud",ask=cloud&&(!p.key||PVKEY),on=provOn(p)||!cloud;let h=p.note?`<div class="small muted" style="margin-bottom:10px">${esc(p.note)}</div>`:"";
+ if(p.url_edit)h+=`<div class="rowflex"><label for="pv-url">Адреса сервера</label><input id="pv-url" spellcheck="false" style="flex:1;min-width:200px" value="${esc(p.url)}" placeholder="http://127.0.0.1:8000/v1" onchange="provSet('url',this)"></div>`;
+ if(ask)h+=`<div class="rowflex"><label for="pv-key">Ключ API</label><input id="pv-key" type="password" autocomplete="off" spellcheck="false" style="flex:1;min-width:200px" placeholder="${p.needs_key?"Вставте ключ":"Якщо сервер його просить"}" onkeydown="if(event.key==='Enter')provCheck($('pv-check'))"><button class="primary" id="pv-check" onclick="provCheck(this)">${p.key?"Замінити":"Підключити"}</button>${p.key?`<button class="ghost" onclick="PVKEY=false;provDraw();provFocus()">Скасувати</button>`:""}</div>${p.keys?`<div class="small muted" style="margin:-4px 0 10px">Де взяти ключ: ${provLink(p.keys)}</div>`:""}`;
+ else if(cloud)h+=`<div class="rowflex"><span class="lbl">Ключ API</span><span style="flex:1;min-width:64px">…${esc(p.tail)}${p.key_from==="env"?` <span class="small muted">зі змінної Windows ${esc(p.env)}</span>`:""}</span><button class="ghost mini" id="pv-check" onclick="provCheck(this)" title="Спитати в провайдера, які моделі є і скільки грошей лишилося">${I.refresh}Перевірити</button><button class="ghost mini" onclick="PVKEY=true;provDraw();$('pv-key').focus()">Замінити…</button>${p.key_from==="own"?`<button class="ghost mini danger" onclick="provForget(this)">Забути</button>`:""}</div>`;
+ if(on){h+=`<div class="rowflex"><label for="pv-model">Модель</label>${modelPick("pv-model",p.models,p.model,"provSet('model',this)",false,"Натисніть «Перевірити»")}${cloud?"":`<button class="ghost" id="pv-check" onclick="provCheck(this)" title="Спитати в програми, які моделі є">${I.refresh}Перевірити</button>`}</div>`;
+  if(cloud)h+=`<div class="rowflex"><label for="pv-pin">Ціна, $ за 1 млн</label><input id="pv-pin" inputmode="decimal" style="width:84px" title="Запит: ціна за 1 млн токенів, $" value="${provNum(p.price_in)}" placeholder="${pr?provNum(pr[0]):"запит"}" onchange="provSet('price_in',this)"><input id="pv-pout" inputmode="decimal" style="width:84px" title="Відповідь: ціна за 1 млн токенів, $" aria-label="Ціна відповіді за 1 млн токенів, $" value="${provNum(p.price_out)}" placeholder="${pr?provNum(pr[1]):"відповідь"}" onchange="provSet('price_out',this)"><span class="small muted" id="pv-pnote" style="flex:1;min-width:90px">${provPrice(p)}</span></div>
+   <div class="rowflex"><label for="pv-bu">Ліміт на місяць</label><span class="muted">$</span><input id="pv-bu" inputmode="decimal" style="width:84px" value="${provNum(p.budget_usd)}" placeholder="немає" onchange="provSet('budget_usd',this)"><span class="pair"><label for="pv-bt">або токенів</label><input id="pv-bt" inputmode="numeric" style="width:104px" value="${p.budget_tokens??""}" placeholder="немає" onchange="provSet('budget_tokens',this)"></span></div>`;}
+ return `<div class="provform" id="pv-form">${h}<div id="pv-state" class="small" role="status"></div>${on?`<div id="pv-facts">${provFacts(p)}</div>`:""}</div>`;}
+function provDraw(){const box=$("prov-body");if(!box||!PROV)return;const by=k=>PROV.providers.filter(p=>p.kind===k);
+ const row=p=>{const o=p.name===PSEL;return `<button class="pvrow" data-pv="${p.name}" aria-expanded="${o}" onclick="provToggle('${p.name}')"><span data-i>${provIcon(p)}</span><span><b>${esc(p.title)}</b><span class="small muted" data-s>${provSum(p)}</span></span><span class="chev">${I.down}</span></button>${o?provForm(p):""}`;};
+ box.innerHTML=`<div class="pvgroup">На цьому комп'ютері</div>${by("local").map(row).join("")}<div class="pvgroup">Через інтернет, з вашим ключем</div>${by("cloud").map(row).join("")}`;}
+function provPaint(){if(!$("prov-body")||!PROV)return;for(const p of PROV.providers){const r=document.querySelector(`[data-pv="${p.name}"]`);if(!r)continue;
+  r.querySelector("[data-i]").innerHTML=provIcon(p);r.querySelector("[data-s]").innerHTML=provSum(p);
+  if(p.name!==PSEL)continue;if($("pv-facts"))$("pv-facts").innerHTML=provFacts(p);if($("pv-pnote"))$("pv-pnote").textContent=provPrice(p);
+  if($("pv-pin")){$("pv-pin").placeholder=p.price?provNum(p.price[0]):"запит";$("pv-pout").placeholder=p.price?provNum(p.price[1]):"відповідь";}}}
+function provFocus(){const e=$("pv-key")||$("pv-model")||$("pv-check")||document.querySelector(".pvrow");if(e)e.focus({preventScroll:true});const f=$("pv-form");if(f)f.scrollIntoView({block:"nearest"});}
+function provToggle(n){PVKEY=false;PSEL=PSEL===n?null:n;provDraw();const r=document.querySelector(`[data-pv="${n}"]`);r.focus({preventScroll:true});if(PSEL)$("pv-form").scrollIntoView({block:"nearest"});}
+function provSay(name,t,bad){const s=$("pv-state");if(s&&PSEL===name){s.className="small "+(bad?"bad":"ok");s.textContent=t;}else if(bad)toast(t);}
+function provSet(field,el){const name=PSEL,value=el.value.trim();  // one after another: every answer is the whole state
+ return PVQ=PVQ.then(async()=>{try{PROV=await api("/api/providers/set",{name,[field]:value});el.removeAttribute("aria-invalid");provSay(name,"Збережено");provPaint();provAfter();}
+  catch(e){el.setAttribute("aria-invalid","true");provSay(name,e.message,true);}});}
 async function provAfter(){provCard();if(!CUR||!DET)return;if(TAB==="overview"){refreshDetails(true);return;}
  if(TAB==="settings"){const id=CUR;try{const a=await api("/api/activity?id="+encodeURIComponent(id));if(id===CUR&&a.local){DET.local=a.local;trSet();}}catch(e){}}}
-async function provSave(btn){try{PROV=await busy(btn,()=>api("/api/providers/set",provBody()));toast("Збережено");agDraw();}catch(e){toast(e.message);return;}provDraw();provAfter();}
-async function provCheck(btn){try{await busy(btn,async()=>{PROV=await api("/api/providers/set",provBody());const r=await api("/api/providers/check",{name:PSEL});PROV=r;
-  toast(r.found?`Ключ працює. Моделей: ${fmt(r.found)}`:"Зв'язок є, але моделей не знайдено");});}catch(e){toast(e.message);}provDraw();provAfter();}
-async function provForget(btn){try{PROV=await busy(btn,()=>api("/api/providers/set",{name:PSEL,forget:true}));toast("Ключ забуто"+(PSEL==="anthropic"?". Агент працює через акаунт Claude":""));agDraw();}catch(e){toast(e.message);return;}provDraw();provAfter();if($("pv-key"))$("pv-key").focus();}
+async function provCheck(btn){const name=PSEL,body={name},k=$("pv-key")&&$("pv-key").value.trim(),u=$("pv-url")&&$("pv-url").value.trim(),p=PROV.providers.find(x=>x.name===name);
+ if(k)body.key=k;if(u!=null)body.url=u;if($("pv-key")&&!k&&p.needs_key){$("pv-key").focus();provSay(name,"Вставте ключ API",true);return;}
+ let err="",r;try{await busy(btn,async()=>{await PVQ;if(k||u!=null){PROV=await api("/api/providers/set",body);PVKEY=false;}r=await api("/api/providers/check",{name});PROV=r;});}catch(e){err=e.message;}
+ if(PSEL===name){if(!err||k&&!PVKEY)provDraw();if(document.activeElement===document.body)provFocus();}else provPaint();agDraw();
+ provSay(name,err||(r.found?`Зв'язок є. Моделей: ${fmt(r.found)}`:"Зв'язок є, але моделей не знайдено"),!!err);provAfter();}
+async function provForget(btn){try{PROV=await busy(btn,()=>api("/api/providers/set",{name:PSEL,forget:true}));toast("Ключ забуто"+(PSEL==="anthropic"?". Агент працює через акаунт Claude":""));agDraw();}catch(e){toast(e.message);return;}provDraw();provAfter();provFocus();}
 async function runEst(btn){$("est").innerHTML=`<div class="lbar ind"><i></i></div><span class="muted">Рахую прогноз…</span>`;await busy(btn,async()=>{const r=await api(`/api/estimate?id=${encodeURIComponent(CUR)}&cx=${$("cx").value}`);$("est").innerHTML=`<pre>${esc(r.text)}</pre>`;});}
 async function runActual(btn){$("act").innerHTML=`<div class="lbar ind"><i></i></div><span class="muted">Читаю журнали ШІ (великі файли — до хвилини)…</span>`;
  const r=await busy(btn,()=>api(`/api/actual?id=${encodeURIComponent(CUR)}`));
