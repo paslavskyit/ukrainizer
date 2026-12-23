@@ -32,7 +32,6 @@ CLAIMS = 'claims'
 STALE = 12 * 3600
 
 
-def nat(s): return [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', s)]
 
 
 def rows(p):
@@ -46,7 +45,7 @@ def board(work, now=None):
     now = now or time.time(); me = PL.me()['id']; out = []
     for key, title, inp, outp, pat, after in STAGES:
         parts = []
-        for f in sorted(glob.glob(os.path.join(work, inp, '*.json')), key=lambda f: nat(os.path.basename(f))):
+        for f in sorted(glob.glob(os.path.join(work, inp, '*.json')), key=PL.nat):
             pid = os.path.basename(f)[:-5]
             if not re.fullmatch(pat, pid): continue
             src, o = rows(f), os.path.join(work, outp, pid + '.json')

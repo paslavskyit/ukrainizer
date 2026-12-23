@@ -44,12 +44,6 @@ def read(p):
     with open(p, encoding='utf-8-sig') as f: return json.load(f)
 
 
-def write(p, data):
-    tmp = f'{p}.{os.getpid()}.tmp'
-    with open(tmp, 'w', encoding='utf-8') as f: json.dump(data, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, p)
-
-
 def new_uid():
     import secrets
     s = ''.join(secrets.choice('ABCDEFGHJKLMNPQRSTUVWXYZ23456789') for _ in range(8)); return s[:4] + '-' + s[4:]
@@ -166,12 +160,12 @@ def main():
         if os.path.exists(pj): sys.exit('project.json уже є — доповніть його через set')
         os.makedirs(work, exist_ok=True); name = re.sub(r'_UA$', '', os.path.basename(os.path.abspath(work)))
         import time
-        write(pj, {'format': FORMAT, 'uid': new_uid(), 'name': name, 'title': opt(a, '--title', name), 'game_path': opt(a, '--game'), 'store': opt(a, '--store'),
+        PL.save(pj, {'format': FORMAT, 'uid': new_uid(), 'name': name, 'title': opt(a, '--title', name), 'game_path': opt(a, '--game'), 'store': opt(a, '--store'),
                    'appid': opt(a, '--appid'), 'engine': opt(a, '--engine'), 'created': time.strftime('%Y-%m-%d'), 'mod_dir': '', 'build': ''})
     elif cmd == 'set':
         if len(a) != 4: print(__doc__); return
         f = os.path.join(work, PL.LOCAL) if a[2] in PL.LOCAL_KEYS else pj  # this computer's fields go to local.json
-        p = (read(f) if os.path.exists(f) else {}) if f != pj else read(pj); p[a[2]] = int(a[3]) if a[2] in ('words_en', 'format') else a[3]; write(f, p)
+        p = (read(f) if os.path.exists(f) else {}) if f != pj else read(pj); p[a[2]] = int(a[3]) if a[2] in ('words_en', 'format') else a[3]; PL.save(f, p)
     if not os.path.exists(pj): sys.exit('project.json немає')
     bad = check(work); print('\n'.join('XX ' + x for x in bad) if bad else 'OK' if is_new(work) else 'OK (старий проєкт: формат не перевіряється)')
     sys.exit(1 if bad and cmd == 'check' else 0)

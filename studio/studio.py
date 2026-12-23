@@ -11,7 +11,7 @@ overrides.json next to it (dict {key: uk} or list [{id, uk, why}] — whatever t
 `pipeline.py apply` keeps it; every edit is also logged in <project>/studio_edits.jsonl. Dictionary checks run in
 a long-lived helper (spell_worker.py) inside venv_uk.
 """
-import ast, collections, ctypes, fnmatch, glob, hashlib, html, json, os, re, secrets, shutil, subprocess, tempfile, sys, threading, time, traceback, webbrowser, zipfile, zlib
+import ast, bisect, collections, ctypes, fnmatch, glob, hashlib, html, itertools, json, os, re, secrets, shutil, subprocess, tempfile, sys, threading, time, traceback, webbrowser, zipfile, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -325,7 +325,6 @@ def scan_game(path):
 
 def quick_source_words(path):
     """English word count when the game keeps texts in plain locale files (e.g. GameMaker locale_en.json)."""
-    sys.path.insert(0, os.path.join(SKILL, 'scripts'))
     for f in glob.glob(os.path.join(path, '*', 'locale_en.json')) + glob.glob(os.path.join(path, 'Localization', '*en*.json')):
         try:
             import gm_locale
@@ -395,7 +394,7 @@ def load_project(pid):
     d = project_path(pid) if pid.endswith('_UA') and not re.search(r'[\\/:]', pid) else None  # an id is a bare folder name
     if not d: raise KeyError(pid)
     pjf = os.path.join(d, 'project.json'); raw = jload(pjf, {}) or {}
-    if isinstance(raw, dict) and not raw.get('uid') and os.path.isfile(pjf): raw = give_uid(d, pjf, raw)
+    if isinstance(raw, dict) and raw and not raw.get('uid'): raw = give_uid(d, pjf, raw)  # not a file that could not be read: it would be written over
     p = PL.with_local(raw, d)  # local.json: this computer's game folder and translator
     p.setdefault('name', pid[:-3]); p.setdefault('title', p['name']); p['id'] = pid; p['dir'] = d
     if not p.get('game_path'):  # infer from installed games by name
@@ -524,9 +523,14 @@ STAGE_DIRS = (('review_out', 'Редактура'), ('proof_out', 'Корект�
 # same checks as skill/scripts/pipeline.py (problems): placeholders/tags, line breaks, edge spaces, Russian letters
 FILTERS = ('all', 'todo', 'done', 'reviewed', 'overrides', 'mine', 'warn', 'imp', 'clash', 'sugg')
 SAVE_LOCK = threading.Lock()
+START_LOCK = threading.Lock()
 
 
-def edge_spaces(s): return (len(s) - len(s.lstrip(' ')), len(s) - len(s.rstrip(' ')))
+def one_start(fn):
+    """«Does anything run?» and the start itself are one step: two clicks or two windows must not start (and pay for) two."""
+    def run(body):
+        with START_LOCK: return fn(body)
+    return run
 
 
 def problems(en, uk):
@@ -534,7 +538,7 @@ def problems(en, uk):
     p = PL.form_problems(PL.modifiers(en)[1], PL.modifiers(uk)[1], en)
     if not PL.same_tags(en, uk): p.append('Не збігаються змінні чи теги ({…}, <…>, %s, \\n) з оригіналом')
     if en.count('\n') != uk.count('\n'): p.append(f'Інша кількість переносів рядка: в оригіналі {en.count(chr(10))}, у перекладі {uk.count(chr(10))}')
-    if edge_spaces(en) != edge_spaces(uk): p.append('Інші пробіли на початку чи в кінці, ніж в оригіналі')
+    if PL.edge(en) != PL.edge(uk): p.append('Інші пробіли на початку чи в кінці, ніж в оригіналі')
     if re.search('[ыэъёЫЭЪЁ]', uk): p.append('Російські літери (ы, э, ъ, ё)')
     return p
 
@@ -753,7 +757,6 @@ def pick_import(kind):
 # dialog as someone else's translation). The same filter works both ways: what may not go out is never unpacked either.
 EXPORT_DIR = 'exports'           # HOME/exports/<Name>_UA_<date>.zip (git ignores it)
 EXPORT_MARK, RECEIVED = SH.EXPORT_MARK, SH.RECEIVED  # the archive's mark; in a received / joined project until Claude has looked it over
-EXPORT_LOCAL = SH.EXPORT_LOCAL
 EXPORT_FILE_MAX, EXPORT_TOTAL_MAX, EXPORT_COUNT_MAX = 60 << 20, 2 << 30, 50_000
 
 
@@ -846,7 +849,7 @@ def receive_project(body):
         p['name'] = pid[:-3]; p['title'] = str(p.get('title') or mark['title'] or name)
         PL.save(pj, p); PL.save(os.path.join(tmp, RECEIVED), {'date': time.strftime('%Y-%m-%d %H:%M'), 'from': os.path.basename(path)})
         os.rename(tmp, d)
-    except (OSError, zipfile.BadZipFile, RuntimeError, NotImplementedError) as e:
+    except (OSError, zipfile.BadZipFile, zlib.error, RuntimeError, NotImplementedError) as e:
         raise ValueError(f'Не вдалося розпакувати архів: {e}')
     finally: shutil.rmtree(tmp, ignore_errors=True)
     return {'id': pid, 'renamed': pid != mark['id'], 'skipped': len(infos) - len(good), 'game': bool(load_project(pid).get('game_path')),
@@ -932,13 +935,12 @@ IDENT = re.compile(r'\b[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+\*?')
 def md_tables(path):
     """Rows of every markdown table: [(header_cells, cells)]."""
     out, lines = [], open(path, encoding='utf-8-sig').read().splitlines()
-    cells = lambda s: [c.strip() for c in s.strip().strip('|').split('|')]
     i = 0
     while i < len(lines):
         if lines[i].lstrip().startswith('|') and i + 1 < len(lines) and re.match(r'^\s*\|\s*:?-{2,}', lines[i + 1]):
-            head = cells(lines[i]); i += 2
+            head = md_cells(lines[i]); i += 2
             while i < len(lines) and lines[i].lstrip().startswith('|'):
-                c = cells(lines[i])
+                c = md_cells(lines[i])
                 if len(c) >= 2 and any(c): out.append((head, c))
                 i += 1
             continue
@@ -964,7 +966,7 @@ def row_matchers(cell, chars):
             uk += [w[:max(4, len(w) - 2)].lower() for w in re.findall(r"[А-ЯІЇЄҐ][а-яіїєґ'’ʼ-]{3,}", part)]
     en_rx = [re.compile(r'(?<![A-Za-z])' + re.escape(t) + r'(?:s|es)?(?![A-Za-z])', re.I) for t in dict.fromkeys(en)]
     uk_rx = [re.compile(r'(?<![А-Яа-яІіЇїЄєҐґ])' + re.escape(s), re.I) for s in dict.fromkeys(uk)]
-    return keys, en_rx, uk_rx
+    return keys, en_rx, uk_rx, [t.lower() for t in dict.fromkeys(en)]
 
 
 def hint_index(d):
@@ -974,7 +976,7 @@ def hint_index(d):
         out = []
         for path, chars in files:
             for head, c in md_tables(path):
-                keys, en_rx, uk_rx = row_matchers(c[0], chars)
+                keys, en_rx, uk_rx, _ = row_matchers(c[0], chars)
                 if not (keys or en_rx or uk_rx): continue
                 text = ' · '.join(x for x in c if x)
                 if not chars and len(c) >= 2: text = c[0] + ' → ' + ' · '.join(x for x in c[1:] if x)
@@ -1019,15 +1021,23 @@ def gloss_parse(text):
     return [x for x in secs if x['title'] or x['text'] or x['tables']]
 
 
-def term_use(d, cells, chars):
+def one_text(rows):
+    """All the English of a game as one lowercase text + where each line starts: a plain search in it is many times faster than a regex a line."""
+    parts_ = [(r['en'] or '').lower() + '\n' for r in rows]; return ''.join(parts_), [0, *itertools.accumulate(map(len, parts_))]
+
+
+def term_use(rows, text, at, cells, chars):
     """How many lines of the game have the term, and how many of the translated ones do not have its Ukrainian form."""
-    _, en_rx, uk_rx = row_matchers(cells[0], chars)
+    _, en_rx, uk_rx, words_ = row_matchers(cells[0], chars); near = set()
     if not en_rx: return None
     stems = uk_rx or [re.compile(r'(?<![А-Яа-яІіЇїЄєҐґ])' + re.escape(w[:max(4, len(w) - 2)].lower()), re.I)
                       for v in re.split(r'[/,;]', re.sub(r'\([^)]*\)|\*', ' ', cells[1] if len(cells) > 1 else '')) for w in re.findall(r"[А-Яа-яІіЇїЄєҐґ'’ʼ-]{3,}", v)[:1]]
     n = miss = 0
-    for r in project_data(d)['rows']:
-        if r['en'] and any(rx.search(r['en']) for rx in en_rx):
+    for w in words_:
+        i = text.find(w)
+        while i >= 0: k = bisect.bisect_right(at, i) - 1; near.add(k); i = text.find(w, at[k + 1])
+    for r in (rows[k] for k in near):
+        if any(rx.search(r['en']) for rx in en_rx):
             n += 1
             if stems and r['uk'].strip() and not any(rx.search(r['uk']) for rx in stems): miss += 1
     return {'n': n, 'miss': miss if stems else None}
@@ -1037,10 +1047,10 @@ def gloss_info(pid, kind):
     p = load_project(pid); d = p['dir']; f = gloss_path(d, kind); chars = kind == 'characters'
     if not f: return {'kind': kind, 'exists': False, 'sections': [], 'coord': is_coord(p), 'file': GLOSS[kind], 'proposals': proposals(d)}
     def run():
-        text = open(f, encoding='utf-8-sig').read(); secs = gloss_parse(text)
+        text = open(f, encoding='utf-8-sig').read(); secs = gloss_parse(text); rows = project_data(d)['rows']; en, at = one_text(rows)
         for x in secs:
             for t in x['tables']:
-                for r in t['rows']: r['use'] = term_use(d, r['cells'], chars) if r['cells'] and r['cells'][0] else None
+                for r in t['rows']: r['use'] = term_use(rows, en, at, r['cells'], chars) if r['cells'] and r['cells'][0] else None
         return {'kind': kind, 'exists': True, 'sections': secs, 'file': os.path.relpath(f, d).replace(os.sep, '/'), 'text': text, 'mtime': os.path.getmtime(f)}
     return {**cached('gloss:' + f, mtime(f) + pdata_src(d)[3], run), 'coord': is_coord(p), 'proposals': proposals(d)}
 
@@ -1167,7 +1177,7 @@ def row_details(pid, key):
     if ov and not any(e.get('new') == ov['uk'] for e in mine):  # own edits are listed below, once
         hist.append({'stage': 'Ручне виправлення' + (f' ({ov["by"]}, через ШІ)' if ov.get('src') == 'claude' else f' ({ov["by"]})' if ov.get('by') else ''), 'uk': ov['uk'], 'why': ov['why']})
     me = PL.me()['id']
-    w_ = os.path.dirname(overrides_path(d)); allj = PL.journal(w_, every=True); no = {x.get('ref') for x in allj if x.get('kind') == 'reject'}
+    w_ = os.path.dirname(overrides_path(d)); allj = PL.journal(w_, every=True); no = {x.get('ref') for x in allj if x['id'] == key and x.get('kind') == 'reject'}
     hist += [{'stage': f'Пропозицію {x.get("by") or x["who"]} відхилено', 'uk': x['new'], 'why': ''} for x in allj if x['id'] == key and x.get('kind') == 'suggest' and PL.ref(x) in no]
     hist += [{'stage': ('Ваша правка в ' + APP) if e.get('who', me) == me else f'Правка: {e.get("by") or e["who"]}', 'uk': e.get('new', ''),
               'why': 'було: ' + (e.get('old') or '—'), 'old': e.get('old') or '', 't': e.get('t', '')} for e in mine]
@@ -1442,6 +1452,7 @@ def review_part(d, rows, gl, many):
     return out, cl
 
 
+@one_start
 def review_start(body):
     """Claude reads the translation next to the original, a part after a part; every part is saved, so it can be stopped any time."""
     p = load_project(body.get('id', '')); d, pid = p['dir'], p['id']; rows = review_rows(d, body.get('scope')); lim = int(body.get('limit') or 0)
@@ -1771,7 +1782,7 @@ def activity(pid):
          'claude': hs, 'term': term_running(p['id']), 'full': (lm := limits()).get('full') and lm['resets'] or 0, **chat_part(p['id']), 'local': local_running(p['id'])}
     if isinstance(stj, dict) and st_age is not None and st_age < 1800 and stj.get('stage') not in (None, 'idle', 'done'):
         a.update(stage=stj['stage'], label=STAGE_LABEL.get(stj['stage']) or stj.get('label') or stj['stage'],  # Studio's own names win over Claude's label
-                 done=stj.get('done'), total=stj.get('total'), note=stj.get('note') or '')
+                 **{k: stj[k] if isinstance(stj.get(k), (int, float)) else None for k in ('done', 'total')}, note=stj.get('note') or '')
     else:
         open_parts = [(v['last'], k) for k, v in pr.items() if v['total'] and v['done'] < v['total']]
         if open_parts:
@@ -1839,7 +1850,9 @@ def game_set(body):
     if not is_coord(p): raise ValueError('Назву й обкладинку спільної гри змінює координатор')
     title = clean_title(body['title']) if 'title' in body else ''; pic = picture(str(body['cover'])) if body.get('cover') else None  # all is checked before anything is written
     if title:
-        with SAVE_LOCK: PL.save(f, {**PL.soft(f), 'title': title})
+        with SAVE_LOCK:
+            if not isinstance(x := jload(f), dict): raise ValueError('project.json не читається. Виправте його або попросіть ШІ')
+            PL.save(f, {**x, 'title': title})
     if 'cover' in body: cover_set(d, pic)
     return {'ok': True}
 
@@ -1885,8 +1898,8 @@ def _release_info(d):
                     m = re.search(r'Version:\s*([\w.]+)', t); pk['version'] = m.group(1) if m else ''
                     m = re.search(r'Game version:\s*([^\r\n]+)', t); pk['game_version'] = m.group(1).strip() if m else ''
                     m = re.search(r'build\s+(\d+)', t); pk['build'] = m.group(1) if m else ''
-        except (zipfile.BadZipFile, OSError):
-            pass
+        except (zipfile.BadZipFile, zlib.error, OSError, RuntimeError, NotImplementedError):
+            pass  # a damaged archive is shown as damaged
         out['packages'].append(pk)
     optional = [(f, l) for f, l in OPTIONAL_TEXTS if os.path.exists(os.path.join(d, f))]
     for f, label in RELEASE_TEXTS + optional:
@@ -2548,6 +2561,7 @@ def local_set(body):
     PL.save(f, raw); return local_info(load_project(p['id']))
 
 
+@one_start
 def local_start(body):
     """Translate batches/bl*.json; in «лише локально» the parts are made here too, so no Claude is needed for it."""
     p = load_project(body.get('id', '')); d = p['dir']; w = local_work(d); i = local_info(p); prov = i['provider']; cfg = prov_cfg(prov)
@@ -2570,6 +2584,7 @@ def local_start(body):
         if why := prov_ready(prov, key): raise ValueError(why[0].upper() + why[1:] + ': налаштування Studio (шестерня внизу бічної панелі)')
         if not model: raise ValueError(f'Оберіть модель {cfg["title"]}')
         pr = prov_price(cfg, model); lu, lt = prov_left(prov); extra = ['--url', cfg['url']]
+        if lu is not None and not pr and prov != 'openrouter': raise ValueError(f'Ціна моделі «{model}» невідома, тож ліміт у доларах не спрацює. Впишіть її в налаштуваннях Studio або поставте ліміт у токенах')
         if pr: extra += ['--price-in', str(pr[0]), '--price-out', str(pr[1])]
         if lu is not None: extra += ['--budget-usd', f'{lu:.6f}']
         if lt is not None: extra += ['--budget-tokens', str(lt)]
@@ -2670,12 +2685,13 @@ def local_stop(body):
     return local_info(p)
 
 
-RULES_WAIT = 'зі спільної теки прийшов змінений rules.py. Спершу перегляньте його в «Огляді»'
+RULES_WAIT = 'скрипт rules.py цієї гри прийшов від іншої людини. Спершу перегляньте його в «Огляді»'
 
 
 def rules_wait(d):
-    """pipeline.py merge executes rules.py: not while it has come from the shared folder and nobody has looked at it."""
-    return 'rules.py' in [x.split('/')[-1] for x in jload(os.path.join(d, SH.CODE_NEW), []) or []]
+    """pipeline.py merge executes rules.py: not while it has come from another person and nobody has looked at it."""
+    return os.path.exists(os.path.join(local_work(d) or d, 'rules.py')) and (os.path.exists(os.path.join(d, RECEIVED))
+        or 'rules.py' in [str(x).split('/')[-1].lower() for x in jload(os.path.join(d, SH.CODE_NEW), []) or []])
 
 
 def local_merge(body):
@@ -2723,6 +2739,7 @@ def mod_time(p):
     return max([os.path.getmtime(s) for _, s in PK.plan(p['dir'], '999', rebuild=True)['files'] if os.path.isabs(s)] or [0])
 
 
+@one_start
 def build_start(body):
     """kind: build — the translation into the game; test — the marker instead of it; hotfix — build, then the archive, texts and snapshot of `version`."""
     p = load_project(body.get('id', '')); d, pid, kind = p['dir'], p['id'], body.get('kind') or 'build'; i = mod_info(p)
@@ -2832,20 +2849,16 @@ def share_run(pid):
     p = load_project(pid); d = p['dir']; s = SHARE.setdefault(pid, {})
     if not SH.folder(d): return s
     with SHARE_LOCK:
-        how = lambda: [(PL.soft(os.path.join(d, 'project.json')).get(k) or '') for k in ('build', 'mod_dir')]; was = how()
         try: r = SH.sync(d); s.update(t=time.time(), rep=r, error='')
         except (ValueError, OSError) as e: s.update(t=time.time(), error=str(e)); return s
-        if r['needs_merge']: s['merge'] = True
-        if code := r['code'] + (['project.json'] if 'project.json' in r['pulled'] and how() != was else []):  # any script may be the one that builds, and project.json says which
-            f = os.path.join(d, SH.CODE_NEW); PL.save(f, sorted(set(jload(f, []) or []) | set(code)))
-        w = local_work(d)
+        wait = os.path.join(d, SH.MERGE_WAIT); s['merge'] = os.path.exists(wait); w = local_work(d)  # on disk: Studio may be closed before the merge
         if s.get('merge') and rules_wait(d): s['merge_error'] = RULES_WAIT
         elif s.get('merge') and w and tr_path(d) and not local_running(pid) and not claude_busy(p):
             with SAVE_LOCK:
                 m = subprocess.run([VENV_PY if os.path.exists(VENV_PY) else sys.executable, '-I', os.path.join(SKILL, 'scripts', 'pipeline.py'), 'merge', w], capture_output=True,
                                    encoding='utf-8', errors='replace', timeout=600, creationflags=0x08000000)
-            s['merge'] = False; s['merge_error'] = (m.stderr or m.stdout).strip()[-300:] if m.returncode else ''
-            if not m.returncode: MERGED[d] = mtime(tr_path(d))
+            s['merge_error'] = (m.stderr or m.stdout).strip()[-300:] if m.returncode else ''
+            if not m.returncode: MERGED[d] = mtime(tr_path(d)); s['merge'] = False; os.remove(wait)
     return s
 
 
@@ -2892,26 +2905,28 @@ def share_join(body):
     if not (m := re.fullmatch(r'([A-Za-z0-9]+)_UA(-[A-Z0-9]{4})?', name)): raise ValueError('Тека спільного проєкту має зватися як проєкт: «Назва_UA»')
     if other := next((x for x in project_dirs() if os.path.normcase(SH.folder(x)) == os.path.normcase(path)), None):
         raise ValueError(f'Ви вже приєдналися до цього проєкту: «{os.path.basename(other)}»')
+    me = me_info(); same = SH.team(path)['names'].get(me['id'], '')
+    if same and not me['set']: raise ValueError(f'Учасник «{same}» тут уже є. Впишіть своє ім\'я в налаштуваннях Studio й приєднайтеся ще раз. Якщо це ви з іншого комп\'ютера, впишіть те саме')
     uid = SH.uid_of(path)
     if mine := next((x for x in local_by_uid(uid) if not SH.folder(project_path(x))), None):  # this very translation is already here
         d = project_path(mine); export_project({'id': mine, 'show': False})  # an archive of it first: the first sync takes the coordinator's files
         f = os.path.join(d, PL.LOCAL); PL.save(f, {**PL.soft(f), 'share': path}); r = share_run(mine)
         if r.get('error'): f_ = PL.soft(f); f_.pop('share', None); PL.save(f, f_); raise ValueError(r['error'])
-        return {'id': mine, 'game': bool(load_project(mine).get('game_path')), 'attached': True}
+        return {'id': mine, 'game': bool(load_project(mine).get('game_path')), 'attached': True, 'same': same}
     pid, d = new_project_path(m.group(1)); os.makedirs(d)
+    PL.save(os.path.join(d, RECEIVED), {'date': time.strftime('%Y-%m-%d %H:%M'), 'from': path, 'shared': True})  # before the first file comes
     PL.save(os.path.join(d, PL.LOCAL), {'share': path}); r = share_run(pid)
     if r.get('error'): shutil.rmtree(d, ignore_errors=True); raise ValueError(r['error'])
     pj = jload(os.path.join(d, 'project.json'), {}) or {}; appid = str(pj.get('appid') or '')
     if g := next((g for g in installed_games() if appid and g['appid'] == appid), None):
         f = os.path.join(d, PL.LOCAL); PL.save(f, {**PL.soft(f), 'game_path': g['path']})
-    PL.save(os.path.join(d, RECEIVED), {'date': time.strftime('%Y-%m-%d %H:%M'), 'from': path, 'shared': True})
-    return {'id': pid, 'game': bool(load_project(pid).get('game_path'))}
+    return {'id': pid, 'game': bool(load_project(pid).get('game_path')), 'same': same}
 
 
 def share_leave(body):
     p = load_project(body.get('id', '')); f = os.path.join(p['dir'], PL.LOCAL); x = PL.soft(f); x.pop('share', None); PL.save(f, x)
-    st = os.path.join(p['dir'], SH.STATE)
-    if os.path.exists(st): os.remove(st)
+    for x in (SH.STATE, SH.MERGE_WAIT):
+        if os.path.exists(st := os.path.join(p['dir'], x)): os.remove(st)
     SHARE.pop(p['id'], None); return {'ok': True}
 
 
@@ -3824,15 +3839,20 @@ class H(BaseHTTPRequestHandler):
                 elif not t.alive: break
         except OSError: pass  # the page went away
 
+    def host(self):
+        """Only by this computer's own address: a site whose name was turned to 127.0.0.1 must not get the page with the token."""
+        if (self.headers.get('Host') or '').split(':')[0] in ('127.0.0.1', 'localhost'): return True
+        self.send(403, {'error': 'host'}); return False
+
     def guard(self, q):
-        host = (self.headers.get('Host') or '').split(':')[0]
-        if host not in ('127.0.0.1', 'localhost'): self.send(403, {'error': 'host'}); return False
+        if not self.host(): return False
         if q.get('t', [''])[0] != TOKEN and self.headers.get('X-Token') != TOKEN: self.send(403, {'error': 'token'}); return False
         return True
 
     def do_GET(self):
         u = urlparse(self.path); q = parse_qs(u.query); a = lambda k, dflt='': q.get(k, [dflt])[0]
         if u.path in ('/', '/index.html'):
+            if not self.host(): return
             page = open(os.path.join(HERE, 'index.html'), encoding='utf-8').read().replace('__TOKEN__', TOKEN).replace('__WINDOW__', '%d,%d' % WINDOW).replace('__PREFS__', json.dumps(prefs()))
             return self.send(200, page.encode('utf-8'), 'text/html; charset=utf-8')
         if not self.guard(q): return

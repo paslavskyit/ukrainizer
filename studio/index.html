@@ -361,7 +361,7 @@ const GLASS=()=>ACRYLIC&&PF.glass;document.documentElement.classList.toggle("acr
 if(!ACRYLIC&&!sessionStorage.sized){sessionStorage.sized=1;const W=[__WINDOW__],w=Math.min(W[0],Math.round(screen.availWidth*.95)),h=Math.min(W[1],Math.round(screen.availHeight*.95));
  if(Math.abs(outerWidth-w)>8||Math.abs(outerHeight-h)>8)try{resizeTo(w,h);moveTo(screen.availLeft+Math.round((screen.availWidth-w)/2),screen.availTop+Math.round((screen.availHeight-h)/3));}catch(e){}}
 let PROJECTS=[],CUR=null,DET=null,TAB="overview",PREV="overview",GAMES=[],SEL=null,ACT={},LAST_SIG="";  // PREV: the tab Ctrl+` returns to from Claude
-const $=id=>document.getElementById(id),fmt=n=>(n||0).toLocaleString("uk-UA"),pct=x=>Math.round((x||0)*100)+"%";
+const $=id=>document.getElementById(id),fmt=n=>(+n||0).toLocaleString("uk-UA"),pct=x=>Math.round((x||0)*100)+"%";
 const shortEng=e=>String(e||"").split(" (")[0];
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const img=p=>p?`/img?p=${encodeURIComponent(p)}&t=${TOKEN}`:"";
@@ -382,7 +382,7 @@ function closeM(id){const m=$(id);if(!m.classList.contains("on"))return;m.classL
 function bar(x){return `<div class="bar" role="progressbar" aria-label="Перекладено" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(Math.min(100,x*100))}"><i class="${x>=.999?"full":""}" style="width:${Math.min(100,x*100)}%"></i></div>`;}
 function ago(s){if(s==null)return"давно";s=Math.max(0,Math.round(s));return s<60?s+" с":s<3600?Math.round(s/60)+" хв":s<86400?Math.round(s/3600)+" год":Math.round(s/86400)+" дн";}
 const fadeImg=(p,cls,alt="")=>p?`<img class="${cls} fade" alt="${esc(alt)}" decoding="async" src="${img(p)}" onload="this.classList.add('in')">`:`<div class="${cls}"></div>`;
-async function busy(btn,fn){if(!btn)return fn();const h=btn.innerHTML;btn.disabled=true;btn.innerHTML=`<span class="spin"></span>${btn.textContent.trim()}`;
+async function busy(btn,fn){if(!btn)return fn();const h=btn.innerHTML;btn.disabled=true;btn.innerHTML=`<span class="spin"></span>${esc(btn.textContent.trim())}`;
  try{return await fn();}finally{btn.disabled=false;btn.innerHTML=h;}}
 function pillHTML(p){const a=ACT[p.id];
  if(a&&a.claude&&a.claude.state==="waiting")return `<span class="pill new">ШІ чекає на вас</span>`;
@@ -500,6 +500,7 @@ const RENDER={overview:()=>renderOverview(),strings:()=>renderStrings(),editor:(
 async function refreshDetails(soft){if(!CUR)return;const id=CUR;REFRESHING=true;
  try{const m=$("main"),y=m.scrollTop,d=await api("/api/project?id="+encodeURIComponent(id));if(id!==CUR)return;DET=d;
   if(TAB==="claude"){renderLive();clBar();return;}
+  if(TAB==="gloss"&&(GL.edit||GL.dictEdit)){renderLive();return;}  // a row is being typed
   if(TAB==="editor"){renderLive();if(edDirty())toast("Незбережені зміни — список оновлю після збереження");else edLoad(true,ED.sel);return;}
   if(soft&&LIVE_TABS.has(TAB)&&$("page")){const before=pageVals();renderLive();RENDER[TAB]();flashChanged(before);return;}  // only the page: no flicker of the header
   renderMain(true);m.scrollTop=y;}catch(e){}finally{REFRESHING=false;}}
@@ -519,9 +520,10 @@ async function loadProjects(keep,only){PROJECTS=await apiSure("/api/projects");r
 function renderSide(){$("side").innerHTML=PROJECTS.map(p=>`<div class="pcard ${p.id===CUR?"on":""}" role="button" tabindex="0" title="${esc(p.title)}" ${p.id===CUR?'aria-current="true"':""} onclick="select('${p.id}')">
  ${gameThumb(p.img,p.title)}<div><div class="pname">${esc(p.title)}</div>
  <div class="pmeta">${esc(shortEng(p.engine))}${p.twins&&p.twins.length?` · <span title="Той самий переклад, що й ${esc(p.twins.join(", "))}: копія з тим самим ідентифікатором">копія</span>`:""}</div>${pillHTML(p).replace('<span class="pill','<span id="pill-'+p.id+'" class="pill')}</div></div>`).join("");}
-async function select(id){if(CUR!==id&&edDirty()){toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни в рядку");return;}
+const gameNew=()=>{ED=edNew();GL.data={};GL.edit=GL.dictEdit=null;};  // another game: nothing of the last one stays in the editor and the glossary
+async function select(id){if(CUR!==id&&tabHeld())return;
  if(CUR!==id)termDetach();
- const same=CUR===id;if(!same)ED=edNew();CUR=id;LAST_SIG="";try{localStorage.lastProject=id;}catch(e){}document.querySelectorAll(".pcard").forEach(c=>{const on=c.getAttribute("onclick")===`select('${id}')`;c.classList.toggle("on",on);if(on)c.setAttribute("aria-current","true");else c.removeAttribute("aria-current");});
+ const same=CUR===id;if(!same)gameNew();CUR=id;LAST_SIG="";try{localStorage.lastProject=id;}catch(e){}document.querySelectorAll(".pcard").forEach(c=>{const on=c.getAttribute("onclick")===`select('${id}')`;c.classList.toggle("on",on);if(on)c.setAttribute("aria-current","true");else c.removeAttribute("aria-current");});
  if(!same||!DET)$("main").innerHTML=skeleton();
  try{const d=await apiSure("/api/project?id="+encodeURIComponent(id));if(CUR!==id)return;DET=d;renderMain();}catch(e){if(CUR===id)$("main").innerHTML=`<div class="empty bad">${esc(e.message)}</div>`;}}
 
@@ -546,7 +548,10 @@ function renderMain(keepHero){const d=DET,p=d.project,st=d.stats,im=d.images;
  if(at>=0&&tb()[at])tb()[at].focus({preventScroll:true});
  renderLive();
  (RENDER[TAB]||RENDER.overview)();}
-function setTab(k){if(TAB===k)return;if(TAB==="editor"&&edDirty()){toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни в рядку");return;}if(TAB==="claude"){termDetach();chDetach();}
+function tabHeld(){  // something typed on this tab is not saved: stay, and say so
+ if(TAB==="editor"&&edDirty()){toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни в рядку");return true;}
+ return TAB==="gloss"&&!!(GL.edit||GL.dictEdit)&&!confirmLeave();}
+function setTab(k){if(TAB===k||tabHeld())return;if(TAB==="claude"){termDetach();chDetach();}
  if(k==="claude")PREV=TAB;TAB=k;renderMain(true);
  if(LIVE_TABS.has(k))refreshDetails(true);}  // shown from memory at once, then re-read: what changed meanwhile glows
 
@@ -737,7 +742,7 @@ function ckDraw(){const K=CK.kinds;if(!K.some(k=>k.key===CKK)||CKK==="ai"&&!K.fi
 function ckOpen(i,k){const x=CK.items[i],r=k&&x.forms?x.forms.flatMap(f=>f.places).find(p=>p.id===k):k?{id:k}:x.rows[0];ED.g="";ED.f="all";ED.q=k&&!x.forms?k:x.kind==="spell"||x.kind==="rus"?x.label:x.kind==="same"?r.en:r.id;ED.sel=r.id;TAB="editor";renderMain(true);}
 async function ckOk(i,btn){const x=CK.items[i];try{await busy(btn,()=>api("/api/quality/ok",{id:CK.id,kind:x.kind,key:x.key,sum:x.sum}));}catch(e){toast(e.message);return;}
  x.ok=true;CK.kinds.find(k=>k.key===x.kind).count--;if(TAB!=="check")return;const m=$("main"),y=m.scrollTop;ckDraw();m.scrollTop=y;}
-async function ckClaude(btn){try{const r=await busy(btn,()=>api("/api/quality/claude",{id:CK.id,kind:CKK}));claudeTask(r.prompt);}catch(e){toast(e.message);}}
+async function ckClaude(btn){const id=CK.id;try{const r=await busy(btn,()=>api("/api/quality/claude",{id,kind:CKK}));claudeTask(r.prompt,id);}catch(e){toast(e.message);}}
 async function ckBack(){try{for(const x of CK.items.filter(x=>x.ok&&x.kind===CKK))await api("/api/quality/ok",{id:CK.id,kind:x.kind,key:x.key,on:false});}catch(e){toast(e.message);}renderCheck();}
 function edGoFilter(f){ED.g="";ED.q="";ED.f=f;ED.sel=null;TAB="editor";renderMain(true);}
 /* the task «translate all that is still untranslated» for the agent: a new session with this request (claudeTask) */
@@ -768,14 +773,14 @@ let sTimer;function renderStrings(){const st=DET.stats,stg=st.stages,trp=st.word
    one source the skill and the pipeline read: a row here is a line there (gloss_set in studio.py) */
 let GL={kind:"glossary",q:"",data:{},edit:null,dict:null,dictEdit:null};
 function renderGloss(){const k=GL.kind,d=DET,sh=d.share,member=sh&&!sh.coord;
- $("page").innerHTML=`<div class="ed"><div class="edbar"><div class="srch" style="min-width:140px"><input id="glq" aria-label="Пошук термінів" placeholder="${k==="dict"?"Пошук у словнику ігрових термінів — англійською чи українською…":k==="memory"?"Пошук напису…":"Пошук: англійською чи українською…"}" autocomplete="off" spellcheck="false" value="${esc(GL.q)}" oninput="GL.q=this.value;clearTimeout(GL.t);GL.t=setTimeout(glDraw,180)"><button class="ghost iconly srbtn" title="Шукати" onclick="$('glq').focus()">${I.search}</button></div>
+ $("page").innerHTML=`<div class="ed"><div class="edbar"><div class="srch" style="min-width:140px"><input id="glq" aria-label="Пошук термінів" placeholder="${k==="dict"?"Пошук у словнику ігрових термінів — англійською чи українською…":k==="memory"?"Пошук напису…":"Пошук: англійською чи українською…"}" autocomplete="off" spellcheck="false" value="${esc(GL.q)}" oninput="if((GL.edit||GL.dictEdit)&&!confirmLeave()){this.value=GL.q;return;}GL.q=this.value;clearTimeout(GL.t);GL.t=setTimeout(glDraw,180)"><button class="ghost iconly srbtn" title="Шукати" onclick="$('glq').focus()">${I.search}</button></div>
   <div class="seg" role="group" aria-label="Що показати">${[["glossary","Терміни гри"],["characters","Персонажі"],["dict","Словник"],["memory","Спільні написи"]].map(([x,t])=>`<button class="${k===x?"on":""}" aria-pressed="${k===x}" onclick="glKind('${x}')">${t}</button>`).join("")}</div>
   ${k==="memory"?"":k==="dict"?`<button class="ghost" onclick="dictNew()">${I.plus}Новий термін</button>`:member?`<button class="ghost" onclick="propOpen(this)">${I.plus}Запропонувати термін</button>`:`<button class="ghost" onclick="glNew()">${I.plus}${k==="characters"?"Персонаж":"Термін"}</button><button class="ghost" onclick="glText()">${I.edit}Як текст…</button>`}</div>
   ${member&&k!=="dict"&&k!=="memory"?`<div class="banner blue">${I.info}<span>Глосарій цієї гри змінює координатор — ${esc(sh.coordinator)}. Ви можете запропонувати термін: він побачить пропозицію в «Огляді».</span></div>`:""}
   <div id="glbody"><span class="spin"></span></div></div>`;
  glLoad();}
 function glOpen(k){GL.kind=k;GL.q="";GL.edit=null;if(TAB==="gloss")renderGloss();else setTab("gloss");}
-function glKind(k){if(GL.edit&&!confirmLeave())return;GL.kind=k;GL.edit=null;GL.dictEdit=null;renderGloss();}
+function glKind(k){if((GL.edit||GL.dictEdit)&&!confirmLeave())return;GL.kind=k;GL.edit=null;GL.dictEdit=null;renderGloss();}
 const confirmLeave=()=>{toast("Спершу збережіть або скасуйте правку рядка");return false;};
 async function glLoad(){const k=GL.kind,pid=CUR;
  try{if(k==="memory")GL.mem=await api("/api/memory");else if(k==="dict")GL.dict=await api(`/api/dict?q=${encodeURIComponent(GL.q)}`);else{const r=GL.data[k]=await api(`/api/glossary?id=${encodeURIComponent(pid)}&kind=${k}`);if(CUR===pid&&DET)DET.proposals=r.proposals;}}
@@ -802,7 +807,7 @@ function glAsk(){const xs=GL.kind==="glossary"?askedTerms(DET):[],coord=!DET.sha
   ${xs.slice().sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0).map(x=>`<div class="askt" data-pid="${esc(x.pid)}"><div class="t"><b>${esc(x.en)}</b>${x.why?`<div class="small muted">${esc(x.why)}</div>`:""}</div><div class="v">${[x.uk,...x.alt].map((v,i)=>`<button class="${i?"":"rec"}" onclick="glAskDo(this,${i})" ${i?"":'title="Радить ШІ"'}>${i?"":I.check}${esc(v)}</button>`).join("")}<input aria-label="Свій варіант: ${esc(x.en)}" lang="uk" maxlength="200" placeholder="Свій варіант" onkeydown="if(event.key==='Enter')glAskDo(this,-1)"></div></div>`).join("")}</div>`;}
 async function glAskDo(e,i){const pid=e.closest(".askt").dataset.pid,x=DET.proposals.find(p=>p.pid===pid),uk=i<0?e.value.trim():[x.uk,...x.alt][i];if(!uk)return;return glAskPost(e,()=>api("/api/decide",{id:CUR,pid,accept:true,uk}),`${x.en} → ${uk}`);}
 const glAskAll=b=>glAskPost(b,()=>api("/api/decide/all",{id:CUR}),"Прийнято");
-async function glAskPost(b,go,done){const id=CUR,at=[...document.querySelectorAll("#glask .askt")].indexOf(b.closest(".askt"));try{const r=await (b.tagName==="BUTTON"?busy(b,go):go());if(CUR!==id)return;DET.proposals=r.proposals;GL.told=askedTerms(DET).length?"":id;toast(done);if(TAB!=="gloss")return;await glLoad();const n=document.querySelectorAll("#glask .askt"),t=n[Math.min(Math.max(at,0),n.length-1)]||$("glask"),f=t&&t.querySelector("button");if(f)f.focus();}catch(e){toast(e.message);}}
+async function glAskPost(b,go,done){if(GL.edit)return confirmLeave();const id=CUR,at=[...document.querySelectorAll("#glask .askt")].indexOf(b.closest(".askt"));try{const r=await (b.tagName==="BUTTON"?busy(b,go):go());if(CUR!==id)return;DET.proposals=r.proposals;GL.told=askedTerms(DET).length?"":id;toast(done);if(TAB!=="gloss")return;await glLoad();const n=document.querySelectorAll("#glask .askt"),t=n[Math.min(Math.max(at,0),n.length-1)]||$("glask"),f=t&&t.querySelector("button");if(f)f.focus();}catch(e){toast(e.message);}}
 /* labels two or more games share: what is ticked, every new game gets without a translator (memory.py) */
 function memDraw(){const b=$("glbody"),r=GL.mem;if(!b||!r)return;const q=GL.q.trim().toLowerCase(),xs=r.rows.map((x,i)=>[x,i]).filter(([x])=>!q||(x.en+" "+x.uk.join(" ")).toLowerCase().includes(q)),n=r.rows.filter(x=>x.on).length;
  b.innerHTML=`<div class="card"><p style="margin:0 0 10px;max-width:76ch">Ці написи інтерфейсу є щонайменше у двох ваших іграх. Позначте ті, що завжди перекладаються однаково: у нових іграх їх заповнить програма, без перекладача й витрат. Уже запам'ятано: ${fmt(r.known)}.</p>
@@ -811,11 +816,11 @@ function memDraw(){const b=$("glbody"),r=GL.mem;if(!b||!r)return;const q=GL.q.tr
 function memTick(i,on){GL.mem.rows[i].on=on;const c=$("mem-"+i).closest("tr").querySelector("[type=checkbox]");c.checked=on;const n=GL.mem.rows.filter(x=>x.on).length,b=$("mem-go");b.disabled=!n;b.textContent="Запам'ятати вибрані"+(n?": "+n:"");}
 async function memSave(b){const items=GL.mem.rows.filter(x=>x.on).map(x=>({en:x.en,uk:(x.val??x.uk[0]).trim()}));try{GL.mem=await busy(b,()=>api("/api/memory",{items}));toast(`Запам'ятовано: ${items.length}`);if(TAB==="gloss"&&GL.kind==="memory")memDraw();}catch(e){toast(e.message);}}
 function glUse(r){const u=r.use;if(!u)return"";const t=(r.cells[0]||"").split(/\s*[\/(—]/)[0].replace(/[`*]/g,"").trim();
- return `<button class="ghost mini" onclick='glFind(${JSON.stringify(t)})' title="Відкрити ці рядки в «Редакторі»">${fmt(u.n)}${u.miss?` · <span class="warn">інакше ${fmt(u.miss)}</span>`:""}</button>`;}
-function glFind(t){ED=edNew();ED.q=t;TAB="editor";renderMain(true);}
+ return `<button class="ghost mini" onclick="glFind(${esc(JSON.stringify(t))})" title="Відкрити ці рядки в «Редакторі»">${fmt(u.n)}${u.miss?` · <span class="warn">інакше ${fmt(u.miss)}</span>`:""}</button>`;}
+function glFind(t){if(tabHeld())return;ED=edNew();ED.q=t;TAB="editor";renderMain(true);}
 function glRow(si,ti,t,r,member){const id=`${si}:${ti}:${r.line}`;if(GL.edit&&GL.edit.id===id)return glEditRow(t,r,id);
  return `<tr class="row">${t.head.map((h,i)=>`<td>${mdInline(r.cells[i]||"")}</td>`).join("")}<td class="use">${glUse(r)}</td>
-  <td class="act">${member?`<button class="ghost mini" onclick='propFill(${JSON.stringify(r.cells)})' title="Запропонувати зміну координатору">Запропонувати</button>`:`<button class="ghost mini iconly" onclick="glEdit('${id}')" title="Змінити" aria-label="Змінити: ${esc(r.cells[0]||"")}">${I.edit}</button>`}</td></tr>`;}
+  <td class="act">${member?`<button class="ghost mini" onclick="propFill(${esc(JSON.stringify(r.cells))})" title="Запропонувати зміну координатору">Запропонувати</button>`:`<button class="ghost mini iconly" onclick="glEdit('${id}')" title="Змінити" aria-label="Змінити: ${esc(r.cells[0]||"")}">${I.edit}</button>`}</td></tr>`;}
 function glEditRow(t,r,id){const n=Math.max(t.head.length,r.cells.length);
  return `<tr class="editing" id="gl-ed">${Array.from({length:n},(_,i)=>`<td><input data-i="${i}" aria-label="${esc(t.head[i]||"Колонка "+(i+1))}" value="${esc(r.cells[i]||"")}" spellcheck="false" onkeydown="if(event.key==='Enter')glSave();if(event.key==='Escape')glCancel()"></td>`).join("")}
   <td class="use"></td><td class="act"><button class="primary mini" onclick="glSave(this)">${I.check}Зберегти</button><button class="ghost mini" onclick="glCancel()">Скасувати</button>${r.line!=null?`<button class="ghost mini" onclick="glSave(this,true)" title="Видалити рядок з таблиці">${I.trash}</button>`:""}</td></tr>`;}
@@ -848,6 +853,8 @@ async function dictMore(b){try{const r=await busy(b,()=>api(dictUrl(GL.dict.rows
 function dictLetter(l){GL.letter=l;GL.q="";if($("glq"))$("glq").value="";dictLoad();}
 function dictSection(v){GL.section=v;dictLoad();}
 function dictDraw(){const b=$("glbody"),r=GL.dict;if(!b||!r)return;const member=DET.share&&!DET.share.coord,e=GL.dictEdit;
+ if(e&&e===GL.shown&&$("dc-en"))Object.assign(e,{en:$("dc-en").value,uk:$("dc-uk").value.split(";").map(s=>s.trim()),section:$("dc-sec").value,about:$("dc-about").value});  // what is typed outlives a redraw
+ GL.shown=e;
  b.innerHTML=`${e?dictForm(e):""}<div class="card dict"><div class="small muted" style="margin-bottom:8px">«Відеоігрова та коловідеоігрова термінологія» (CC BY-NC-SA): ${fmt(r.all)} термінів, з них ваших доповнень і виправлень — ${fmt(r.own)}.</div>
   <div class="rowflex" style="flex-wrap:wrap;gap:3px;margin-bottom:8px">${GL.q.trim()?`<span class="small">Пошук «${esc(GL.q.trim())}»: знайдено ${fmt(r.total)}</span>`:Object.keys(r.letters).sort((a,b)=>a==="#"?-1:b==="#"?1:a.localeCompare(b)).map(l=>`<button class="${(GL.letter||"A")===l?"primary":"ghost"} mini" onclick="dictLetter('${l}')" title="${l==="#"?"Цифри й знаки":l}: ${r.letters[l]}" aria-pressed="${(GL.letter||"A")===l}">${l}</button>`).join("")}
    <select aria-label="Розділ словника" style="margin-left:auto;max-width:260px" onchange="dictSection(this.value)"><option value="">Усі розділи</option>${r.sections.map(x=>`<option ${GL.section===x?"selected":""}>${esc(x)}</option>`).join("")}</select></div>
@@ -865,11 +872,11 @@ function dictEditOpen(i){const x=GL.dict.rows[i];GL.dictEdit={...x,orig:x.en};di
 async function dictSave(b,remove){const e=GL.dictEdit;
  try{GL.dict=await busy(b,()=>api("/api/dict/set",{orig:e.orig||"",en:$("dc-en").value,uk:$("dc-uk").value.split(";"),section:$("dc-sec").value,about:$("dc-about").value,remove:!!remove}));
   GL.dictEdit=null;if(!remove){GL.q=$("dc-en")?$("dc-en").value:GL.q;}dictDraw();toast(remove?"Прибрано з ваших доповнень":"Збережено");}catch(x){toast(x.message);}}
-async function dictToGloss(i,b){const x=GL.dict.rows[i];let g=GL.data.glossary;
- try{if(!g)g=GL.data.glossary=await api(`/api/glossary?id=${encodeURIComponent(CUR)}&kind=glossary`);
+async function dictToGloss(i,b){const x=GL.dict.rows[i],id=CUR;
+ try{const g=await api(`/api/glossary?id=${encodeURIComponent(id)}&kind=glossary`);  // as it is now: the AI or a colleague may have changed it
   const sec=g.exists?g.sections.find(s=>s.tables.some(t=>/^(en|англ)/i.test(t.head[0]||""))):null,t=sec&&sec.tables.find(t=>/^(en|англ)/i.test(t.head[0]||""));
   const body=t?{op:"add",line:t.line,base:g.text.split("\n")[t.line],cells:[x.en,x.uk[0],"зі словника ігрових термінів"]}:{op:"new",cells:[x.en,x.uk[0],"зі словника ігрових термінів"]};
-  GL.data.glossary=await busy(b,()=>api("/api/glossary/set",{id:CUR,kind:"glossary",...body}));toast(`«${x.en}» додано в глосарій${sec?` (розділ «${sec.title}»)`:""}`);}catch(e){toast(e.message);}}
+  const r=await busy(b,()=>api("/api/glossary/set",{id,kind:"glossary",...body}));if(CUR===id)GL.data.glossary=r;toast(`«${x.en}» додано в глосарій${sec?` (розділ «${sec.title}»)`:""}`);}catch(e){toast(e.message);}}
 
 /* «Завдання»: every part of every stage — done, someone's, free. Parts you take are yours: your agent does only them,
    the rest stays for the others (skill/scripts/tasks.py, claims/<part>.json) */
@@ -900,11 +907,11 @@ function tkOpen(id,el){const p=tkFind(id);if(!p)return;
  else f=b("Взяти собі",`tkDo({parts:[${q}]},this)`)+b(I.term+"Взяти й зробити з ШІ",`tkDo({parts:[${q}],ai:true},this)`,"primary");
  $("tk-ft").innerHTML=f;openM("m-task",$("tk-ft").querySelector("button:last-child"));}
 const TK_STALE=12;
-async function tkDo(body,btn){if(btn)btn.disabled=true;
- try{const r=await api("/api/tasks",{id:CUR,...body});DET.tasks=r.tasks;closeM("m-task");if(TAB==="strings")renderStrings();
+async function tkDo(body,btn){const id=CUR;if(btn)btn.disabled=true;
+ try{const r=await api("/api/tasks",{id,...body});if(CUR===id)DET.tasks=r.tasks;closeM("m-task");if(TAB==="strings")renderStrings();
   const bad=Object.entries(r.bad||{});if(bad.length)toast("Не взято: "+bad.map(([k,v])=>`${k} — ${v}`).join("; "));
   else if(!r.prompt)toast(body.drop?"Частину віддано":`Ваші частини: ${r.got.join(", ")}`);
-  if(r.prompt)claudeTask(r.prompt);}
+  if(r.prompt)claudeTask(r.prompt,id);}
  catch(e){toast(e.message);}finally{if(btn&&btn.isConnected)btn.disabled=false;}}
 
 /* ---------------------------------------------------------------- string editor (Crowdin-like) */
@@ -995,7 +1002,7 @@ function edRenderPane(){const r=ED.row;
   ${r.refs.map(x=>`<div><div class="ep-lbl">${esc(x.label)}</div><div class="ep-src ref">${esc(x.text)}</div></div>`).join("")}
   ${r.ctx.length?`<div class="ep-ctx">${r.ctx.map(([k,v])=>`<span class="chip2"><span class="muted">${esc(k)}:</span> ${esc(v)}</span>`).join("")}</div>`:""}
   ${r.suggestions&&r.suggestions.length?`<div class="banner blue" style="display:block"><b>${r.role==="translator"?"Пропозиції чекають рішення редактора":"Пропозиції перекладачів"}</b>
-   ${r.suggestions.map(v=>`<div class="rowflex small" style="margin-top:6px"><span style="flex:1"><b>${esc(v.mine?"Ви":v.by)}</b>${v.t?` <span class="muted">· ${esc(v.t)}</span>`:""}: ${esc(v.uk)}</span>${r.role!=="translator"&&r.editable?`<button class="ghost mini" onclick="edSugg('${esc(v.ref)}',false,this)">Відхилити</button><button class="primary mini" onclick="edSugg('${esc(v.ref)}',true,this)">Прийняти</button>`:""}</div>`).join("")}</div>`:""}
+   ${r.suggestions.map(v=>`<div class="rowflex small" style="margin-top:6px"><span style="flex:1"><b>${esc(v.mine?"Ви":v.by)}</b>${v.t?` <span class="muted">· ${esc(v.t)}</span>`:""}: ${esc(v.uk)}</span>${r.role!=="translator"&&r.editable?`<button class="ghost mini" onclick="edSugg(${esc(JSON.stringify(v.ref))},false,this)">Відхилити</button><button class="primary mini" onclick="edSugg(${esc(JSON.stringify(v.ref))},true,this)">Прийняти</button>`:""}</div>`).join("")}</div>`:""}
   ${r.clash&&r.editable?`<div class="banner warn" style="display:block"><b>Двоє змінили цей рядок водночас</b> — жоден не бачив правки іншого. Залишилася новіша; оберіть, яку лишити:
    ${r.clash.map((v,i)=>`<div class="rowflex small" style="margin-top:6px"><span style="flex:1"><b>${esc(v.by)}</b>${v.t?` <span class="muted">· ${esc(v.t)}</span>`:""}: ${esc(v.uk)}</span>${v.uk===r.uk?`<button class="ghost mini" onclick="edSettle(this)">Лишити цю</button>`:`<button class="ghost mini" onclick="edPut(ED.row.clash[${i}].uk)" title="Поставити в поле перекладу — тоді збережіть">Узяти цю</button>`}</div>`).join("")}</div>`:""}
   <div><div class="ep-lbl">Українська ${r.editable?"":`<span class="tag">${r.draft?"чернетка перекладача":"лише перегляд"}</span>`}<span id="edlen" style="margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400"></span></div>
@@ -1225,7 +1232,7 @@ const SECHTML={
   <div class="card"><h2>Теки й файли</h2>${[["app","Програма"],["data","Налаштування й ключі"],["log","Журнал помилок"]].map(([k,n])=>{const v=SI&&SI.paths[k];return `<div class="setrow"><span><b>${n}</b><span class="small muted">${v?esc(v):"Помилок ще не було, файлу немає."}</span></span>${v?`<button class="ghost" onclick="setOpen('${k}',this)" aria-label="Відкрити: ${n}">Відкрити</button>`:""}</div>`;}).join("")}</div>
   <div class="card"><h2>Інше</h2>${SI&&SI.licenses?`<div class="setrow"><span><b>Ліцензії</b><span class="small muted">Програми, пакети й словники, які входять у Studio.</span></span><button class="ghost" onclick="licShow(this)">Показати</button></div>`:""}
    <div class="setrow"><span><b>Типові налаштування</b><span class="small muted">Повертає «Вигляд», «Сповіщення» та решту перемикачів. Проєкти, ключі, ім'я, теки й запуск разом із Windows не змінюються.</span></span><button class="ghost" onclick="prefReset(this)">Повернути</button></div></div>`};
-async function openGlobal(focus,sec){if(edDirty()){toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни в рядку");return;}
+async function openGlobal(focus,sec){if(tabHeld())return;
  focusMode(false);termDetach();chDetach();CUR=null;DET=null;document.querySelectorAll(".pcard").forEach(c=>{c.classList.remove("on");c.removeAttribute("aria-current");});
  const m=$("main");m.classList.remove("fill");m.scrollTop=0;
  m.innerHTML=`<div class="page" id="setpage"><h1 style="margin:6px 0 16px;font-size:22px">${WELCOME?`Вітаємо в ${APP}`:`Налаштування ${APP}`}</h1>
@@ -1314,7 +1321,7 @@ function shareCard(){const sh=DET&&DET.share;
  return `${cardHead("Спільна робота",`<button class="ghost" onclick="shareSync(this)">${I.refresh}Синхронізувати зараз</button>`)}
   <div class="small" style="overflow-wrap:anywhere">Спільна тека: <span class="muted">${esc(sh.path)}</span></div>
   <div class="small" style="margin-top:4px">Координатор: <b>${esc(sh.coord?"ви":sh.coordinator)}</b>${sh.coord?"":` · ваша роль: <b>${esc(sh.role_name)}</b>`} · учасники: ${esc(sh.members.join(", ")||sh.me)}</div>
-  ${sh.coord&&sh.others.length?`<div style="margin-top:10px"><div class="ep-lbl">Ролі</div>${sh.others.map(o=>`<div class="rowflex small" style="margin-top:4px"><label for="rl-${esc(o.id)}" style="flex:1">${esc(o.name)}</label><select id="rl-${esc(o.id)}" onchange="shareRole('${esc(o.id)}',this)"><option value="translator" ${o.role==="translator"?"selected":""}>Перекладач</option><option value="editor" ${o.role==="editor"?"selected":""}>Редактор</option></select></div>`).join("")}
+  ${sh.coord&&sh.others.length?`<div style="margin-top:10px"><div class="ep-lbl">Ролі</div>${sh.others.map(o=>`<div class="rowflex small" style="margin-top:4px"><label for="rl-${esc(o.id)}" style="flex:1">${esc(o.name)}</label><select id="rl-${esc(o.id)}" onchange="shareRole(${esc(JSON.stringify(o.id))},this)"><option value="translator" ${o.role==="translator"?"selected":""}>Перекладач</option><option value="editor" ${o.role==="editor"?"selected":""}>Редактор</option></select></div>`).join("")}
    <div class="small muted" style="margin-top:6px">Перекладач бере частини перекладу, а його правки в «Редакторі» стають пропозиціями. Редактор бере будь-які частини, править одразу й приймає пропозиції. Глосарій, поділ на частини й реліз — ваші.</div></div>`:""}
   <div class="small muted" style="margin-top:4px">${when}. Studio синхронізує сама щохвилини, поки відкрита.</div>
   ${sh.error?`<div class="small warn" style="margin-top:6px">${esc(sh.error)}</div>`:""}
@@ -1334,15 +1341,15 @@ async function shareSync(b){try{DET.share=await busy(b,()=>api("/api/share/sync"
 async function shareLeave(b){try{await busy(b,()=>api("/api/share/leave",{id:CUR}));DET.share=null;$("sharecard").innerHTML=shareCard();toast("Синхронізацію вимкнено");}catch(e){toast(e.message);}}
 async function shareJoin(b){toast("Оберіть теку гри, яку вам відкрили у хмарі, — наприклад «Norse_UA»");
  try{const r=await busy(b,()=>api("/api/share/pick",{title:"Тека спільного проєкту (наприклад, Norse_UA у Google Drive)"}));if(!r.path)return;
-  const j=await busy(b,()=>api("/api/share/join",{path:r.path}));closeM("m-new");await loadProjects();select(j.id);toast(j.attached?"Цей переклад у вас уже був — його приєднано до спільної теки, а архів колишнього стану лежить у теці exports":j.game?"Приєдналися. Спершу ШІ перегляне проєкт — кнопка в «Огляді»":"Приєдналися. Гру на цьому комп'ютері не знайдено — ШІ спитає, де вона");}
+  const j=await busy(b,()=>api("/api/share/join",{path:r.path}));closeM("m-new");await loadProjects();select(j.id);toast(j.same?`Учасник «${j.same}» тут уже є. Якщо це не ви, змініть своє ім'я в налаштуваннях Studio`:j.attached?"Цей переклад у вас уже був — його приєднано до спільної теки, а архів колишнього стану лежить у теці exports":j.game?"Приєдналися. Спершу ШІ перегляне проєкт — кнопка в «Огляді»":"Приєдналися. Гру на цьому комп'ютері не знайдено — ШІ спитає, де вона");}
  catch(e){toast(e.message);}}
 /* glossary proposals: a member suggests a term, the coordinator accepts it into glossary.md (its own table) or leaves it */
 function propList(d){const ps=(d.proposals||[]).filter(x=>x.state==="open"&&!x.ai),coord=!d.share||d.share.coord;if(!ps.length)return"";
- return `<div style="margin-top:10px"><div class="ep-lbl">Пропозиції учасників (${ps.length})</div>${ps.slice(0,12).map(x=>`<div class="hint" style="align-items:center"><span style="flex:1"><b>${esc(x.en)}</b> → ${esc(x.uk)}<span class="muted"> · ${esc(x.by)}${x.why?" · "+esc(x.why):""}</span></span>${coord?`<button class="ghost mini" onclick="propDecide('${esc(x.pid)}',true,this)">Прийняти</button><button class="ghost mini" onclick="propDecide('${esc(x.pid)}',false,this)">Залишити</button>`:`<span class="muted small">чекає координатора</span>`}</div>`).join("")}</div>`;}
+ return `<div style="margin-top:10px"><div class="ep-lbl">Пропозиції учасників (${ps.length})</div>${ps.slice(0,12).map(x=>`<div class="hint" style="align-items:center"><span style="flex:1"><b>${esc(x.en)}</b> → ${esc(x.uk)}<span class="muted"> · ${esc(x.by)}${x.why?" · "+esc(x.why):""}</span></span>${coord?`<button class="ghost mini" onclick="propDecide(${esc(JSON.stringify(x.pid))},true,this)">Прийняти</button><button class="ghost mini" onclick="propDecide(${esc(JSON.stringify(x.pid))},false,this)">Залишити</button>`:`<span class="muted small">чекає координатора</span>`}</div>`).join("")}</div>`;}
 function propOpen(b){["pr-en","pr-uk","pr-why"].forEach(i=>$(i).value="");$("pr-note").textContent=DET.share&&!DET.share.coord?`Глосарій змінює координатор (${DET.share.coordinator}): він побачить пропозицію в «Огляді» й прийме чи залишить її.`:"Пропозиція з'явиться в картці глосарія: прийнята піде в glossary.md окремою таблицею.";openM("m-prop",$("pr-en"));}
 async function propSend(b){try{const r=await busy(b,()=>api("/api/propose",{id:CUR,en:$("pr-en").value,uk:$("pr-uk").value,why:$("pr-why").value}));DET.proposals=r.proposals;closeM("m-prop");toast("Запропоновано");if(TAB==="overview")renderOverview();}catch(e){toast(e.message);}}
 async function propDecide(pid,ok,b){try{const r=await busy(b,()=>api("/api/decide",{id:CUR,pid,accept:ok}));DET.proposals=r.proposals;toast(ok?"Додано в glossary.md":"Залишено без змін");if(TAB==="overview")renderOverview();}catch(e){toast(e.message);}}
-async function shareRole(who,sel){try{DET.share=await busy(sel,()=>api("/api/share/role",{id:CUR,who,role:sel.value}));$("sharecard").innerHTML=shareCard();toast("Роль змінено");}catch(e){toast(e.message);}}
+async function shareRole(who,sel){const role=sel.value;try{DET.share=await busy(sel,()=>api("/api/share/role",{id:CUR,who,role}));$("sharecard").innerHTML=shareCard();toast("Роль змінено");}catch(e){toast(e.message);}}
 async function shareHand(b){const to=$("sh-to").value;if(!to)return;try{DET.share=await busy(b,()=>api("/api/share/hand",{id:CUR,to}));$("sharecard").innerHTML=shareCard();toast("Координатор тепер — "+DET.share.coordinator);}catch(e){toast(e.message);}}
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
 /* the model of a provider: a full list when the provider told its models (a field with suggestions would show only those
@@ -1440,11 +1447,12 @@ async function provCheck(btn){const name=PSEL,body={name},k=$("pv-key")&&$("pv-k
  if(PSEL===name){if(!err||k&&!PVKEY)provDraw();if(document.activeElement===document.body)provFocus();}else provPaint();agDraw();
  provSay(name,err||(r.found?`Зв'язок є. Моделей: ${fmt(r.found)}`:"Зв'язок є, але моделей не знайдено"),!!err);provAfter();}
 async function provForget(btn){try{PROV=await busy(btn,()=>api("/api/providers/set",{name:PSEL,forget:true}));toast("Ключ забуто"+(PSEL==="anthropic"?". Агент працює через акаунт Claude":""));agDraw();}catch(e){toast(e.message);return;}provDraw();provAfter();provFocus();}
-async function runEst(btn){$("est").innerHTML=`<div class="lbar ind"><i></i></div><span class="muted">Рахую прогноз…</span>`;await busy(btn,async()=>{const r=await api(`/api/estimate?id=${encodeURIComponent(CUR)}&cx=${$("cx").value}`);$("est").innerHTML=`<pre>${esc(r.text)}</pre>`;});}
-async function runActual(btn){$("act").innerHTML=`<div class="lbar ind"><i></i></div><span class="muted">Читаю журнали ШІ (великі файли — до хвилини)…</span>`;
- const r=await busy(btn,()=>api(`/api/actual?id=${encodeURIComponent(CUR)}`));
- $("act").innerHTML=r.length?r.map((s,i)=>`<details style="margin-bottom:6px"><summary>${esc(s.date)} · сесія ${esc(s.session)} · <b>${s.usd!=null?"$"+s.usd.toFixed(2):"?"}</b> API-еквівалента</summary><pre>${esc(s.report)}</pre></details>`).join("")
-  :`<span class="muted">Сесій, де згадується ця гра, не знайдено.</span>`;}
+const costSay=(box,id,h)=>{if(CUR===id&&$(box))$(box).innerHTML=h;};  // the answer may come when another game is open
+async function runEst(btn){const id=CUR;$("est").innerHTML=`<div class="lbar ind"><i></i></div><span class="muted">Рахую прогноз…</span>`;try{const r=await busy(btn,()=>api(`/api/estimate?id=${encodeURIComponent(id)}&cx=${$("cx").value}`));costSay("est",id,`<pre>${esc(r.text)}</pre>`);}catch(e){costSay("est",id,`<span class="warn">${esc(e.message)}</span>`);}}
+async function runActual(btn){const id=CUR;$("act").innerHTML=`<div class="lbar ind"><i></i></div><span class="muted">Читаю журнали ШІ (великі файли — до хвилини)…</span>`;
+ let r;try{r=await busy(btn,()=>api(`/api/actual?id=${encodeURIComponent(id)}`));}catch(e){return costSay("act",id,`<span class="warn">${esc(e.message)}</span>`);}
+ costSay("act",id,r.length?r.map((s,i)=>`<details style="margin-bottom:6px"><summary>${esc(s.date)} · сесія ${esc(s.session)} · <b>${s.usd!=null?"$"+s.usd.toFixed(2):"?"}</b> API-еквівалента</summary><pre>${esc(s.report)}</pre></details>`).join("")
+  :`<span class="muted">Сесій, де згадується ця гра, не знайдено.</span>`);}
 
 function renderRelease(){const r=DET.release,p=DET.project,pk=r.packages[0],ae=document.activeElement,typing=ae&&/^hf-(uk|en)$/.test(ae.id)&&[ae.id,ae.selectionStart,ae.selectionEnd];
  const ck=(ok,label,note)=>`<div class="check"><span class="${ok===true?"ok":ok===false?"bad":"warn"}">${ST(ok===true?"check":ok===false?"x":"warn")}<span class="vh">${ok===true?"гаразд":ok===false?"не гаразд":"увага"}</span></span><span class="lbl">${label}${note?`<span class="note">${esc(note)}</span>`:""}</span></div>`;
@@ -1541,7 +1549,7 @@ function diffHL(a,b){/* highlight the changed middle part (expanded to whole wor
  while(i>0&&!/\s/.test(a[i-1]))i--;while(j>0&&!/\s/.test(a[a.length-j]))j--;
  const w=(s,c)=>esc(s.slice(0,i))+(s.length-j>i?`<span class="${c}">${esc(s.slice(i,s.length-j))}</span>`:"")+esc(s.slice(s.length-j));
  return[w(a,"dold"),w(b,"dnew")];}
-async function hfGo(btn,major){try{const r=await busy(btn,()=>api("/api/hotfix",{id:CUR,major:!!major}));claudeTask(r.prompt);}catch(e){toast(e.message);}}
+async function hfGo(btn,major){const id=CUR;try{const r=await busy(btn,()=>api("/api/hotfix",{id,major:!!major}));claudeTask(r.prompt,id);}catch(e){toast(e.message);}}
 function edGoKey(k){ED.q=k;ED.f="all";ED.g="";ED.sel=k;TAB="editor";renderMain(true);}
 async function viewText(f,label,btn){const r=await busy(btn,()=>api(`/api/text?id=${encodeURIComponent(CUR)}&file=${f}`));$("t-title").textContent=label;setText(r.text);openM("m-text");}
 function big(p){$("img-box").innerHTML=`<img src="${img(p)}" alt="Обкладинка">`;openM("m-img");}
@@ -1566,11 +1574,11 @@ async function impPick(kind,btn){toast(kind==="folder"?"Відкриваю ві�
  try{const r=await busy(btn,()=>api("/api/import/pick",{kind}));if(r.items.length){IMP=r.items;renderImp();}}catch(e){toast(e.message);}}
 async function impDrop(btn){const id=CUR;try{await busy(btn,()=>api("/api/import/remove",{id,name:btn.dataset.n}));toast("Прибрано, копія в кошику Windows");}catch(e){toast(e.message);return;}if(id===CUR)refreshDetails();}
 async function impGo(btn){if(!IMP.length)return;
- if(IMP.length===1&&IMP[0].project){if(edDirty())return toast("Спершу збережіть або скасуйте зміни в редакторі");
-  try{const r=await busy(btn,()=>api("/api/receive",{path:IMP[0].path}));closeM("m-imp");termDetach();CUR=r.id;DET=null;ED=edNew();TAB="overview";await loadProjects(true);
+ if(IMP.length===1&&IMP[0].project){if(tabHeld())return;
+  try{const r=await busy(btn,()=>api("/api/receive",{path:IMP[0].path}));closeM("m-imp");termDetach();CUR=r.id;DET=null;gameNew();TAB="overview";await loadProjects(true);
    toast(r.same&&r.same.length?`Той самий переклад уже є («${r.same.join("», «")}»), отриманий додано копією: ${r.id}`:r.renamed?`Проєкт із такою назвою у вас уже є, тож отриманий додано окремо: ${r.id}`:"Проєкт додано");}catch(e){toast(e.message);}return;}
- try{const r=await busy(btn,()=>api("/api/import/add",{id:CUR,paths:IMP.map(x=>x.path),author:$("imp-author").value,url:$("imp-url").value}));
-  closeM("m-imp");toast("Скопійовано в "+r.dir);claudeTask(r.prompt);refreshDetails();}catch(e){toast(e.message);}}
+ const id=CUR;try{const r=await busy(btn,()=>api("/api/import/add",{id,paths:IMP.map(x=>x.path),author:$("imp-author").value,url:$("imp-url").value}));
+  closeM("m-imp");toast("Скопійовано в "+r.dir);claudeTask(r.prompt,id);refreshDetails();}catch(e){toast(e.message);}}
 async function openDir(what,btn){try{await busy(btn,()=>api("/api/open",{id:CUR,what}));}catch(e){toast(e.message);}}
 
 function newTr(){const m=$("g-mode").value,sel=$("g-prov"),ps=PROV?PROV.providers:[{name:"ollama",title:"Ollama",ready:true}];
@@ -1597,7 +1605,7 @@ async function pickFolder(btn){toast("Відкриваю вікно вибору
 async function createProject(){if(!SEL)return;const b=$("g-create");b.disabled=true;b.innerHTML=`<span class="spin"></span>Створюю й сканую гру…`;
  const mode=$("g-mode").value,prov=$("g-prov").value,pv=PROV&&PROV.providers.find(p=>p.name===prov),need=mode!=="claude"&&pv&&!pv.ready;
  try{const r=await api("/api/create",{game_path:SEL.path,name:$("g-name").value,title:$("g-title").value,cover:COV?COV.path:"",store:SEL.store,appid:SEL.appid,translator:mode,provider:prov});
-  closeM("m-new");CUR=r.id;TAB="overview";await loadProjects(true);if(need){PSEL=prov;await openGlobal(true);}toast(need?`Проєкт створено. Додайте ключ ${pv.title}, тоді поверніться до гри в бічній панелі`:"Проєкт створено");}catch(e){toast(e.message);b.disabled=false;}finally{b.textContent="Створити";}}
+  closeM("m-new");termDetach();CUR=r.id;gameNew();TAB="overview";await loadProjects(true);if(need){PSEL=prov;await openGlobal(true);}toast(need?`Проєкт створено. Додайте ключ ${pv.title}, тоді поверніться до гри в бічній панелі`:"Проєкт створено");}catch(e){toast(e.message);b.disabled=false;}finally{b.textContent="Створити";}}
 function toggleClaude(){if(!CUR||!DET)return;setTab(TAB==="claude"?(PREV&&PREV!=="claude"?PREV:"overview"):"claude");}
 /* keys that belong to the whole program, also inside the terminal -> what to do, or null */
 function appKey(e){if(e.code==="F11"&&!e.ctrlKey&&!e.altKey&&!e.shiftKey)return CUR&&DET?()=>{if(!e.repeat)focusMode(!FOCUS);}:null;
@@ -1629,7 +1637,7 @@ function closeRisks(){const r=[],on=new Set(Object.keys(TERMS).filter(id=>TERMS[
  if(bl.length)r.push(`Збирається мод ${bl.map(t=>"«"+t+"»").join(", ")}. Якщо закрити зараз, файли мода в грі можуть лишитися недописаними, і його доведеться зібрати ще раз.`);
  if(CK&&CK.ai&&CK.ai.run&&CK.ai.run.on)r.push("ШІ читає переклад і зупиниться. Знайдені зауваження збережено.");
  if(LOC&&LOC.job&&LOC.job.on)r.push("Завантаження локальної моделі зупиниться. Потім воно продовжиться з того самого місця.");
- if(edDirty())r.push("У редакторі є незбережена правка, вона пропаде.");return r;}
+ if(edDirty())r.push("У редакторі є незбережена правка, вона пропаде.");if(TAB==="gloss"&&(GL.edit||GL.dictEdit))r.push("У глосарії відкрито рядок, незбережене в ньому пропаде.");return r;}
 // StudioShell asks before its window closes: our own dialog instead of the browser's «Leave site?»
 if(ACRYLIC)chrome.webview.addEventListener("message",e=>{if(e.data!=="close?")return;const r=closeRisks();if(!r.length)return studioClose();
  $("c-body").innerHTML=r.map(x=>`<p style="margin:0 0 8px">${esc(x)}</p>`).join("");openM("m-close",$("c-stay"));chrome.webview.postMessage("asking");});
@@ -1788,9 +1796,9 @@ async function termStream(pid){const t=TERMS[pid];if(t.ctrl)return;const ctrl=t.
   if(TAB==="claude"&&CUR===pid){CL=await api("/api/claude?id="+encodeURIComponent(pid));clBar();}}
  catch(e){}  // tab or project switched (abort) or Studio closed
  finally{if(t.ctrl===ctrl)t.ctrl=null;}}
-async function renderClaude(){const pid=CUR;$("page").innerHTML=`<div class="cl-bar" id="clbar"></div><div id="clbody"><div class="sk" style="height:120px"></div></div>`;
+async function renderClaude(){const pid=CUR,a=CL_AUTO&&CL_AUTO.pid===pid?CL_AUTO.auto:null;CL_AUTO=null;$("page").innerHTML=`<div class="cl-bar" id="clbar"></div><div id="clbody"><div class="sk" style="height:120px"></div></div>`;
  try{CL=await api("/api/claude?id="+encodeURIComponent(pid));if(CL.kind==="term")await loadXterm();}catch(e){$("clbody").innerHTML=`<div class="banner warn">${esc(e.message)}</div>`;return;}
- if(TAB!=="claude"||CUR!==pid)return;const a=CL_AUTO;CL_AUTO=null;
+ if(TAB!=="claude"||CUR!==pid)return;
  if(CL.kind==="chat"||PF.chat&&CL.kind!=="term"){chOpen(pid);clBar();if(!a)return;const c=chGet(pid);
   if(a==="last"){if(!c.on&&CL.sessions[0])chRead(CL.sessions[0].id);else if(!c.on)chStart({});return;}
   if(!CL.claude){if(a.prompt)navigator.clipboard.writeText(a.prompt).then(()=>toast("Claude Code не встановлено. Запит скопійовано"));return;}
@@ -1835,8 +1843,9 @@ async function clNext(btn){const n=DET&&DET.next,pid=CUR;if(!n)return;  // the f
   for(let i=0;i<40;i++){await new Promise(r=>setTimeout(r,150));if(!await run())return;}
   throw new Error("Попередня сесія ШІ не закрилася. Натисніть «Зупинити» й спробуйте ще раз");};
  try{await (btn?busy(btn,go):go());}catch(e){toast(e.message);return;}if(CUR===pid)claudeTask(n.prompt);}
-function claudeGo(resume){CL_AUTO=resume?"last":"new";if(TAB==="claude")renderClaude();else setTab("claude");}
-function claudeTask(prompt){CL_AUTO={prompt};if(TAB==="claude")renderClaude();else setTab("claude");}  // release, hotfix, rebuild: a new Claude session with that request
+function clOpen(auto){if(TAB==="claude"){CL_AUTO={pid:CUR,auto};renderClaude();}else if(!tabHeld()){CL_AUTO={pid:CUR,auto};setTab("claude");}}
+const claudeGo=resume=>clOpen(resume?"last":"new");
+function claudeTask(prompt,pid=CUR){if(pid!==CUR)return toast("Ви вже в іншій грі, тож завдання для ШІ не почато");clOpen({prompt});}  // release, hotfix, rebuild: a new Claude session with that request; pid: the game it was asked for
 function taskbar(){if(!ACRYLIC)return;const v=Object.values(ACT).filter(Boolean),wait=x=>x&&x.claude&&x.claude.state==="waiting",on=x=>x&&(x.live||wait(x));
  const a=on(ACT[CUR])?ACT[CUR]:v.find(wait)||v.find(x=>x.live);let m="none 0";
  if(a){const f=a.total?a.done/a.total:null;m=wait(a)?`paused ${f==null?1:f}`:f==null?"indeterminate 0":`normal ${f}`;}
@@ -1855,7 +1864,7 @@ const UPERR={offline:"Немає зв'язку з GitHub. Studio спробує 
 async function checkUpdate(btn){try{APPI=await busy(btn,()=>api("/api/app?check=1"));}catch(e){toast(e.message);return;}
  await loadApp();if(APPI.update)showUpdate();else if(APPI.update_error)showText("Не вдалося перевірити оновлення",UPERR[APPI.update_error]||APPI.update_error);else toast(`У вас найновіша версія ${APPI.version}`);}
 const NOSHELL=()=>`${APP} відкрилася в Edge, бо її власного вікна (studio\\shell\\bin\\StudioShell.exe) немає. Тому немає прозорості й прогресу на панелі завдань.\n\nЯк повернути: `+(APPI.installed?`встановіть ${APP} ще раз. Проєкти й налаштування лишаться.`:`закрийте ${APP}, у PowerShell виконайте\n  cd "${APPI.root}"; .\\setup.bat\nі запустіть ${APP} знову.`);
-async function updNow(btn){if(edDirty()){toast("Спершу збережіть або скасуйте зміни в рядку");return;}
+async function updNow(btn){if(tabHeld())return;
  const box=$("upd-st"),end=t=>{btn.disabled=false;box.textContent=t;};btn.disabled=true;
  try{let j=await api("/api/update",{});
   for(;;){if(j.error)return end(j.error);if(j.ready)break;box.textContent="Завантажую"+(j.share!=null?`: ${Math.floor(j.share*100)}%`:"…");await new Promise(r=>setTimeout(r,700));j=(await api("/api/app")).job||{error:"Оновлення перервалося"};}

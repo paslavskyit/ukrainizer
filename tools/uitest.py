@@ -89,6 +89,9 @@ def test(pg, d):
     typed('!'); pg.js('edSave(false,false)'); pg.wait('!edDirty()', 'збереження')
     with open(tr, encoding='utf-8') as f: assert json.load(f)['a'].count('\r\n') == 1, 'збереження лишає \\r\\n'
     assert os.path.isdir(os.path.join(d, 'studio_backup')), 'копія перекладу перед першою правкою'
+    typed('?'); pg.js("claudeTask('Запит')"); assert pg.js("TAB==='editor'&&!CL_AUTO"), 'незбережений рядок: завдання не лишається чекати іншої гри'
+    pg.key('Escape', 27); pg.js("claudeTask('Запит','Інша_UA')"); assert pg.js("TAB==='editor'&&!CL_AUTO"), 'завдання іншої гри не починається тут'
+    assert pg.js("(()=>{const b=document.createElement('button');b.textContent='<img src=x>';busy(b,()=>new Promise(()=>{}));return !b.querySelector('img')&&fmt('<img src=x>')==='0'})()"), 'чужий текст не стає розміткою'
 
     # draft: unsaved text survives a reload
     pg.js("edOpen('b')"); pg.wait("ED.row&&ED.row.id==='b'", 'рядок b'); typed(' чернетка')
@@ -194,6 +197,11 @@ def test(pg, d):
     open(gp, 'a', encoding='utf-8').write('ШІ дописав\n'); pg.js("glEdit([...document.querySelectorAll('#glbody tr.row td.act button')].map(b=>b.getAttribute('onclick').match(/'(.*)'/)[1]).pop())")
     g_ = open(gp, encoding='utf-8').read(); open(gp, 'w', encoding='utf-8').write(g_.replace('| Boss |', '| Boss! |'))
     pg.js("glSave(document.querySelector('#gl-ed .primary'),true)"); pg.wait("!$('gl-ed')&&$('glbody').textContent.includes('Boss!')", 'чужа зміна — не перезаписано, перечитано')
+    g_ = open(gp, encoding='utf-8').read(); open(gp, 'w', encoding='utf-8').write(g_.replace('| Boss! |', "| Devil's Den |")); pg.js('glLoad()'); pg.wait("$('glbody').textContent.includes('Devil')", 'апостроф')
+    pg.js("[...document.querySelectorAll('#glbody tr.row')].pop().querySelector('td.act button').click()"); pg.wait("$('gl-ed')", 'рядок відкрито'); pg.js("document.querySelectorAll('#gl-ed input')[1].value='Лігво'")
+    pg.js("setTab('overview');select('Інша_UA');glFind('x');(async()=>{await refreshDetails(true);window.calm=1})()"); pg.wait('window.calm', 'дані перечитано')
+    assert pg.js("TAB==='gloss'&&CUR==='T_UA'&&document.querySelectorAll('#gl-ed input')[1].value==='Лігво'"), 'набране в глосарії не губиться'
+    pg.js("glCancel();[...document.querySelectorAll('#glbody tr.row')].pop().querySelector('td.use button').click()"); pg.wait("TAB==='editor'&&$('edq')&&$('edq').value===\"Devil's Den\"", 'термін з апострофом: клік на «У грі»'); pg.js("setTab('gloss')"); pg.wait("$('glq')&&document.querySelector('#glbody tr.row')", 'назад')
     pg.js("$('glq').value='значення';$('glq').dispatchEvent(new Event('input'))"); pg.wait("document.querySelectorAll('#glbody tr.row').length===1", 'пошук')
     pg.js("glFind('Kill')"); pg.wait("TAB==='editor'&&$('edq')&&$('edq').value==='Kill'", 'клік на «У грі» — рядки в редакторі')
     pg.js("GL.q='';GL.kind='characters';setTab('gloss')"); pg.wait("$('glbody').textContent.includes('Персонажів ще немає')", 'персонажів ще немає')
@@ -221,6 +229,9 @@ def test(pg, d):
     for w in (1024, 1440):
         pg.size(w); time.sleep(0.2); pg.shot(f'share_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: «Спільна робота» без горизонтальної прокрутки'
     bad = json.loads(pg.js(A11Y)); assert not bad, f'спільна робота: {bad}'
+    put(os.path.join(sc, 'members', "bo'b.json"), {'name': 'Боб'}); pg.js("refreshDetails()"); pg.wait("$('sharecard')&&$('sharecard').querySelector('select')", 'учасник у списку')
+    pg.js("{const s=$('sharecard').querySelector('select');s.value='editor';s.dispatchEvent(new Event('change'))}"); pg.wait("$('toast').textContent==='Роль змінено'&&$('sharecard').querySelector('select').value==='editor'", 'роль змінено')
+    os.remove(os.path.join(sc, 'members', "bo'b.json"))
     # roles: a proposal waits for the coordinator in «Огляд»; two people's versions of one line show in the editor
     pg.js("setTab('overview')"); pg.wait("[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Запропонувати термін'))", 'кнопка пропозиції')
     pg.js("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Запропонувати термін')).click()"); pg.wait("$('m-prop').classList.contains('on')&&document.activeElement===$('pr-en')", 'вікно пропозиції')

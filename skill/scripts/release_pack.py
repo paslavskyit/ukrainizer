@@ -40,7 +40,9 @@ def ours(p, path):
     """Only files of the game and of the mod may go into an archive: its list of files and mod_dir may have come from another person."""
     g = p.get('game_path') or ''; la = os.environ.get('LOCALAPPDATA'); f = os.path.normcase(os.path.realpath(path))
     own = [g, str(p.get('mod_dir') or '')] + ([os.path.join(la, os.path.basename(os.path.normpath(g)))] if la and g else [])
-    return any(os.path.isabs(o) and f.startswith(os.path.normcase(os.path.realpath(o)).rstrip(os.sep) + os.sep) for o in own)
+    inside = lambda x, o: x.startswith(os.path.normcase(os.path.realpath(o)).rstrip(os.sep) + os.sep)
+    if la and inside(f, os.path.join(la, 'YiGeYe')): return False  # Studio's own settings and API keys, whatever mod_dir says
+    return any(os.path.isabs(o) and inside(f, o) and not (la and inside(os.path.normcase(os.path.realpath(la)) + os.sep, o)) for o in own)  # nor a folder that holds everybody's settings
 
 
 def crc(path):

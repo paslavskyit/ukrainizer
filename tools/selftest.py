@@ -449,10 +449,11 @@ class FakeAPI(BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(b)
     def do_POST(self):
         q = json.loads(self.rfile.read(int(self.headers['Content-Length']))); FakeAPI.bodies.append(q)
-        if FakeAPI.mode == 'broke': return self.out(402, {'error': 'Insufficient credits'})
+        if FakeAPI.mode == 'broke' or FakeAPI.mode == 'half' and q['messages'][-1]['content'].count('"n": ') == 1: return self.out(402, {'error': 'Insufficient credits'})
         if FakeAPI.mode == 'reasoning' and 'temperature' in q: return self.out(400, {'error': "Unsupported value: 'temperature'"})
         rows = [json.loads(x) for x in q['messages'][-1]['content'].split('# Перекласти\n')[1].split('\n\n# Увага')[0].splitlines()]
         ans = {str(r['n']): {'en': r['en'][:9], 'uk': 'Слово ' + r['en'][-1]} for r in rows} if len(rows) > 1 else {'1': 'Слово ' + rows[0]['en'][-1]}
+        if FakeAPI.mode == 'half': ans.pop('2')
         u = {'prompt_tokens': 1000, 'completion_tokens': 100, **({'cost': 0.25} if FakeAPI.mode == 'cost' else {})}
         self.out(200, {'choices': [{'message': {'content': json.dumps(ans)}}], 'usage': u}, [('x-ratelimit-remaining-tokens', '5000'), ('x-ratelimit-reset-requests', '2s')])
 with tempfile.TemporaryDirectory() as tmp:
@@ -475,6 +476,13 @@ with tempfile.TemporaryDirectory() as tmp:
     try: TL.translate(TL.Client('custom', 'm', url=url, key=''), rows, out, gl); assert False, '402'
     except TL.Budget as e: assert 'закінчилися гроші' in str(e), e
     assert TL.Client('custom', 'm', url=url, key='').price is None and TL.Client('anthropic', 'claude-haiku-5-5', key='k').price == (0.1, 0.5), 'ціни'
+    assert TL.Client('anthropic', 'claude-opus-5-6', key='k').price == (4, 20) and TL.PV.price('anthropic', 'claude-haiku-4-5-20251001') == (1, 5), 'ціни нових моделей і назв із датою'
+    try: TL.Client('custom', 'm', url=url, key='', budget_usd=1); assert False, 'ліміт у доларах без ціни'
+    except SystemExit as e: assert 'невідома' in str(e), e
+    FakeAPI.mode = 'half'; os.remove(TL.usage_path(tmp))  # the portion is paid for, then the money ends on a line that is asked again
+    try: TL.translate(TL.Client('custom', 'm', url=url, key='', price=(1.0, 10.0)), rows[:3], out, gl, work=tmp); assert False, '402 посеред порції'
+    except TL.Budget: pass
+    x = [json.loads(l) for l in open(TL.usage_path(tmp), encoding='utf-8')]; assert [r['id'] for r in get(out)] == ['r0'] and sum(r['usd'] for r in x) == 0.002, ('оплачене збережено й пораховано', get(out), x)
     try: TL.Client('openai', 'm', key=''); assert False, 'без ключа'
     except SystemExit as e: assert 'Немає ключа OpenAI' in str(e), e
     srv.shutdown(); srv.server_close()
@@ -699,7 +707,7 @@ with tempfile.TemporaryDirectory() as w:
     assert r['id'] == 'G2_UA' and r['same'] == ['G_UA'] and S.load_project('G2_UA')['uid'] == uid and S.kin(S.load_project('G_UA'))['twins'][0]['id'] == 'G2_UA', ('відновлено копією', r)
     z = S.export_project({'id': 'G_UA', 'show': False})['path']; assert S.project_zip(z)['same'] == ['G2_UA', 'G_UA'] or sorted(S.project_zip(z)['same']) == ['G2_UA', 'G_UA'], 'архів знає, що це той самий переклад'
     # scripts from the shared folder: every changed one waits to be looked at, and rules.py is not executed by the merge
-    A2 = os.path.join(w, 'C', 'G_UA'); os.makedirs(A2); who('Гість'); S.HOME = os.path.join(w, 'C'); put(os.path.join(A2, S.PL.LOCAL), {'share': sc}); SH.sync(A2); S.SHARE.clear(); ran = os.path.join(w, 'ran')
+    A2 = os.path.join(w, 'C', 'G_UA'); os.makedirs(A2); who('Гість'); S.HOME = os.path.join(w, 'C'); put(os.path.join(A2, S.PL.LOCAL), {'share': sc}); SH.sync(A2); assert get(os.path.join(A2, SH.CODE_NEW)) == ['tools/build.py']; S.code_trust({'id': 'G_UA'}); S.SHARE.clear(); ran = os.path.join(w, 'ran')
     open(os.path.join(sc, 'build.py'), 'w').write('print(2)'); open(os.path.join(sc, 'rules.py'), 'w').write(f'open({ran!r}, "w").close(); RULES = []'); put(os.path.join(sc, 'project.json'), {**get(os.path.join(sc, 'project.json')), 'build': 'build.py'})
     s = S.share_run('G_UA'); assert get(os.path.join(A2, SH.CODE_NEW)) == ['build.py', 'project.json', 'rules.py'] and s['merge'] and 'rules.py' in s['merge_error'] and not os.path.exists(ran), ('чужий код не запускається', s)
     S.code_trust({'id': 'G_UA'}); s = S.share_run('G_UA'); assert os.path.exists(ran) and not s['merge'] and not s['merge_error'], ('після перегляду переклад перебудовано', s)
@@ -905,6 +913,100 @@ with tempfile.TemporaryDirectory() as w:
         assert [(m['kind'], m['plan'], m['pct'], m['budget_usd']) for m in get(CE.QUOTA_FILE)['measurements']] == [('session', 'max', 50.0, 100.0)], 'один вимір; 2% — замало'
         put(os.path.join(w, 'limits.json'), {'t': now, 'plan': 'max', 'hours': {'used': .5, 'resets': now - 5}}); assert CE.live() == {}, 'вікно вже почалося заново'
     finally: WH.APPDATA, CE.QUOTA_FILE, CE.spend_between, sys.argv = keep
+
+# the shared folder: nothing of yours is lost to a colleague with the same name, a tidied folder, an unreadable one or a closed Studio
+with tempfile.TemporaryDirectory() as w:
+    SH = S.SH; keep = S.HOME, S.PL.APPDATA; S.PL.APPDATA = os.path.join(w, 'app'); cloud = os.path.join(w, 'cloud'); sc = os.path.join(cloud, 'Z_UA'); A, B = os.path.join(w, 'A', 'Z_UA'), os.path.join(w, 'B', 'Z_UA')
+    try:
+        for x in (cloud, B, os.path.join(A, 'out')): os.makedirs(x)
+        put(os.path.join(A, 'project.json'), {'format': 1, 'title': 'Z', 'uid': 'AAAA-AAAA'}); put(os.path.join(A, 'units.json'), [{'key': k, 'en': k.upper()} for k in 'ab']); put(os.path.join(A, 'translation_uk.json'), {'a': 'а', 'b': 'б'})
+        put(os.path.join(A, 'out', 'b01.json'), [{'id': 'a', 'uk': 'а'}, {'id': 'b', 'uk': 'б'}]); SH.create(A, cloud); SH.sync(A); put(os.path.join(B, S.PL.LOCAL), {'share': sc}); SH.sync(B)
+        mine = 'edits/' + S.PL.me()['id'] + '.jsonl'; ids = lambda d: sorted(x['id'] for x in S.PL.journal(d))  # both computers have the same user name
+        S.PL.add_edits(A, [{'id': 'a', 'new': '1'}]); S.PL.add_edits(B, [{'id': 'b', 'new': '2'}]); SH.sync(A); r = SH.sync(B); SH.sync(A)
+        assert ids(A) == ids(B) == ids(sc) == ['a', 'b'] and r['needs_merge'], ('однакове ім\'я: правки обох лишаються', ids(A), ids(B), ids(sc))
+        assert not any(SH.sync(x)[k] for x in (A, B) for k in ('pulled', 'pushed', 'removed', 'errors')), 'і далі тиша'
+        cp = SH.copy  # an edit saved while its file is on the way
+        def late(src, dst):
+            cp(src, dst)
+            if src.endswith('.jsonl') and src.startswith(A): SH.copy = cp; S.PL.add_edits(A, [{'id': 'late', 'new': '3'}])
+        S.PL.add_edits(A, [{'id': 'c', 'new': '3'}]); SH.copy = late
+        try: SH.sync(A)
+        finally: SH.copy = cp
+        SH.sync(A); assert 'late' in ids(sc), 'правка під час синхронізації дійде наступного разу'
+        os.remove(os.path.join(sc, *mine.split('/'))); os.remove(os.path.join(sc, 'units.json')); os.remove(os.path.join(sc, 'out', 'b01.json')); SH.sync(A)
+        assert ids(A) == ids(sc) and 'late' in ids(sc) and os.path.exists(os.path.join(sc, 'units.json')), 'своє повертається у спільну теку'
+        assert not os.path.exists(os.path.join(A, 'out', 'b01.json')) and os.path.exists(os.path.join(A, 'studio_backup', 'removed', 'out', 'b01.json')), 'забрана частина — у копії'
+        put(os.path.join(A, 'out', 'b01.json'), [{'id': 'a', 'uk': 'а'}, {'id': 'b', 'uk': 'б'}]); SH.sync(A); sd = os.scandir
+        def shut(p='.'):
+            if str(p).startswith(sc) and str(p).endswith('out'): raise PermissionError(13, 'хмара не відповідає', str(p))
+            return sd(p)
+        os.scandir = shut
+        try: SH.sync(A); assert False, 'теку не прочитано, а синхронізація пішла далі'
+        except PermissionError: pass
+        finally: os.scandir = sd
+        assert os.path.exists(os.path.join(A, 'out', 'b01.json')), 'непрочитана тека — не видалені файли'
+        # Studio closed between the sync and the merge; scripts of another person in any spelling
+        S.HOME = os.path.join(w, 'A'); S.SHARE.clear(); S.share_run('Z_UA'); assert not os.path.exists(os.path.join(A, SH.MERGE_WAIT)), 'перебудовано'
+        put(os.path.join(sc, 'edits', 'olena.jsonl'), {'id': 'a', 'ts': 9e9, 'new': 'Олени', 'by': 'Олена'}); SH.sync(A); S.SHARE.clear(); s = S.share_run('Z_UA')
+        assert get(os.path.join(A, 'translation_uk.json'))['a'] == 'Олени' and not s['merge'] and not s['merge_error'], ('відкладену перебудову не забуто', s)
+        put(os.path.join(sc, 'edits', 'olena.jsonl'), {'id': 'a', 'ts': 9e9, 'new': 'Нове', 'by': 'Олена'}); open(os.path.join(sc, 'Rules.py'), 'w').write('RULES = []'); s = S.share_run('Z_UA')
+        assert s['merge'] and 'rules.py' in s['merge_error'] and get(os.path.join(A, SH.CODE_NEW)) == ['Rules.py'], ('Rules.py теж чекає', s)
+        S.code_trust({'id': 'Z_UA'}); put(os.path.join(A, S.RECEIVED), {})
+        try: S.local_merge({'id': 'Z_UA'}); assert False, 'отриманий rules.py запущено без перегляду'
+        except ValueError as e: assert 'rules.py' in str(e), e
+        S._picked.add(os.path.normcase(os.path.abspath(sc))); S.HOME = os.path.join(w, 'B2'); os.makedirs(S.HOME)
+        try: S.share_join({'path': sc}); assert False, 'приєднався з чужим ім\'ям'
+        except ValueError as e: assert 'Впишіть своє ім' in str(e), e
+        S.me_set({'name': S.PL.me()['name']}); assert S.share_join({'path': sc})['same'], 'свій другий комп\'ютер — можна'
+    finally: S.HOME, S.PL.APPDATA = keep
+
+# one bad file or two clicks at once
+with tempfile.TemporaryDirectory() as w:
+    import http.client, zipfile
+    import make_game as MG
+    keep = S.HOME, WH.APPDATA, S.claude_busy; S.HOME = WH.APPDATA = w; S.claude_busy = lambda p: False; d, g = MG.make(w); pj = os.path.join(d, 'project.json'); txt = open(pj, encoding='utf-8').read()
+    try:
+        bad = txt.rstrip().rstrip('}') + ',}'; open(pj, 'w', encoding='utf-8').write(bad); S.load_project('B_UA')
+        try: S.game_set({'id': 'B_UA', 'title': 'Нова'}); assert False, 'назву записано поверх пошкодженого файлу'
+        except ValueError as e: assert 'не читається' in str(e), e
+        assert open(pj, encoding='utf-8').read() == bad, 'пошкоджений project.json лишається як є'
+        open(pj, 'w', encoding='utf-8').write(txt); z = os.path.join(d, 'release', 'Bad_Ukrainian_v0.1.zip')
+        with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as o: o.writestr('a.txt', 'текст ' * 3000)
+        b = bytearray(open(z, 'rb').read()); i = b.index(b'a.txt') + 5; b[i:i + 12] = b'\xff' * 12; open(z, 'wb').write(b); S._cache.clear()
+        assert S.summary('B_UA') and [x['ok'] for x in S.release_info(S.load_project('B_UA'))['packages'] if x['name'].startswith('Bad')] == [False], 'пошкоджений архів не ховає ігор'
+        os.remove(z)
+        S.PL.add_edits(d, [{'id': k, 'old': '', 'new': 'x', 'kind': 'suggest'} for k in 'ab']); S.PL.add_edits(d, [{'id': 'a', 'kind': 'reject', 'ref': S.PL.suggestions(d)['a'][0]['ref']}])
+        assert list(S.PL.suggestions(d)) == ['b'], 'відповідь закриває лише свою пропозицію'
+        ran, br = [], S.build_run; S.build_run = lambda p, b, cmd: ran.append(1)
+        try:
+            S.BUILDS.clear(); mi = S.mod_info; S.mod_info = lambda p: (time.sleep(.05), mi(p))[1]; ts = [threading.Thread(target=S.build_start, args=({'id': 'B_UA'},)) for _ in range(4)]
+            for t in ts: t.start()
+            for t in ts: t.join()
+        finally: S.build_run, S.mod_info = br, mi; S.BUILDS.clear()
+        assert len(ran) == 1, ('чотири натискання — одна збірка', len(ran))
+        put(os.path.join(d, 'status.json'), {'stage': 'recon', 'done': '<img src=x>', 'total': '9'}); a = S.activity('B_UA')[0]; assert a['stage'] == 'recon' and a['done'] is None and a['total'] is None, ('у status.json — лише числа', a)
+        la = os.environ['LOCALAPPDATA']; os.environ['LOCALAPPDATA'] = w; os.makedirs(os.path.join(w, 'YiGeYe'))
+        try:
+            for m, ok in (('YiGeYe', False), ('', False), ('Mods', True)): assert S.PK.ours({'mod_dir': os.path.join(w, m)}, os.path.join(w, m or 'YiGeYe', 'x.json')) == ok, ('mod_dir з чужого project.json', m)
+        finally: os.environ['LOCALAPPDATA'] = la
+        srv = S.ThreadingHTTPServer(('127.0.0.1', 0), S.H); threading.Thread(target=srv.serve_forever, daemon=True).start()
+        for host, code in (('evil.example', 403), ('127.0.0.1', 200)):
+            c = http.client.HTTPConnection('127.0.0.1', srv.server_port, timeout=10); c.request('GET', '/', headers={'Host': f'{host}:{srv.server_port}'}); r = c.getresponse(); t = r.read().decode('utf-8'); c.close()
+            assert r.status == code and (S.TOKEN in t) == (code == 200), ('сторінка з токеном — лише на свою адресу', host, r.status)
+        srv.shutdown(); srv.server_close()
+    finally: S.HOME, WH.APPDATA, S.claude_busy = keep
+rows = [{'en': e, 'uk': u} for e, u in (('The Iron Sword', 'Залізний меч'), ('Swordfish', 'Меч-риба'), (None, ''), ('Two swords\nof iron', 'Дві шаблі'), ('sword sword', ''))]
+assert S.term_use(rows, *S.one_text(rows), ['Sword', 'меч'], False) == {'n': 3, 'miss': 1}, 'рядки з терміном'
+
+# pipeline.py: an older project's list, number ids, a second division
+with tempfile.TemporaryDirectory() as d:
+    J = lambda *x: os.path.join(d, *x); put(J('units.json'), [{'key': k, 'en': f'He is number {k}'} for k in '1234']); put(J('translation_uk.json'), [{'id': '4', 'uk': 'чотири'}]); os.makedirs(J('out')); put(J('out', 'b01.json'), [{'id': 1, 'uk': 'один'}])
+    pipe('batches', d, '1', '--missing', '--no-memory', '--by', 'claude'); assert [x['id'] for x in get(J('batches', 'b02.json'))] == ['2', '3'], 'перекладене в списку не перекладати знову'
+    pipe('merge', d); assert get(J('translation_uk.json')) == {'1': 'один', '4': 'чотири'}, get(J('translation_uk.json'))
+    pipe('split', d, 'review', '4'); os.makedirs(J('review_out'), exist_ok=True); put(J('review_out', 'review1.json'), [{'id': '1', 'uk': 'Один'}]); pipe('split', d, 'review', '2')
+    assert sorted(os.listdir(J('review'))) == ['review2.json', 'review3.json'], ('новий поділ: старих частин немає, готовий номер не зайнято', os.listdir(J('review')))
+    pipe('merge', d); assert get(J('translation_uk.json'))['1'] == 'Один', 'правки старого поділу лишаються'
+    pipe('split', d, 'gender', '2', '--min-words', '50'); assert os.listdir(J('gender')) == [] if os.path.isdir(J('gender')) else True, 'порожніх частин немає'
 
 assert R.next_version('1.9') == '1.10' and R.next_major('1.3') == '2.0', 'номери версій'
 assert [v for v, _ in S.changelog_sections('## 0.2.0 — x\n- b\n\n## 0.1.0 — y\n')] == ['0.2.0', '0.1.0'], 'CHANGELOG.md'

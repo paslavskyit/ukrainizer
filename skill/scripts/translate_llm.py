@@ -184,6 +184,8 @@ class Client:
         self.tin = self.tokens = self.seconds = self.wh = self.usd = 0  # tokens of requests and of answers, time, energy, dollars
         self.price = PV.price(provider, model, price); self.limits = {}
         self.budget_usd, self.budget_tokens = budget_usd, budget_tokens  # what this run may spend; None: no limit
+        if budget_usd is not None and not self.price and provider != 'openrouter':  # OpenRouter says itself what an answer cost
+            sys.exit(f'Ціна моделі «{model}» невідома, тож ліміт у доларах не спрацює. Впишіть ціну в налаштуваннях ЇҐЄ Studio (--price-in, --price-out) або поставте ліміт у токенах')
         self.headers = {'Content-Type': 'application/json', 'User-Agent': 'translate-llm'}
         self.key = (key if key is not None else os.environ.get(env, '') if env else '').strip()
         if PV.needs_key(provider) and not self.key: sys.exit(f'Немає ключа {c["title"]}: задайте змінну середовища {env} або додайте ключ у Studio')
@@ -363,16 +365,18 @@ def translate(cl, rows, out, gl, size=20, refs=('pl', 'cs'), limit=0, work=None)
     for i in range(0, len(todo), size):
         part = todo[i:i + size]; at = rows.index(part[0]); t = time.time()
         before = [(x['en'], done[str(x['id'])]) for x in rows[max(0, at - 3):at] if str(x['id']) in done]
-        got = parse(cl.ask(request(part, gl, before, refs), [str(n) for n in range(1, len(part) + 1)]), part)
         again = miss = good = 0
-        for n, x in enumerate(part, 1):
-            uk, pr = checked(x, got.get(n))
-            if pr and miss < 5:  # five broken lines in a row: the rest of the portion is not worth heating the card for
-                again += 1; uk, pr = one(cl, x, gl, before, refs); miss = miss + 1 if pr else 0
-            if pr: failed.append((x['id'], pr))
-            else: done[str(x['id'])] = uk; good += 1
-        store()
-        if work: log_usage(cl, work, 'batch', [x for x in part if str(x['id']) in done])
+        try:
+            got = parse(cl.ask(request(part, gl, before, refs), [str(n) for n in range(1, len(part) + 1)]), part)
+            for n, x in enumerate(part, 1):
+                uk, pr = checked(x, got.get(n))
+                if pr and miss < 5:  # five broken lines in a row: the rest of the portion is not worth heating the card for
+                    again += 1; uk, pr = one(cl, x, gl, before, refs); miss = miss + 1 if pr else 0
+                if pr: failed.append((x['id'], pr))
+                else: done[str(x['id'])] = uk; good += 1
+        finally:  # also when a limit, the network or the key stops it half-way: what is paid for stays and is counted
+            if work: log_usage(cl, work, 'batch', [x for x in part if str(x['id']) in done])
+            if good: store()
         barren = 0 if good or len(part) < 5 else barren + 1
         if barren == 2: raise Trouble('Модель двічі поспіль не дала жодного придатного рядка. Оберіть іншу модель або перезапустіть Ollama')
         print(f'{name}: {min(i + size, len(todo))}/{len(todo)}, {time.time() - t:.0f} с' + (f', повторно {again}' if again else ''), flush=True)

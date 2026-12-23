@@ -317,15 +317,15 @@ def journal(work, every=False):
     return rows
 
 
-def ref(x): return f'{x["who"]}:{x["ts"]}'  # one suggestion, for an editor's answer
+def ref(x): return f'{x["who"]}:{x["ts"]}'  # with the line's id: one suggestion, for an editor's answer (lines saved together share ts)
 
 
 def suggestions(work):
     """Suggested edits nobody has answered yet: {key: [row]} (row as in journal(), with "ref")."""
-    rows = journal(work, every=True); done = {x.get('accepted') or x.get('ref') for x in rows if x.get('accepted') or x.get('kind') == 'reject'}
+    rows = journal(work, every=True); done = {(x['id'], x.get('accepted') or x.get('ref')) for x in rows if x.get('accepted') or x.get('kind') == 'reject'}
     out = {}
     for x in rows:
-        if x.get('kind') == 'suggest' and ref(x) not in done: out.setdefault(x['id'], []).append({**x, 'ref': ref(x)})
+        if x.get('kind') == 'suggest' and (x['id'], ref(x)) not in done: out.setdefault(x['id'], []).append({**x, 'ref': ref(x)})
     return out
 
 
@@ -354,9 +354,19 @@ def share(units, by, pattern):
     return [u for u, t in zip(units, talk) if t], [u for u, t in zip(units, talk) if not t]
 
 
+def nat(p):
+    """Sort key: natural order of file names (proof2 before proof10)."""
+    return [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', os.path.basename(p))]
+
+
+def load_tr(p):
+    """translation_uk.json as {key: text}; older projects keep it as a list of {id | key, uk}."""
+    x = load(p, {}) or {}
+    return x if isinstance(x, dict) else {str(r.get('id', r.get('key'))): r.get('uk') or '' for r in x if isinstance(r, dict)}
+
+
 def review_files(work):
-    """Reviewer outputs in stage order; inside a folder files go in natural order (proof2 before proof10)."""
-    nat = lambda p: [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', os.path.basename(p))]
+    """Reviewer outputs in stage order; inside a folder files go in natural order."""
     out = []
     for d in REVIEW_DIRS:
         out += sorted(glob.glob(os.path.join(work, d, '*.json')), key=nat)
@@ -433,7 +443,7 @@ def main():
         by = opt('--by') or passport(work).get('translator') or 'claude'; pattern = opt('--spoken') or passport(work).get('spoken')
         if by not in ('claude', 'mixed', 'local'): sys.exit(f'--by {by}: є claude, mixed, local')
         missing = flag('--missing'); use_mem = not flag('--no-memory'); n = int(sys.argv[3]); auto, todo = {}, []
-        have = {k for k, v in (load(TR, {}) or {}).items() if str(v).strip()} if missing else set()
+        have = {k for k, v in load_tr(TR).items() if str(v).strip()} if missing else set()
         outs = glob.glob(os.path.join(work, 'out', 'b*.json'))
         if missing: have |= {str(x['id']) for p in outs for x in load(p) or [] if str(x.get('uk') or '').strip()}
         import units as UN; many = UN.senses(units)
@@ -467,13 +477,14 @@ def main():
         tr.update(load(os.path.join(work, 'mem.json'), {}))  # common UI labels; everything below wins over them
         tr.update(load(os.path.join(work, 'imported_uk.json'), {}))  # someone else's translation is the base, translators fill the gaps
         for p in sorted(glob.glob(os.path.join(work, 'out', 'b*.json'))):
-            for x in load(p): tr[x['id']] = x['uk']
+            for x in load(p): tr[str(x['id'])] = x['uk']
         en = {u['key']: u['en'] for u in units}
         rv, _ = apply_reviews(tr, en, review_files(work), quiet=True)  # editors / proofreaders / gender checkers survive a re-merge
+        rs = rules(work)
         for k in tr:
-            for rx, rep in rules(work): tr[k] = rx.sub(rep, tr[k])
+            for rx, rep in rs: tr[k] = rx.sub(rep, tr[k])
         tr.update(overrides(work))  # manual / Studio fixes survive a re-merge and win over everything
-        old = load(TR, {}); old = old if isinstance(old, dict) else {}
+        old = load_tr(TR)
         kept = [u['key'] for u in units if not str(tr.get(u['key']) or '').strip() and str(old.get(u['key']) or '').strip()]
         for k in kept: tr[k] = old[k]  # translated some other way: no part has this line, so a merge must not lose it
         if kept: print('kept from the old translation_uk.json (in no part):', len(kept), kept[:8])
@@ -486,15 +497,15 @@ def main():
         print('translated', len(tr), 'of', len(units), '| missing', len(miss), miss[:15], '| reviewer edits re-applied', rv)
     elif cmd == 'apply':
         rev = opt('--reviews'); bk = opt('--backup'); tr = load(TR); en = {u['key']: u['en'] for u in units}
+        if not isinstance(tr, dict): sys.exit('translation_uk.json старого формату (список): спершу pipeline.py merge')
         if bk: shutil.copyfile(TR, TR.replace('.json', f'.{bk}.json'))
-        nat = lambda p: [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', os.path.basename(p))]
         applied, rejected = apply_reviews(tr, en, sorted(glob.glob(os.path.join(work, rev)), key=nat) if rev else [])
         if rev and not any(os.path.normpath(rev).startswith(d) for d in REVIEW_DIRS):
             print(f'WARNING: {rev} is not in {"/".join(REVIEW_DIRS)} — a later merge will not re-apply these edits')
-        ruled = 0
+        ruled = 0; rs = rules(work)
         for k in tr:
             nv = tr[k]
-            for rx, rep in rules(work): nv = rx.sub(rep, nv)
+            for rx, rep in rs: nv = rx.sub(rep, nv)
             if nv != tr[k]: tr[k] = nv; ruled += 1
         ov = overrides(work)  # last, so a rule never rewrites a manual fix
         for k, v in ov.items():
@@ -503,12 +514,12 @@ def main():
         save(TR, tr); write_qa(work, units, tr)
         print('reviews applied', applied, '| rejected', rejected, '| overrides', len(ov), '| rule changes', ruled)
     elif cmd == 'qa':
-        write_qa(work, units, load(TR)); print('qa.json written')
+        write_qa(work, units, load_tr(TR)); print('qa.json written')
     elif cmd == 'split':
         pre, n = sys.argv[3], int(sys.argv[4])
         fields = opt('--fields'); minw = int(opt('--min-words', '0')); gend = flag('--gendered')
         fields = fields and fields.split(',')
-        tr = load(TR); auto = load(os.path.join(work, 'auto.json'), {}); import units as UN; many = UN.senses(units)
+        tr = load_tr(TR); auto = load(os.path.join(work, 'auto.json'), {}); import units as UN; many = UN.senses(units)
         items = []
         for u in units:
             if u['key'] in auto or len(u['en'].split()) < minw: continue
@@ -516,11 +527,15 @@ def main():
             if gend and not any(gendered(row[f]) for f in ('uk',) + rf): continue
             if not fields and not gend: row = {'id': row['id'], 'en': row['en'], **main_ref(u), **UN.context(u, many), 'uk': row['uk']}
             items.append({f: row[f] for f in fields or row if f in row})
-        for i, b in enumerate(chunks(items, n), 1):
+        # an old division goes away; new parts never take the number of a finished one: its edits stay and merge re-applies them
+        for p in glob.glob(os.path.join(work, pre, pre + '*')): os.remove(p)
+        used = max([int(m[1]) for p in glob.glob(os.path.join(work, pre + '_out', '*.json')) if (m := re.fullmatch(re.escape(pre) + r'(\d+)\.json', os.path.basename(p)))], default=0)
+        for i, b in enumerate([b for b in chunks(items, n) if b], used + 1):
             save_rows(os.path.join(work, pre, f'{pre}{i}.json'), b)
             if pre == 'proof':  # the proofreader starts from a ready report instead of checking every word anew
                 with open(os.path.join(work, pre, f'{pre}{i}.report.txt'), 'w', encoding='utf-8') as f: f.write(lint(work, b) + '\n')
             print(f'{pre}{i}', len(b), 'lines', b[0]['id'], '->', b[-1]['id'])
+        if not items: print('no such lines: nothing to split')
         os.makedirs(os.path.join(work, pre + '_out'), exist_ok=True)
     else:
         print(__doc__)

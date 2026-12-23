@@ -7,7 +7,7 @@
 Keys are read from the environment variable of each provider (ЇҐЄ Studio passes them from its encrypted store).
 Prices are dollars per million tokens: Anthropic's are known here, OpenRouter tells its own, for the rest type them in Studio.
 """
-import json, os, sys, urllib.error, urllib.request
+import json, os, re, sys, urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path: sys.path.insert(0, HERE)  # python -I does not add the script's folder
@@ -42,14 +42,13 @@ CATALOG = {
                'note': 'Будь-яка адреса з /chat/completions: vLLM, llama.cpp, Together, Fireworks тощо. Ключ — якщо сервер його просить.'},
 }
 
-# Anthropic's own prices, $ per million tokens: input, output (platform.claude.com/docs pricing, checked 2026-11-03)
+# Anthropic's own prices, $ per million tokens: input, output (platform.claude.com/docs pricing, checked 2026-12-23)
 PRICES = {
     'claude-fable-5-2': (8, 40), 'claude-fable-5-1': (10, 50), 'claude-fable-5': (10, 50),
-    'claude-opus-5-5': (4, 20), 'claude-opus-5': (5, 25), 'claude-opus-4-8': (5, 25), 'claude-opus-4-7': (5, 25), 'claude-opus-4-6': (5, 25),
-    'claude-sonnet-5-5': (2, 10), 'claude-sonnet-5': (2, 10), 'claude-sonnet-4-6': (3, 15),
+    'claude-opus-5-6': (4, 20), 'claude-opus-5-5': (4, 20), 'claude-opus-5': (5, 25), 'claude-opus-4-8': (5, 25), 'claude-opus-4-7': (5, 25), 'claude-opus-4-6': (5, 25), 'claude-opus-4-5': (5, 25),
+    'claude-sonnet-5-6': (2, 10), 'claude-sonnet-5-5': (2, 10), 'claude-sonnet-5': (2, 10), 'claude-sonnet-4-6': (3, 15),
     'claude-haiku-5-5': (0.1, 0.5), 'claude-haiku-4-5': (1, 5),
 }
-ANTHROPIC_MODELS = list(PRICES)
 
 
 def by_name(by):
@@ -65,7 +64,7 @@ def price(name, model, own=None, listed=None):
     """(input, output) $ per million tokens, or None when not known. own: what the user typed; listed: the provider's own list."""
     if own and own[0] is not None and own[1] is not None: return float(own[0]), float(own[1])
     if CATALOG.get(name, {}).get('kind') == 'local': return 0.0, 0.0
-    if name == 'anthropic' and model in PRICES: return PRICES[model]
+    if name == 'anthropic' and (m := re.sub(r'-\d{8}$', '', str(model))) in PRICES: return PRICES[m]  # claude-haiku-4-5-20251001
     if listed and model in listed: return tuple(listed[model])
     return None
 

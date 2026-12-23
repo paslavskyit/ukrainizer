@@ -1,0 +1,32 @@
+# Кожен пуш у main: копії, встановлені через git, оновлюються просто звідси, без тегу й інсталятора.
+name: Test
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: test
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: '3.14'}
+      - name: venv_uk
+        shell: bash
+        run: |
+          python -m venv venv_uk
+          venv_uk/Scripts/python -m pip install --disable-pip-version-check -q -r requirements.txt
+          venv_uk/Scripts/python -m pip uninstall --disable-pip-version-check -y -q pymorphy3-dicts-ru
+      - name: selftest
+        shell: bash
+        run: venv_uk/Scripts/python -I tools/selftest.py
+      - name: uitest
+        shell: bash
+        run: venv_uk/Scripts/python -I tools/uitest.py

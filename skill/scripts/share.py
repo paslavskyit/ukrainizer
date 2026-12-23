@@ -11,6 +11,8 @@ Who writes what (owner()):
   a part's output (out/b03.json, review_out/review2.json, ...) — whoever holds the part's claim, else the coordinator;
   everything else (project.json, units.json, glossary.md, batches/, tools/, translation_uk.json ...) — the coordinator
   (members.json in the shared folder). A file you changed that is not yours stays on your computer and is reported («kept»).
+A journal two computers wrote (two people with one name, or your laptop and desktop) keeps the lines of both. What is gone from
+the shared folder is not lost here: your own files go back there, a part that was taken away moves to studio_backup/removed/.
 translation_uk.json is rebuilt by everybody: after a pull that brought new parts or edits, run `pipeline.py merge` (needs_merge).
 local.json of the project says where its shared folder is: {"share": "<cloud folder>/<Name>_UA"}; share_state.json (local,
 never shared) remembers both sides after the last sync, so a change is known to be yours or theirs.
@@ -23,6 +25,7 @@ import pipeline as PL  # noqa: E402
 # ---- what may leave a project at all: «Передати проєкт» (ЇҐЄ Studio) and the shared folder use the same filter
 EXPORT_MARK = 'studio_export.json'
 CODE_NEW = 'code_new.json'  # scripts that came changed from the shared folder and nobody has looked at yet: Studio does not run them
+MERGE_WAIT = 'share_merge.json'  # parts or edits came from the shared folder and translation_uk.json is not rebuilt yet
 BUILT, BUILD_LOG = 'built.json', 'build_log.txt'  # when the mod in the game of this computer was built, and what the script said
 NOTES = 'hotfix_notes.json'  # «Що нового» of the next version while it is being written in ЇҐЄ Studio
 RECEIVED = 'received.json'  # in a received / joined project until Claude has looked it over
@@ -33,9 +36,10 @@ EXPORT_EXT = {'.json', '.jsonl', '.md', '.txt', '.csv', '.tsv', '.po', '.xml', '
               '.png', '.jpg', '.jpeg', '.webp', '.avif', '.svg', '.ttf', '.otf', '.ufont', '.fnt', '.locres'}
 EXPORT_SKIP = {'extract', 'venv', 'bin', 'dl', 'build', 'legacy', 'dec', 'verify', 'verify2', 'studio_backup', '__pycache__',
                'node_modules', 'fonts_stage', 'import'}  # game files, programs, copies: the other side makes them anew
-EXPORT_LOCAL = {PL.LOCAL, 'llm_log.txt', 'studio_brief.md', 'studio_hooks.json', 'claude_status.json', 'claude.md', 'claude.local.md', RECEIVED, CODE_NEW, BUILT, BUILD_LOG, EXPORT_MARK}
+EXPORT_LOCAL = {PL.LOCAL, 'llm_log.txt', 'studio_brief.md', 'studio_hooks.json', 'claude_status.json', 'claude.md', 'claude.local.md', RECEIVED, CODE_NEW, MERGE_WAIT, BUILT, BUILD_LOG, EXPORT_MARK}
 SHARE_LOCAL = EXPORT_LOCAL | {STATE, NOTES, 'session.json', 'status.json', 'llm_usage.jsonl', 'qa.json'}  # one person's session, progress, old spending
 OUTPUTS = {'out', 'review_out', 'proof_out', 'gender_out'}
+PARTS = OUTPUTS | {'batches', 'review', 'proof', 'gender'}  # files that come and go: a new division takes the old parts away
 MERGE_IN = OUTPUTS | {PL.EDITS}  # folders whose news make translation_uk.json worth rebuilding
 MERGE_FILES = {'translation_uk.json', 'overrides.json', 'imported_uk.json', 'auto.json', 'mem.json', 'rules.py'}
 CONFLICT = re.compile(r' \(\d+\)(\.[^.]+)?$|conflicted copy|\.tmp$', re.I)  # copies a cloud program makes when two sides wrote at once
@@ -60,7 +64,8 @@ def walk(root, limit=60 << 20, keep=None):
     """{rel: (size, mtime_ns)} of the files that travel (keep: another filter, e.g. portable for a backup); [cloud conflict copies]."""
     keep = keep or shared
     out, odd = {}, []
-    for base, dirs, names in os.walk(root):
+    def stop(e): raise e  # a folder that cannot be read must not look like deleted files
+    for base, dirs, names in os.walk(root, onerror=stop):
         rel = os.path.relpath(base, root).replace('\\', '/'); rel = '' if rel == '.' else rel + '/'
         dirs[:] = [x for x in dirs if portable(f'{rel}{x}/x.json')]
         for x in names:
@@ -68,7 +73,7 @@ def walk(root, limit=60 << 20, keep=None):
             if CONFLICT.search(x) and not x.endswith('.tmp') and portable(rel + x): odd.append(rel + x)
             if not keep(rel + x) or os.path.islink(f): continue
             try: s = os.stat(f)
-            except OSError: continue
+            except FileNotFoundError: continue
             if s.st_size <= limit: out[rel + x] = (s.st_size, s.st_mtime_ns)
     return out, odd
 
@@ -90,6 +95,24 @@ def copy(src, dst):
     os.remove(tmp); raise OSError(f'{dst} зайнятий іншою програмою')
 
 
+def union(src, dst):
+    """Append to a journal the lines only the other copy of it has. -> were there any"""
+    with open(dst, 'rb') as f: b = f.read()
+    with open(src, 'rb') as f: new = f.read().splitlines()
+    have = set(b.splitlines()); new = [x for x in new if x.strip() and x not in have]
+    if new:
+        with open(dst, 'ab') as f: f.write((b'' if not b or b.endswith(b'\n') else b'\n') + b'\n'.join(new) + b'\n')
+    return bool(new)
+
+
+def inner(rel):
+    """Folders and name of a file; older projects keep the pipeline in work/."""
+    x = rel.split('/'); return x[1:] if x[0] == 'work' and len(x) > 1 else x
+
+
+def merges(rel): return rel.split('/')[-1] in MERGE_FILES or any(x in MERGE_IN for x in rel.split('/')[:-1])
+
+
 def folder(d):
     """The shared folder of a project, or ''."""
     return str(PL.soft(os.path.join(d, PL.LOCAL)).get('share') or '')
@@ -107,7 +130,7 @@ def team(s):
 
 def owner(rel, coord, claim_of):
     """Whose file this is: a member id, '*' (anyone), or the coordinator."""
-    parts = rel.split('/'); parts = parts[1:] if parts[0] == 'work' and len(parts) > 1 else parts  # older projects keep the pipeline in work/
+    parts = inner(rel)
     top, name = parts[0], parts[-1]
     if len(parts) == 2 and top in (PL.EDITS, 'usage', PROPOSALS) and name.endswith('.jsonl') and rel != 'proposals/ai.jsonl': return name[:-6]  # ai.jsonl: what the coordinator's agent asks (ask.py)
     if len(parts) == 2 and top == 'members' and name.endswith('.json'): return name[:-5]
@@ -138,37 +161,48 @@ def sync(d, dry=False):
         if old and list(cur) == old[:2]: return False, old[2]
         h = digest(path); return (not old or h != old[2]), h
 
+    def coming(rel, lp, rp):  # noted before the file is here: stopped half-way, it still waits for a look and for the merge
+        how = lambda p: [PL.soft(p).get(k) or '' for k in ('build', 'mod_dir')]
+        if rp and (rel.lower().endswith('.py') or rel == 'project.json' and how(rp) != how(lp)):  # any script may be the one that builds, and project.json says which
+            f = os.path.join(d, CODE_NEW); rep['code'].append(rel); PL.save(f, sorted({*PL.soft_list(f), rel}))
+        if merges(rel): PL.save(os.path.join(d, MERGE_WAIT), {})
+
     for rel in sorted(set(L) | set(R) | set(st)):
         lp, rp = os.path.join(d, *rel.split('/')), os.path.join(s, *rel.split('/'))
         try:
             o = st.get(rel) or {}; lch, lh = now(L.get(rel), o.get('l'), lp); rch, rh = now(R.get(rel), o.get('s'), rp)
             if lh is None and rh is None: st.pop(rel, None); continue
             who = owner(rel, coord, claim_of); writer = who in (me['id'], '*')
+            if lch and rch and lh and rh and lh != rh and who == me['id'] and rel.endswith('.jsonl') and not dry:
+                coming(rel, lp, None)
+                if union(rp, lp): rep['pulled'].append(rel); x = os.stat(lp); L[rel] = (x.st_size, x.st_mtime_ns); lh = digest(lp)
             if lh is not None and lh == rh: act = None
             elif lch and rch: act = ('push' if L.get(rel, (0, 0))[1] >= R.get(rel, (0, 0))[1] else 'pull') if who == '*' else 'push' if writer else 'pull'
             elif lch: act = 'push' if writer else 'pull' if lh is None else 'keep'
-            elif rch: act = 'pull'  # changed only there: by its author (the role may have just moved to you with members.json)
+            elif rch: act = 'push' if rh is None and who == me['id'] and inner(rel)[0] not in PARTS else 'pull'  # changed only there: by its author (the role may have just moved to you with members.json)
             else: act = None
             if act == 'keep':
                 if rel.split('/')[-1] not in MERGE_FILES: rep['kept'].append(rel)
                 continue
             if act and not dry:
                 src, dst, h = (lp, rp, lh) if act == 'push' else (rp, lp, rh)
+                if act == 'pull': coming(rel, lp, rp if h else None)
                 if h is None:  # the author deleted it
-                    os.remove(dst); rep['removed'].append(rel)
-                else:
-                    copy(src, dst); rep['pushed' if act == 'push' else 'pulled'].append(rel)
-                    if act == 'pull' and rel.endswith('.py'): rep['code'].append(rel)
+                    if act == 'pull' and inner(rel)[0] != 'claims':
+                        b = os.path.join(d, 'studio_backup', 'removed', *rel.split('/')); os.makedirs(os.path.dirname(b), exist_ok=True); os.replace(dst, b)
+                    else: os.remove(dst)
+                    rep['removed'].append(rel)
+                else: copy(src, dst); rep['pushed' if act == 'push' else 'pulled'].append(rel)
             elif act: rep['pushed' if act == 'push' else 'pulled'].append(rel)
             if not dry:
-                ls = os.stat(lp) if os.path.exists(lp) else None; rs = os.stat(rp) if os.path.exists(rp) else None
                 h = lh if act == 'push' or act is None else rh
-                if h is None: st.pop(rel, None)
-                else: st[rel] = {'l': [ls.st_size, ls.st_mtime_ns, h] if ls else None, 's': [rs.st_size, rs.st_mtime_ns, h] if rs else None}
+                if act and h: x = os.stat(dst); (R if act == 'push' else L)[rel] = (x.st_size, x.st_mtime_ns)
+                if h is None or rel not in L or rel not in R: st.pop(rel, None)  # else the sizes and times of before the copy: what was saved meanwhile is still to go
+                else: st[rel] = {'l': [*L[rel], h], 's': [*R[rel], h]}
         except OSError as e:
             rep['errors'].append(f'{rel}: {e.strerror or e}')
     if not dry: PL.save(stp, st)
-    rep['needs_merge'] = any(r.split('/')[-1] in MERGE_FILES or any(x in MERGE_IN for x in r.split('/')[:-1]) for r in rep['pulled'] + rep['removed'])
+    rep['needs_merge'] = any(map(merges, rep['pulled'] + rep['removed']))
     return rep
 
 
@@ -213,7 +247,7 @@ def main():
     sys.stdout.reconfigure(encoding='utf-8'); a = sys.argv[1:]
     if len(a) != 2 or a[0] not in ('sync', 'status'): print(__doc__); return
     try: r = sync(a[1], dry=a[0] == 'status')
-    except ValueError as e: sys.exit(str(e))
+    except (ValueError, OSError) as e: sys.exit(str(e))
     t = team(folder(a[1]))
     print(f'Спільна тека: {folder(a[1])}\nКоординатор: {t["names"].get(t["coordinator"], t["coordinator"])}; учасники: {", ".join(t["names"].values())}')
     for k, title in (('pulled', 'Отримати' if a[0] == 'status' else 'Отримано'), ('pushed', 'Надіслати' if a[0] == 'status' else 'Надіслано'),
