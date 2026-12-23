@@ -1,7 +1,9 @@
 ﻿# Перевіряє готовий інсталятор: встановлює в тимчасову теку, проганяє там uitest.py і видаляє.
 #   powershell -ExecutionPolicy Bypass -File installer\smoke.ps1 -Exe installer\dist\YiGeYe-Studio-Setup-X.Y.Z.exe
 # Профіль користувача підмінено, тож скіл і налаштування Studio на цьому комп'ютері не зачіпаються.
-param([Parameter(Mandatory)][string]$Exe)
+#   -Forget  деінсталятор видаляє й налаштування (людину він про це питає)
+#   -Quick   без uitest.py
+param([Parameter(Mandatory)][string]$Exe, [switch]$Forget, [switch]$Quick)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $Exe = (Resolve-Path $Exe).Path
@@ -12,14 +14,19 @@ $T = Join-Path ([IO.Path]::GetTempPath()) ('yigeye_smoke_' + [guid]::NewGuid().T
 New-Item -ItemType Directory "$T\p\Local" -Force | Out-Null
 $was = $env:USERPROFILE, $env:LOCALAPPDATA; $env:USERPROFILE = "$T\p"; $env:LOCALAPPDATA = "$T\p\Local"
 try {
-    $p = Start-Process $Exe -PassThru -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=""', "/DIR=`"$T\app`"", "/HOME=`"$T\home`""
+    $p = Start-Process $Exe -PassThru -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=""', "/DIR=`"$T\app`"", "/HOME=`"$T\Мої ігри`""
     if ($p.ExitCode -ne 0) { throw "інсталятор: код $($p.ExitCode)" }
-    & "$T\app\venv_uk\Scripts\python.exe" -I "$T\app\tools\uitest.py" | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw "uitest.py у встановленій копії: код $LASTEXITCODE" }
-    $u = Start-Process "$T\app\unins000.exe" -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES'
+    if (-not $Quick) { & "$T\app\venv_uk\Scripts\python.exe" -I "$T\app\tools\uitest.py" | Out-Host }
+    if (-not $Quick -and $LASTEXITCODE -ne 0) { throw "uitest.py у встановленій копії: код $LASTEXITCODE" }
+    $u = Start-Process "$T\app\unins000.exe" -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', "/FORGET=$([int]$Forget.IsPresent)", "/LOG=`"$T\un.log`""
     if (-not $u.WaitForExit(60000)) { throw 'видалення триває понад хвилину' }
     for ($i = 0; $i -lt 20 -and (Test-Path "$T\app"); $i++) { Start-Sleep -Milliseconds 500 }
     if (Test-Path "$T\app") { throw "після видалення лишилося: $((Get-ChildItem "$T\app" -Recurse -File | Select-Object -First 5).FullName)" }
-    if (-not (Test-Path "$T\home")) { throw 'видалення зачепило теку проєктів' }
+    if (-not (Test-Path "$T\Мої ігри\games")) { throw 'видалення зачепило теку проєктів' }
+    if (-not ([IO.File]::ReadAllText("$T\un.log")).Contains("$T\Мої ігри")) { throw 'деінсталятор не сказав, де лишилися переклади' }
+    if ((Test-Path "$T\p\Local\YiGeYe\studio.json") -eq $Forget.IsPresent) { throw 'налаштування: мають лишитися, а з -Forget — зникнути' }
     'інсталятор: встановлення, робота й видалення — OK'
-} finally { $env:USERPROFILE, $env:LOCALAPPDATA = $was; Remove-Item $T -Recurse -Force -ErrorAction SilentlyContinue }
+} finally {
+    # після збою посередині: інакше у Windows лишився б запис про встановлену програму, якої вже немає
+    if (Test-Path "$T\app\unins000.exe") { $u = Start-Process "$T\app\unins000.exe" -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES'; [void]$u.WaitForExit(60000); Start-Sleep 3 }
+    $env:USERPROFILE, $env:LOCALAPPDATA = $was; Remove-Item $T -Recurse -Force -ErrorAction SilentlyContinue }

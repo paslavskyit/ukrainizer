@@ -66,4 +66,4 @@ Check every Ukrainian form the glossary prescribes: spelling, plural and case fo
 Dictionaries (use them for every prescribed form): D:\UKRAINIZER\venv_uk\Scripts\python.exe -I with `pymorphy3.MorphAnalyzer(lang='uk')` (VESUM; `word_is_known`, `parse(w)[0].lexeme` for paradigms) and `spylls.hunspell.Dictionary.from_files('D:/UKRAINIZER/dicts/uk_UA/uk_UA').lookup(w)` (Hunspell is laxer; VESUM is the stricter reference). Unknown ≠ wrong for coined names, but say so.
 Output: clear errors (term/key, current, correct, rule/dictionary reason); a separate «спірне» list with both options; slurs/nicknames/slang terms the USER should decide (e.g. боші, фрици) with a recommendation. Do NOT edit project files; write audit_fixes.json [{"id","uk","why"}] for clear errors in already translated lines.
 ```
-Координатор: виправити глосарій, спірне й жаргон — показати користувачу списком із рекомендаціями до розсилки перекладачам.
+Координатор: виправити глосарій, спірне й жаргон вирішує користувач до розсилки перекладачам: до 4 термінів — картками, більше — `ask.py terms` (вкладка «Глосарій»), рекомендований варіант перший.

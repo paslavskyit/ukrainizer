@@ -2,6 +2,8 @@
 
   python -I session.py status <WORK>                 # which session is it now / next
   python -I session.py start  <WORK> <stage>         # first thing in a session; prints the instruction file to read
+  python -I session.py step   <WORK> <number> [--note "чекаю 3 перекладачів"]
+        # at the beginning of every step of the stage (start prints the list): the user follows the steps in ЇҐЄ Studio
   python -I session.py end    <WORK> <stage> --done "що зроблено" [--open "що лишилося вирішити"] [--next <stage>]
         # last thing in a session: checks that nothing would be lost, then writes session.json — ЇҐЄ Studio shows the button
         # «Почати сесію …», and the new session gets this text in its first message.
@@ -9,7 +11,7 @@
         # --force: the check is wrong, end anyway (say why in --open)
 
 Stages: analysis -> translate -> review -> release;  hotfix — after a release;  import — somebody else's translation instead of translate.
-session.json = {"now": {"stage", "t"} | null, "next": {"stage", "t", "done", "open"} | null}.  Decisions live in coord_notes.md, not here.
+session.json = {"now": {"stage", "t", "step", "note"} | null, "next": {"stage", "t", "done", "open"[, "step"]} | null}.  Decisions live in coord_notes.md, not here.
 """
 import glob, json, os, sys, time
 if (_here := os.path.dirname(os.path.abspath(__file__))) not in sys.path: sys.path.insert(0, _here)
@@ -22,6 +24,14 @@ STAGES = {  # id: (name of the session, instruction file, what comes after)
     'release':   ('Збірка й публікація', 'stages/4-release.md', None),
     'hotfix':    ('Хотфікс', 'stages/5-hotfix.md', None),
     'import':    ('Чужа готова локалізація', 'stages/import.md', 'review'),
+}
+STEPS = {  # what the user sees in ЇҐЄ Studio while the session goes on; the instruction files say how each is done
+    'analysis':  ('Знайти тексти гри', 'Обсяг і вартість', 'Мови, рід, шрифти', 'Тестовий мод', 'Перевірка в грі'),
+    'translate': ('Глосарій і персонажі', 'Аудит глосарія', 'Поділ на частини', 'Переклад', 'Збирання й перевірка рядків', 'Мод у грі'),
+    'review':    ('Гумор і жанр', 'Русизми й граматика', 'Рід персонажів', 'Мод у грі'),
+    'release':   ('Остання перевірка', 'Збірка й установлення', 'Архів і README', 'Обкладинка й тексти', 'Знімок версії'),
+    'hotfix':    ('Що змінилося', 'Правки й перевірка', 'Збірка й установлення', 'Архів, тексти, знімок'),
+    'import':    ('Витягнути чужі рядки', 'Зіставити з грою', 'Перевірити переклад', 'Перекласти відсутнє', 'Мод у грі'),
 }
 
 
@@ -56,6 +66,14 @@ def following(work):
     if not isinstance(n, dict) or n.get('stage') not in STAGES: return None
     name, file, _ = STAGES[n['stage']]
     return {'stage': n['stage'], 'name': name, 'file': file, 'done': str(n.get('done') or ''), 'open': str(n.get('open') or '')}
+
+
+def current(work):
+    """The session under way: {"stage", "name", "file", "t", "step": 1…, "note", "steps": [names]}, else None. step 0: an older session.json."""
+    n = state(work).get('now')
+    if not isinstance(n, dict) or n.get('stage') not in STAGES: return None
+    name, file, _ = STAGES[n['stage']]; steps = STEPS[n['stage']]; k = n.get('step')
+    return {'stage': n['stage'], 'name': name, 'file': file, 't': n.get('t') or 0, 'step': min(max(k, 1), len(steps)) if isinstance(k, int) else 0, 'note': str(n.get('note') or ''), 'steps': list(steps)}
 
 
 def untranslated(work):
@@ -109,7 +127,7 @@ def missing(work, stage):
 def main():
     sys.stdout.reconfigure(encoding='utf-8'); sys.stderr.reconfigure(encoding='utf-8'); a = sys.argv[1:]
     opt = lambda n: a[a.index(n) + 1] if n in a and a.index(n) + 1 < len(a) else ''
-    if len(a) < 2 or a[0] not in ('status', 'start', 'end'): print(__doc__); return
+    if len(a) < 2 or a[0] not in ('status', 'start', 'step', 'end'): print(__doc__); return
     cmd, work = a[:2]
     if not os.path.isdir(work): sys.exit(f'Теки немає: {work}')
     s = state(work)
@@ -119,19 +137,26 @@ def main():
         if n: print(f'Наступна: сесія «{n["name"]}» ({n["stage"]}) — {n["file"]}\nЗроблено: {n["done"]}\nЛишилося вирішити: {n["open"] or "—"}')
         if now not in STAGES and not n: g = guess(work); print(f'session.json ще немає; за файлами проєкту потрібна сесія «{STAGES[g][0]}» ({g}) — {STAGES[g][1]}')
         return
+    if cmd == 'step':
+        c = current(work); k = a[2] if len(a) > 2 else ''
+        if not c: sys.exit('Сесію етапу не розпочато: session.py start <WORK> <stage>')
+        if not k.isdigit() or not 1 <= int(k) <= len(c['steps']): sys.exit('Кроки етапу: ' + '; '.join(f'{i}. {x}' for i, x in enumerate(c['steps'], 1)))
+        write(work, {**s, 'now': {**s['now'], 'step': int(k), 'note': opt('--note')}}); print(f'Крок {k} з {len(c["steps"])}: {c["steps"][int(k) - 1]}'); return
     stage = a[2] if len(a) > 2 else ''
     if stage not in STAGES: sys.exit(f'Невідомий етап «{stage}». Є: {", ".join(STAGES)}')
     if cmd == 'start':
-        write(work, {'now': {'stage': stage, 't': time.time()}, 'next': None})
+        k = next((x['step'] for x in (s.get('now'), s.get('next')) if isinstance(x, dict) and x.get('stage') == stage and x.get('step')), 1)  # the same stage goes on in a fresh session
+        write(work, {'now': {'stage': stage, 't': time.time(), 'step': k, 'note': ''}, 'next': None})
         if n := where.note(): print(n)
-        print(f'Сесія «{STAGES[stage][0]}». Прочитай зараз: {os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", STAGES[stage][1]))}'); return
+        print(f'Сесія «{STAGES[stage][0]}». Прочитай зараз: {os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", STAGES[stage][1]))}')
+        print('Кроки етапу бачить користувач у ЇҐЄ Studio. На початку кожного: session.py step <WORK> <номер> [--note "коротко, що саме зараз"]\n' + '\n'.join(f'  {i}. {x}{" ← звідси" if i == k > 1 else ""}' for i, x in enumerate(STEPS[stage], 1))); return
     nxt = opt('--next') or STAGES[stage][2]
     if nxt and nxt not in STAGES: sys.exit(f'Невідомий етап «{nxt}»')
     if not opt('--done'): sys.exit('Потрібно --done "що зроблено в цій сесії"')
     bad = [x for x in missing(work, stage) if nxt != stage or 'coord_notes' in x]  # going on with the same stage: unfinished parts are normal
     if bad and '--force' not in a: sys.exit('Сесію ще не можна завершити:\n' + '\n'.join('  - ' + x for x in bad))
-    write(work, {'now': None, 'next': {'stage': nxt, 't': time.time(), 'done': opt('--done'), 'open': opt('--open')} if nxt else None})
-    if nxt: print(f'Далі — сесія «{STAGES[nxt][0]}». Скажи користувачу: у ЇҐЄ Studio натиснути «Почати сесію «{STAGES[nxt][0]}»» («Огляд» або вкладка «Claude»); без Studio — /clear і «продовжуй українізацію».')
+    write(work, {'now': None, 'next': {'stage': nxt, 't': time.time(), 'done': opt('--done'), 'open': opt('--open'), **({'step': s['now']['step']} if nxt == stage and (s.get('now') or {}).get('step') else {})} if nxt else None})
+    if nxt: print(f'Далі — сесія «{STAGES[nxt][0]}». Скажи користувачу: у ЇҐЄ Studio натиснути «Почати сесію «{STAGES[nxt][0]}»» («Огляд» або вкладка «ШІ»); без Studio — /clear і «продовжуй українізацію».')
     else: print('Це була остання сесія. Далі — лише хотфікси.')
 
 

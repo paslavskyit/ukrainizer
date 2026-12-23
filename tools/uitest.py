@@ -1,6 +1,6 @@
 """Тест сторінки ЇҐЄ Studio в Edge без вікна: редактор (Esc, переноси \\r\\n, чернетка), «Перевірка», усі вкладки.
 
-Запуск:  venv_uk\\Scripts\\python -I tools\\uitest.py [--shots ТЕКА]     Код виходу 0 і «OK» — усе гаразд.
+Запуск:  venv_uk\\Scripts\\python -I tools\\uitest.py [--shots ТЕКА] [--main | --chat]     (--main — усе, крім розмови з ШІ; --chat — лише вона; їх можна пускати поруч)     Код виходу 0 і «OK» — усе гаразд.
 Працює з вигаданим проєктом у тимчасовій теці й окремим профілем Edge: ваших проєктів і браузера не зачіпає.
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -154,7 +154,7 @@ def test(pg, d):
     time.sleep(0.5); assert pg.js("typeof task==='undefined'"), 'працюючий Claude не обривається'
     pg.js("window.keepTask=claudeTask;claudeTask=p=>{window.task=p};clNext()"); pg.wait("window.task&&task.includes('stages/3-review.md')", 'запит нової сесії'); pg.js('claudeTask=keepTask')
     pg.js("setTab('claude')"); pg.wait("CL&&$('clbar')&&$('clbar').textContent", 'вкладка Claude')
-    assert pg.js("CL.claude=true;clBar();$('clbar').textContent.includes('Почати сесію')"), 'кнопка на вкладці Claude'
+    assert pg.js("CL.claude=true;clBar();stgDraw();$('ch-stage').textContent.includes('Почати сесію')&&$('ch-stage').textContent.includes('ти чи ви')"), 'наступний етап на вкладці «ШІ»'
     for w in (1024, 1440):
         pg.size(w); time.sleep(0.2); pg.shot(f'session_claude_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: вкладка Claude без горизонтальної прокрутки'
     # «Завдання»: parts of every stage, who has taken which; a part taken here is the user's, someone else's is not taken silently
@@ -228,7 +228,7 @@ def test(pg, d):
     pg.js("$('pr-en').value='Checkpoint';$('pr-uk').value='контрольна точка';propSend(document.querySelector('#m-prop .primary'))")
     pg.wait("!$('m-prop').classList.contains('on')&&$('page').textContent.includes('Пропозиції учасників (1)')&&[...document.querySelectorAll('#page button')].some(b=>b.textContent==='Прийняти')", 'пропозиція в картці глосарія'); pg.shot('proposal')
     pg.js("[...document.querySelectorAll('#page button')].find(b=>b.textContent==='Прийняти').click()"); pg.wait("!$('page').textContent.includes('Пропозиції учасників')", 'прийнято')
-    assert '| Checkpoint | контрольна точка |' in open(os.path.join(d, 'glossary.md'), encoding='utf-8').read(), 'термін у glossary.md'
+    t = open(os.path.join(d, 'glossary.md'), encoding='utf-8').read().lower(); assert t.count('| checkpoint |') == 1 and '| checkpoint | контрольна точка |' in t, ('термін у glossary.md один раз', t)
     jd = os.path.join(d, S.PL.EDITS); os.makedirs(jd, exist_ok=True); cur = S.load_project('T_UA') and S.project_data(d)['rows'][S.project_data(d)['index']['c']]['uk']
     for n, (who_, txt, t_) in enumerate((('olena', 'Варіант Олени', 1), ('petro', 'Варіант Петра', 2))):
         with open(os.path.join(jd, who_ + '.jsonl'), 'a', encoding='utf-8') as f: f.write(json.dumps({'ts': time.time() + t_, 'id': 'c', 'old': cur, 'new': txt, 'by': who_.capitalize(), 't': f'12:0{n}'}, ensure_ascii=False) + '\n')
@@ -343,6 +343,7 @@ def test(pg, d):
     pg.js("setSec('look')"); pg.js("$('pf-motion').click();$('pf-term_font').value='16';$('pf-term_font').onchange()"); pg.wait("SI.prefs.motion===false&&SI.prefs.term_font===16", 'вигляд збережено')
     assert pg.js("document.documentElement.classList.contains('still')") and S.prefs()['term_font'] == 16 and pg.js("$('pf-zoom').disabled&&$('pf-glass').disabled"), 'поза власним вікном масштаб і прозорість недоступні'
     pg.js("$('set-q').value='заснути';setFind()"); assert pg.js("$('set-nav').children.length") == 1, 'пошук'; pg.js("$('set-nav').firstChild.click()"); pg.wait("SEC==='general'&&document.activeElement===$('pf-awake')", 'пошук веде до перемикача')
+    pg.js("$('heart').click()"); pg.wait("SEC==='about'&&document.querySelector('#setpage a[href*=\"send.monobank.ua\"]')&&document.querySelector('#setpage a[href*=\"twitch.tv\"]')", 'підтримка автора'); time.sleep(.3); pg.shot('support')
     pg.js("setSec('about')"); time.sleep(0.2); pg.js("prefReset([...document.querySelectorAll('#set-body button')].pop())"); pg.wait("PF.motion===true&&!document.documentElement.classList.contains('still')", 'типові налаштування'); assert run[0], 'скидання не чіпає автозапуску'
     pg.js("window.SAID=[];noticeShow=(a,b)=>SAID.push(a+': '+b);document.hasFocus=()=>false;notice({kind:'ai',id:'x',title:'Гра',text:'чекає'});PF.n_ai=false;notice({kind:'ai',id:'x',title:'Гра',text:'ще'});PF.n_ai=true;delete document.hasFocus")
     assert pg.js("SAID.join('|')") == 'Гра: чекає', 'вимкнене сповіщення не показується'
@@ -412,6 +413,22 @@ def test(pg, d):
     pg.js("openNew()"); pg.wait("$('m-new').classList.contains('on')&&$('g-prov').options.length>5", 'вибір перекладача в новому проєкті')
     pg.js("$('g-mode').value='local';$('g-prov').value='openai';newTr()"); pg.wait("$('g-provw').style.visibility===''&&$('g-hint').textContent.includes('налаштування Studio')", 'підказка про ключ')
     pg.shot('new_project'); bad = json.loads(pg.js(A11Y)); assert not bad, f'новий проєкт: {bad}'; pg.js("closeM('m-new')")
+    # a game outside Steam: the name is guessed and can be corrected, the project folder follows it; a cover is never required
+    odd = os.path.join(os.path.dirname(d), 'other', 'my_game_v1.2'); os.makedirs(odd); jpg = os.path.join(odd, 'c.png'); pf, pi = S.pick_folder, S.pick_image
+    with open(jpg, 'wb') as f: f.write(base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='))
+    S.pick_folder = lambda *a: odd; S.pick_image = lambda: (S._picked.add(os.path.normcase(jpg)), {'path': jpg, 'name': 'c.png'})[1]
+    try:
+        pg.js("openNew()"); pg.wait("$('m-new').classList.contains('on')&&$('g-title').disabled&&$('g-create').disabled", 'нічого не обрано'); pg.js("pickFolder([...document.querySelectorAll('#m-new button')].find(b=>b.textContent.includes('Обрати теку')))")
+        pg.wait("$('g-title').value==='my game'&&$('g-name').value==='MyGame'&&!$('g-create').disabled", 'назва з теки'); pg.js("$('g-title').value='Моя гра 2';newTitle()"); assert pg.js("$('g-name').value") == '2', 'латиниця з назви'
+        pg.js("$('g-title').value=' ';newTitle()"); assert pg.js("$('g-create').disabled"), 'без назви не створюється'; pg.js("$('g-title').value='Лісова гра';newTitle()"); assert pg.js("$('g-name').value") == 'MyGameV12', 'кирилична назва: тека проєкту — з теки гри'
+        pg.js("[...document.querySelectorAll('#g-cov button')][0].click()"); pg.wait("document.querySelector('#g-cov img')&&document.querySelector('#g-cov img').naturalWidth===1", 'обкладинку видно')
+        for w in (1024, 1440): pg.size(w); time.sleep(.2); pg.shot(f'new_folder_{w}'); assert pg.js("$('m-new').querySelector('.dlg').scrollWidth<=$('m-new').querySelector('.dlg').clientWidth+1"), f'новий проєкт на {w}px'
+        bad = json.loads(pg.js(A11Y)); assert not bad, bad; pg.js("COV=null;newCov();$('g-create').click()"); pg.wait("CUR==='MyGameV12_UA'&&DET&&DET.project.title==='Лісова гра'&&!DET.images.own&&document.querySelector('.pcard.on .thumb.ltr')", 'створено без обкладинки: літери', 25)
+        pg.js("setTab('settings')"); pg.wait("$('gm-title')", 'назва в налаштуваннях'); pg.js("[...document.querySelectorAll('#page button')].find(b=>b.textContent.trim()==='Обкладинка…').click()"); pg.wait("DET.images.own&&document.querySelector('.pcard.on img.thumb')&&$('gm-title')", 'обкладинку додано')
+        pg.js("(()=>{const i=$('gm-title');i.value='Ліс';i.onchange()})()"); pg.wait("DET.project.title==='Ліс'&&document.querySelector('.pcard.on .pname').textContent==='Ліс'&&$('gm-title')", 'назву змінено'); time.sleep(.3); pg.shot('game_settings')
+        bad = json.loads(pg.js(A11Y)); assert not bad, bad; pg.js("[...document.querySelectorAll('#page button')].find(b=>b.textContent.trim()==='Прибрати свою').click()"); pg.wait("!DET.images.own&&$('gm-title')", 'обкладинку прибрано')
+    finally: S.pick_folder, S.pick_image = pf, pi
+    shutil.rmtree(S.project_path('MyGameV12_UA')); pg.js("(async()=>{await loadProjects(false,true);await select('T_UA')})()"); pg.wait("CUR==='T_UA'&&DET&&DET.project.id==='T_UA'", 'назад до гри')
     np = S.project_path(S.create({'game_path': d, 'name': 'Zz', 'title': 'Zz', 'translator': 'local', 'provider': 'openai'}))
     assert S.load_project(os.path.basename(np)).get('llm_provider') == 'openai' and S.jload(os.path.join(np, S.PL.LOCAL))['translator'] == 'local' and 'translator' not in S.jload(os.path.join(np, 'project.json')), 'перекладач нового проєкту'
     shutil.rmtree(np)
@@ -532,6 +549,148 @@ class Ollama(BaseHTTPRequestHandler):
         self.answer({'message': {'content': json.dumps({r['n']: {'en': r['en'], 'uk': 'Переклад'} for r in rows})}})
 
 
+TALK = '''Готово. Ось що вийшло:
+
+1. Глосарій — **128 термінів**
+2. Персонажі — `characters.md`
+
+| Термін | Переклад | Де |
+|---|---|---|
+| Checkpoint | контрольна точка | інтерфейс |
+| Stamina | витривалість | бій |
+
+```
+python -I tools/build.py --install
+```
+<img src=x onerror="window.hacked=1">'''
+
+
+def test_build(pg, home):
+    """The mod and a hotfix by buttons, without the AI."""
+    sys.path.insert(0, os.path.join(ROOT, 'tools')); import make_game as MG
+    d, g = MG.make(home); mod = os.path.join(g, 'Mods', 'ua.txt'); read = lambda f: open(f, encoding='utf-8').read(); assert S.save_row({'id': 'B_UA', 'k': 'b', 'uk': 'Вихід'})[0] == 200
+    pg.wait("typeof loadProjects==='function'&&document.querySelector('.pcard')", 'сторінка'); pg.js("(async()=>{await loadProjects(true);select('B_UA')})()"); pg.wait("CUR==='B_UA'&&DET&&DET.mod&&$('page')&&$('page').innerText.includes('ще не в грі')", 'гра з правкою'); pg.shot('build_overview')
+    click = lambda t, w='#page': pg.js(f"[...document.querySelectorAll('{w} button')].find(b=>b.textContent.trim()==={json.dumps(t)}).click()")
+    open(os.path.join(d, 'slow'), 'w').close(); click('Перезібрати мод'); pg.wait("$('livebox').innerText.includes('Збираю мод')&&$('livebox').innerText.includes('збираю повільно')", 'хід збірки'); pg.shot('build_run')
+    assert pg.js("(async()=>{await poll();return closeRisks().length})()") == 1, 'закриття вікна під час збірки питає'
+    click('Зупинити', '#livebox'); pg.wait("!DET.mod.on&&!$('livebox').innerText.includes('Збираю')", 'зупинено'); os.remove(os.path.join(d, 'slow'))
+    MG.put(d, 'fail', 'Немає шрифту'); click('Перезібрати мод'); pg.wait("$('livebox').innerText.includes('Мод не зібрано. Немає шрифту')", 'помилка'); pg.shot('build_fail'); click('Журнал', '#livebox'); pg.wait("$('m-text').classList.contains('on')&&$('t-body').innerText.includes('Немає шрифту')", 'журнал'); pg.js("closeM('m-text')")
+    pg.js("document.querySelector('#livebox .iconly').click()"); pg.wait("!$('livebox').innerText.includes('Мод не зібрано')", 'повідомлення прибрано'); os.remove(os.path.join(d, 'fail'))
+    click('Тестовий мод'); pg.wait("$('livebox').innerText.includes('У грі зараз тестовий мод')", 'тестовий мод'); assert read(mod).startswith('[ЇҐЄ] Play'); pg.shot('build_test'); click('Повернути переклад', '#livebox')
+    pg.wait("!DET.mod.on&&!DET.mod.marked&&!DET.overview.unbuilt&&$('page').innerText.includes('можна випускати хотфікс')", 'переклад у грі'); assert read(mod) == 'Грати\nВихід'
+
+    # the steps of a hotfix
+    S.ClaudeOnce = MG.Notes; pg.js("setTab('release')"); pg.wait("$('hf-check')&&$('hf-check').innerText.includes('Зауважень немає')", 'перевірка змінених рядків')
+    click('Випустити v1.1'); assert pg.js("document.activeElement.id==='hf-uk'") and not S.BUILDS['B_UA']['on'], 'без «Що нового» не випускає'
+    pg.cmd('Input.insertText', text='Моє'); time.sleep(1); assert S.jload(os.path.join(d, S.NOTES_FILE))['uk'] == 'Моє', 'написане зберігається'
+    pg.js("(async()=>{DET.hotfix.mine=7;RENDER.release()})()"); assert pg.js("document.activeElement.id==='hf-uk'&&document.activeElement.value==='Моє'"), 'перемальовування не забирає тексту й курсора'
+    click('Написати з ШІ'); pg.wait("$('page').innerText.includes('Замінити написане?')", 'питає, чи замінити'); click('Замінити написане?'); pg.wait("$('hf-en').value==='Fixed the Exit label.'", 'текст від ШІ')
+    for w in (1024, 1440):
+        pg.size(w); time.sleep(.2); pg.shot(f'hotfix_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: сторінка вміщується'; bad = json.loads(pg.js(A11Y)); assert not bad, bad
+    click('Випустити v1.1'); pg.wait("DET.release.packages[0].version==='1.1'&&$('page').innerText.includes('Від v1.1 змін у перекладі немає')", 'версію випущено'); pg.shot('hotfix_done')
+    put(os.path.join(d, S.SH.CODE_NEW), ['tools/build.py']); pg.js('refreshDetails(true)'); pg.wait("$('livebox').innerText.includes('змінені скрипти: tools/build.py')", 'чужі скрипти'); pg.shot('build_code'); click('Довіряю', '#livebox'); pg.wait("DET.mod.can&&!$('livebox').innerText.includes('скрипти')", 'довіра')
+
+    # long lists in their own tabs: terms the AI asks about, labels all games share, texts of a release
+    import ask; put(os.path.join(d, 'session.json'), {'now': {'stage': 'translate', 't': 1, 'step': 1}, 'next': None})
+    ask.terms(d, [{'en': 'Perk', 'uk': 'перк', 'alt': ['уміння', 'здібність'], 'why': 'у жанрі звично, але слово чуже'}, {'en': 'Loot', 'uk': 'здобич', 'alt': ['лут']}, {'en': 'Stamina', 'uk': 'витривалість', 'why': 'зі словника'}])
+    pg.js("(async()=>{await refreshDetails(true);setTab('overview')})()"); pg.wait("$('page')&&$('page').innerText.includes('ШІ питає про терміни: 3')", 'терміни в «Огляді»'); click('Вирішити'); pg.wait("document.querySelectorAll('#glask .askt').length===3", 'терміни в «Глосарії»'); pg.shot('ask_terms')
+    pg.size(1024); time.sleep(.2); assert pg.js("$('glq').closest('.edbar').offsetHeight<40"), '1024px: кнопки глосарія в один рядок'; pg.shot('ask_terms_1024'); bad = json.loads(pg.js(A11Y)); assert not bad, bad; pg.size(1440)
+    click('уміння', '#glask'); pg.wait("document.querySelectorAll('#glask .askt').length===2&&$('glbody').innerText.includes('уміння')", 'варіант вибрано'); assert pg.js("!!document.activeElement.closest('#glask')"), 'фокус лишається в списку'
+    pg.js("document.querySelector('#glask .askt input').focus()"); pg.cmd('Input.insertText', text='трофеї'); pg.key('Enter', 13); pg.wait("$('glbody').innerText.includes('трофеї')", 'свій варіант'); click('Прийняти всі, що радить ШІ', '#glask'); pg.wait("$('glask').innerText.includes('Усі терміни вирішено')", 'усе вирішено'); pg.js("DET.activity.live=false;DET.activity.claude=null;glDraw()"); assert pg.js("$('glask').innerText.includes('Продовжити')"), 'ШІ чекає — кнопка'
+    t = read(os.path.join(d, 'glossary.md')); assert '| Perk | уміння |' in t and '| Loot | трофеї |' in t and '| Stamina | витривалість |' in t, t
+    os.remove(os.path.join(d, 'session.json')); keep, S.MEM.FILE = S.MEM.FILE, os.path.join(home, 'ui_memory.json'); e = os.path.join(home, 'C_UA'); os.makedirs(e)
+    put(os.path.join(e, 'project.json'), {'title': 'Друга'}); put(os.path.join(e, 'units.json'), [{'key': 'x', 'en': 'Zqx mode'}]); put(os.path.join(e, 'translation_uk.json'), {'x': 'Режим зкх'}); put(os.path.join(d, 'units.json'), [{'key': 'a', 'en': 'Play'}, {'key': 'b', 'en': 'Exit'}, {'key': 'c', 'en': 'Zqx mode'}]); put(os.path.join(d, 'translation_uk.json'), {'a': 'Грати', 'b': 'Вихід', 'c': 'Режим «зкх»'})
+    click('Спільні написи'); pg.wait("$('mem-go')&&$('glbody').innerText.includes('у різних іграх')", 'спільні написи'); assert pg.js("$('mem-go').disabled"); pg.shot('memory')
+    pg.js("$('mem-0').focus();$('mem-0').select()"); pg.cmd('Input.insertText', text='Режим ЗКХ'); assert pg.js("!$('mem-go').disabled&&$('mem-go').textContent.endsWith(': 1')"), 'правка позначає рядок'; bad = json.loads(pg.js(A11Y)); assert not bad, bad
+    pg.js("$('mem-go').click()"); pg.wait("$('glbody').innerText.includes('Нових спільних написів немає')", 'запам\'ятано'); assert S.MEM.auto(S.MEM.load(), 'ZQX MODE') == 'РЕЖИМ ЗКХ'; S.MEM.FILE = keep; shutil.rmtree(e)
+    pg.js("setTab('release')"); pg.wait("$('page')&&document.querySelector('#page [aria-label=\"Написати: Telegram\"]')", 'тексти релізу'); pg.js("document.querySelector('#page [aria-label=\"Написати: Telegram\"]').click()"); pg.wait("$('m-gltext').classList.contains('on')&&document.activeElement.id==='gl-text'", 'вікно тексту')
+    pg.cmd('Input.insertText', text='Грайте українською'); pg.shot('rel_text'); click('Зберегти', '#m-gltext'); pg.wait("!$('m-gltext').classList.contains('on')&&!!document.querySelector('#page [aria-label=\"Змінити: Telegram\"]')", 'текст збережено'); assert read(os.path.join(d, 'release', 'telegram_post.txt')) == 'Грайте українською'
+    assert not pg.errors, pg.errors; pg.js("select('T_UA')"); pg.wait("CUR==='T_UA'&&DET", 'гра')
+
+
+def test_chat(pg, d):
+    """«ШІ» as a talk, with tools/fake_claude.py instead of Claude Code."""
+    home, real = S.HOME, os.path.expanduser; os.environ.update(FAKE_CLAUDE_HOME=home, FAKE_CLAUDE_HELPER='2.5', FAKE_CLAUDE_TEXT=TALK)
+    os.path.expanduser = lambda p: home + p[1:] if str(p).startswith('~/.claude') else real(p)
+    S.claude_exe = lambda: [sys.executable, '-I', os.path.join(ROOT, 'tools', 'fake_claude.py')]
+    if os.path.exists(sj := os.path.join(d, 'session.json')): os.remove(sj)
+    # the first answers do not come (a busy computer): the page tries again instead of turning its wheel for ever
+    js = "window.LOST=0;{const f=window.fetch;window.fetch=(u,o)=>/api\\/projects?\\b/.test(u)&&LOST<3?(LOST++,Promise.reject(new TypeError('Failed to fetch'))):f(u,o)}"
+    one = pg.cmd('Page.addScriptToEvaluateOnNewDocument', source=js)['identifier']
+    pg.js('CLOSING=true;window.old=1'); pg.cmd('Page.reload'); pg.wait("typeof window.old==='undefined'&&typeof DET!=='undefined'&&DET&&window.LOST===3", 'перезавантаження'); pg.cmd('Page.removeScriptToEvaluateOnNewDocument', identifier=one)
+    pg.js("select('T_UA')"); pg.wait("CUR==='T_UA'&&DET", 'гра')
+    text = lambda: pg.js("$('ch-list').innerText")
+
+    def say(t): pg.js("$('ch-in').focus()"); pg.cmd('Input.insertText', text=t); pg.cmd('Input.dispatchKeyEvent', type='keyDown', key='Enter', code='Enter', windowsVirtualKeyCode=13, text='\r'); pg.cmd('Input.dispatchKeyEvent', type='keyUp', key='Enter', code='Enter', windowsVirtualKeyCode=13)
+    idle = "CHATS[CUR]&&CHATS[CUR].info&&CHATS[CUR].info.state==='idle'"
+    pg.js("setTab('claude')"); pg.wait("$('ch-in')&&$('ch-list').innerText.includes('ще не було')", 'порожня вкладка «ШІ»'); pg.shot('chat_empty')
+    say('Склади глосарій'); pg.wait(idle, 'відповідь'); t = text()
+    assert 'Склади глосарій' in t and 'Використай скіл' not in t and pg.js("document.querySelectorAll('#ch-list td').length===6&&document.querySelectorAll('#ch-list ol li').length===2&&!!document.querySelector('#ch-list pre')&&!window.hacked&&!document.querySelector('#ch-list img')"), ('таблиця, список, код; чужий HTML — лише текст', t)
+    a = S.TERMS['T_UA']; assert a.items[0]['text'] == 'Склади глосарій' and 'Використай скіл ukrainizer' in S.first_prompt(S.session_file(a.session)), 'ШІ отримує, яка це гра; сторінка показує лише сказане людиною'
+    assert pg.js("$('ch-lim').textContent.includes('31%')&&$('ch-lim').textContent.includes('64%')&&[...document.querySelectorAll('#ch-sets select')].length===2"), 'ліміти, модель і дозволи під полем'
+    assert S.jload(S.limits_file())['plan'] == 'max' and S.limits()['week']['used'] == .64 and S.WHERE.settings()['ai_models'], 'ліміти й моделі збережено'
+    del os.environ['FAKE_CLAUDE_TEXT']
+    pg.js("(()=>{const s=document.querySelectorAll('#ch-sets select');s[0].value='haiku';s[0].onchange();s[1].value='acceptEdits';s[1].onchange()})()"); pg.wait("CL.mode==='acceptEdits'&&CL.model==='haiku'", 'модель і дозволи обрано')
+    assert a.model == 'haiku' and a.mode == 'acceptEdits' and S.WHERE.settings()['ai_model'] == 'haiku', 'вибір діє одразу й запам\'ятовується'
+
+    # a question: answered here by the keyboard, then one more from another tab
+    say('питання'); pg.wait("document.querySelector('#ch-list .askc:not(.done) fieldset')", 'картка запитання'); pg.shot('chat_ask')
+    pg.js("document.querySelector('#ch-list .askc .primary').click()"); assert pg.js("document.activeElement.type==='radio'") and S.TERMS['T_UA'].open(), 'без вибору не надсилається'
+    pg.key(' ', 32); pg.js("document.activeElement.click();document.querySelector('#ch-list .askc .primary').click()"); pg.wait(idle, 'після відповіді'); assert 'Пишу так: 24 грудня.' in text(), text()
+    say('питання'); pg.wait("document.querySelector('#ch-list .askc:not(.done) fieldset')", 'друге запитання'); pg.js("setTab('overview')"); pg.wait("document.querySelector('#askbox .askc')", 'картка на іншій вкладці', 10)
+    pg.js("(()=>{const i=document.querySelector('#askbox .own input[type=text]');i.focus()})()"); pg.cmd('Input.insertText', text='24/12'); pg.js('poll()'); time.sleep(.6)
+    said, end = lambda: [x['text'] for x in S.NOTICES['items'] if x['id'] == 'T_UA'][-1:], time.time() + 6  # Studio looks every 2 s
+    while said() != ['ШІ питає: Як писати дати?'] and time.time() < end: time.sleep(.1)
+    assert said() == ['ШІ питає: Як писати дати?'], S.NOTICES['items'][-3:]
+    assert pg.js("document.activeElement.value==='24/12'&&document.querySelector('#askbox .own input[type=radio]').checked"), 'опитування не забирає того, що пишуть'
+    for w in (1024, 1440):
+        pg.size(w); time.sleep(.2); pg.shot(f'chat_card_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: картка вміщується'; bad = json.loads(pg.js(A11Y)); assert not bad, bad
+    pg.js("document.querySelector('#askbox .askc .primary').click()"); pg.wait("!document.querySelector('#askbox .askc')", 'картку закрито'); pg.js("setTab('claude')"); pg.wait("$('ch-list')&&$('ch-list').innerText.includes('Пишу так: 24/12.')", 'відповідь з іншої вкладки дійшла')
+
+    # permissions, helpers, stop, a picture
+    pg.js("DET.activity.asks=[]"); say('дозвіл'); pg.wait("document.querySelector('#ch-list .askc:not(.done) pre')", 'картка дозволу'); pg.shot('chat_allow')
+    pg.js("[...document.querySelectorAll('#ch-list .askc:not(.done) button')].find(b=>b.textContent==='Ні…').click()"); assert pg.js("document.activeElement.placeholder.startsWith('Що зробити')"), 'пояснення до відмови'
+    pg.cmd('Input.insertText', text='спершу тест'); pg.key('Enter', 13); pg.wait(idle, 'після відмови'); t = text(); assert 'They said: спершу тест' in t and 'Не дозволено: Збирає й установлює мод — «спершу тест»' in t, t
+    say('дозвіл'); pg.wait("document.querySelector('#ch-list .askc:not(.done) .wrapb')", 'ще дозвіл'); pg.js("document.querySelector('#ch-list .askc:not(.done) .wrapb').click()"); pg.wait(idle, 'назавжди'); assert 'Назавжди.' in text()
+    say('помічник'); pg.wait("$('ch-live').innerText.includes('Перекладає b01 — Читає b01.json')", 'помічника видно'); pg.shot('chat_helper'); pg.wait(idle, 'помічник закінчив')
+    # the course of the stage beside the talk
+    assert pg.js("getComputedStyle($('ch-stage')).display==='none'"), 'без етапу панелі немає'; sj = os.path.join(d, 'session.json'); stage = lambda: pg.js("$('ch-stage').innerText")
+    put(sj, {'now': {'stage': 'translate', 't': time.time(), 'step': 4, 'note': 'чекаю перекладача'}, 'next': None}); say('помічник'); pg.js('poll()'); pg.wait("$('ch-stage').innerText.includes('чекаю перекладача')&&$('ch-stage').innerText.includes('Помічники: 1')", 'хід етапу')
+    t = stage(); assert 'Глосарій і переклад' in t and 'Перекладає b01' in t and 'Продовжити' not in t and pg.js("document.querySelectorAll('#ch-stage li.done').length===3&&document.querySelector('#ch-stage li[aria-current]').innerText.includes('Переклад')&&getComputedStyle(document.querySelector('.chlive .hl')).display==='none'"), t; pg.shot('stage_run')
+    btn = lambda t, w: pg.js(f"[...document.querySelectorAll('{w} button')].find(b=>b.textContent.includes({json.dumps(t)})).click()")
+    btn('Пауза', '#ch-stage'); pg.wait("$('ch-stage').innerText.includes('Закінчує почате')&&$('ch-list').innerText.includes('Пауза: закінчити почате')", 'пауза'); assert 'Зроби паузу' not in text() and pg.js("!!CHATS[CUR].info.tasks.length"), 'помічник допрацьовує'
+    pg.wait(idle + "&&$('ch-list').innerText.includes('Почате закінчено')", 'зупинився'); assert not a.pausing; pg.js('poll()'); pg.wait("$('ch-stage').innerText.includes('Продовжити етап')", 'продовжити')
+    pg.size(1024); time.sleep(.3); assert pg.js("$('ch-stage').offsetHeight<110&&$('ch-stage').getBoundingClientRect().bottom<=$('ch-list').getBoundingClientRect().top"), 'вузьке вікно: смужка з поточним кроком'; pg.shot('stage_1024'); btn('Усі кроки', '#ch-stage'); assert pg.js("$('ch-stage').innerText.includes('Аудит глосарія')"); pg.shot('stage_1024_open'); bad = json.loads(pg.js(A11Y)); assert not bad, bad; btn('Згорнути', '#ch-stage'); pg.size(1440)
+    pg.js("setTab('overview')"); pg.wait("$('page')&&$('page').innerText.includes('Сесію «Глосарій і переклад» не закінчено: крок 4 з 6, «Переклад»')", 'незакінчений етап в «Огляді»'); pg.shot('stage_overview'); btn('Продовжити етап', '#page'); pg.wait("TAB==='claude'&&$('ch-list')&&$('ch-list').innerText.includes('Продовжуй з того місця')&&" + idle, 'етап продовжено'); assert S.TERMS['T_UA'] is a, 'та сама сесія'
+    put(sj, {'now': None, 'next': None}); pg.js('poll()'); pg.wait("!$('ch-stage').innerText", 'етапу немає')
+    say('довго'); pg.wait("$('ch-list').innerText.includes('20 21 22')", 'потік'); assert pg.js("closeRisks().length===1"), 'закриття вікна під час роботи питає'
+    pg.js("[...$('ch-btns').querySelectorAll('button')].find(b=>b.textContent.includes('Зупинити')).click()"); pg.wait(idle, 'зупинено'); assert 'Зупинено' in text(); pg.js('poll()'); time.sleep(.5); assert pg.js("closeRisks().length===0"), 'сесія, що відповіла, закриттю не заважає'
+    pg.js("(async()=>{const c=document.createElement('canvas');c.width=3200;c.height=1800;c.getContext('2d').fillRect(0,0,9,9);await chAdd([await new Promise(r=>c.toBlob(r))])})()"); pg.wait("document.querySelector('#ch-imgs img')", 'знімок додано'); say('що тут?'); pg.wait(idle + "&&$('ch-list').innerText.includes('Знімків екрана: 1')", 'знімок дійшов'); assert [x for x in a.items if x['kind'] == 'user'][-1]['images'] == 1
+    say('вхід'); pg.wait("[...document.querySelectorAll('#ch-list .nt.bad button')].some(b=>b.textContent==='Увійти…')", 'немає входу — кнопка')
+    say('ліміт'); pg.wait("$('livebox').innerText.includes('Ліміт підписки Claude вичерпано')&&[...document.querySelectorAll('#ch-list .nt.bad button')].some(b=>b.textContent==='Агент…')", 'ліміт вичерпано — смужка'); pg.shot('chat_full')
+    for w in (1024, 1440):
+        pg.size(w); time.sleep(.2); pg.shot(f'chat_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1&&$("ch-list").scrollWidth<=$("ch-list").clientWidth+1'), f'{w}px: немає горизонтальної прокрутки'
+        assert pg.js("(()=>{const r=$('ch-in').closest('.chbox').getBoundingClientRect();return r.bottom<=innerHeight&&r.top>200})()"), 'поле вводу внизу вікна'; bad = json.loads(pg.js(A11Y)); assert not bad, bad
+
+    # a folder with someone's own Claude settings: no talk before Claude Code itself has asked
+    x = os.path.join(home, 'X_UA'); os.makedirs(os.path.join(x, '.claude')); put(os.path.join(x, 'project.json'), {'game_path': home, 'title': 'Чужа'}); put(os.path.join(x, '.claude', 'settings.json'), {'hooks': {}})
+    try: S.chat_start({'id': 'X_UA', 'text': 'привіт'}); raise SystemExit('чужі налаштування Claude прийнято мовчки')
+    except ValueError as e: assert 'довіряєте' in str(e) and 'X_UA' not in S.TERMS, e
+    put(home + '/.claude.json', {'projects': {home.replace('\\', '/'): {'hasTrustDialogAccepted': True}}}); assert S.folder_trusted(x), 'теку, погоджену в Claude Code, прийнято'; shutil.rmtree(x)
+
+    # the list of sessions; a closed one opens for reading without starting anything, the next message goes on in it
+    sid = a.session; pg.js("chAll()"); pg.wait("document.querySelectorAll('#ch-list .srow').length===1&&$('ch-list').innerText.includes('Склади глосарій')", 'список сесій'); pg.shot('chat_list')
+    S.TERMS['T_UA'].stop(); pg.js("setTab('overview')"); pg.js("setTab('claude')"); pg.wait("$('ch-list')&&CL&&!CL.running", 'сесію закрито')
+    pg.js("chAll()"); pg.wait("document.querySelector('#ch-list .srow button')", 'список'); pg.js("document.querySelector('#ch-list .srow button').click()"); pg.wait("$('ch-list').innerText.includes('Пишу так: 24/12.')", 'стара розмова'); assert not S.term_running('T_UA') and pg.js("$('clbar').innerText.includes('Сесію закрито')"), 'читання нічого не запускає'
+    say('ще раз'); pg.wait(idle + "&&$('ch-list').innerText.includes('режим acceptEdits')", 'сесію продовжено'); a = S.TERMS['T_UA']; assert a.session == sid and a.model == 'haiku' and len(a.items) > 10, 'та сама сесія, та сама модель'
+
+    # a ready request of a button starts a new session; while the AI works it waits in the box
+    pg.js("claudeTask('довго перезбирай')"); pg.wait("CHATS[CUR].info&&CHATS[CUR].info.state==='working'&&$('ch-list').innerText.includes('довго перезбирай')", 'запит кнопки'); assert S.TERMS['T_UA'].session != sid, 'нова сесія'
+    pg.js("claudeTask('другий запит')"); pg.wait("$('ch-in')&&$('ch-in').value==='другий запит'", 'запит чекає в полі'); pg.js("chCut()"); pg.wait(idle, 'зупинено')
+    pg.js("(async()=>{await setPref('chat',false);renderClaude()})()"); pg.wait("$('ch-list')", 'розпочата розмова лишається розмовою'); S.TERMS['T_UA'].stop(); pg.js('renderClaude()'); pg.wait("!$('ch-list')&&$('clbar').innerText.includes('Нова сесія')", 'вимкнено: термінал'); pg.js("setPref('chat',true)")
+    assert not pg.errors, pg.errors; os.path.expanduser = real
+
+
 def main():
     edge = next((e for e in S.EDGE if os.path.exists(e)), None)
     if not edge: print('Edge не знайдено — тест пропущено'); return
@@ -563,7 +722,10 @@ def main():
         pg = Page(page['webSocketDebuggerUrl'])
         for c in ('Runtime.enable', 'Page.enable'): pg.cmd(c)
         pg.size(1440)
-        try: test(pg, d)
+        try:
+            todo = {'--main': lambda: test(pg, d), '--build': lambda: test_build(pg, tmp), '--chat': lambda: test_chat(pg, d)}
+            for k, fn in todo.items():
+                if k in sys.argv or not any(x in sys.argv for x in todo): fn()
         except AssertionError:
             pg.shot('fail'); print('review:', S.REVIEW); print('помилки на сторінці:', pg.errors); raise
         finally:

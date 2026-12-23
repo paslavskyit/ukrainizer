@@ -52,6 +52,8 @@ def _check(ok, what):
 
 
 class Pty:
+    kind = 'term'
+
     def __init__(self, argv, cwd, cols=120, rows=30, env=None):
         self.out = bytearray(); self.start = 0  # self.start = offset of self.out[0] in the whole output
         self.cond = threading.Condition(); self.alive = True; self._closed = False; self.ended = None; self.started = time.time()

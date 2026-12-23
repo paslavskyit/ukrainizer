@@ -5,6 +5,7 @@ references/ui_memory.json: {"auto": {en: uk}, "hint": {en: [variants]}}. English
   hint — depend on context or gender (Medium, Open, Aim): the translator gets the variants in the field "mem"
 
   python -I memory.py suggest             # labels two or more projects share that are not in the memory yet
+                                          # (the user ticks them in ЇҐЄ Studio: «Глосарій» → «Спільні написи»)
   python -I memory.py add "<en>" "<uk>"   # add / change an auto label (with the user's agreement)
 """
 import collections, json, os, re, sys
@@ -46,18 +47,27 @@ def auto(mem, en):
 def hint(mem, en): return mem['hint'].get(norm(en))
 
 
+def candidates(games):
+    """{game: [{en, uk}]} -> [(en, [variants, the commonest first], how many games)]: labels of two or more games the memory does not know."""
+    mem = load(); seen = collections.defaultdict(dict)
+    for g, rows in games.items():
+        for r in rows:
+            k = norm(r['en'] or '')
+            if r['uk'] and len(k) > 2 and len(k.split()) <= 3 and not re.search(r'[.!?]', k):
+                seen[k].setdefault(g, TAIL.sub('', r['uk']).strip())
+    out = []
+    for k, v in sorted(seen.items(), key=lambda x: (-len(x[1]), x[0])):
+        if len(v) < 2 or k in mem['auto'] or k in mem['hint']: continue
+        u = {}  # «Гучність», «ГУЧНІСТЬ» and «гучність» are one label; auto() gives it the case of the original
+        for x in v.values(): u.setdefault(x.lower(), []).append(x)
+        out.append((k, [x[0][:1].upper() + (x[0][1:].lower() if x[0].isupper() and len(x[0]) > 3 else x[0][1:]) for x in sorted(u.values(), key=len, reverse=True)], len(v)))
+    return out
+
+
 def suggest():
     sys.path.insert(0, os.path.join(HERE, '..', '..', 'studio'))
     import studio as S  # knows every project's file layout
-    mem = load(); seen = collections.defaultdict(dict)
-    for d in S.project_dirs():
-        for r in S.project_data(d)['rows']:
-            k = norm(r['en'] or '')
-            if r['uk'] and len(k) > 2 and len(k.split()) <= 3 and not re.search(r'[.!?]', k):
-                seen[k].setdefault(os.path.basename(d), norm(r['uk']))
-    for k, v in sorted(seen.items(), key=lambda x: (-len(x[1]), x[0])):
-        if len(v) > 1 and k not in mem['auto'] and k not in mem['hint']:
-            u = sorted(set(v.values())); print(f'{len(v)} ігри  {"=" if len(u) == 1 else "РІЗНО"}  {k}  ->  {" / ".join(u)}')
+    for k, u, n in candidates({d: S.project_data(d)['rows'] for d in S.project_dirs()}): print(f'{n} ігри  {"=" if len(u) == 1 else "РІЗНО"}  {k}  ->  {" / ".join(u)}')
 
 
 def add(en, uk):

@@ -12,7 +12,9 @@ Format 1 — all files in the project's root, one shape each:
                         "mod_dir": where the mod is installed — relative to game_path, or %LOCALAPPDATA%/...,
                         "translator": "claude" | "mixed" | "local", "llm_provider" (providers.py; none = ollama) and "llm_model" — who translates, the user's choice in ЇҐЄ Studio,
                         "spoken": regex of key / cat / ctx / file — which lines are dialogue (for "mixed"),
-                        "build": the script that builds and installs the mod, e.g. "tools/build.py"}
+                        "build": the script that builds and installs the mod, e.g. "tools/build.py", with arguments if it needs any.
+                        ЇҐЄ Studio runs it itself (command()), so it takes two more: --install — copy the result into the game,
+                        --test — «[ЇҐЄ] » before every original line instead of the translation; exit code 0 only when all went well}
   local.json           {"game_path", "translator", "llm_provider", "llm_model"} — this computer's part of the passport (LOCAL_KEYS):
                         wins over project.json, `set` writes these fields here, it is never handed to anyone else
   units.json           [{"key": "...", "en": "...", "pl"|"cs"|"ru": reference, ...context}]  — the original, in game order
@@ -28,7 +30,7 @@ Scripts of a game never contain paths of this computer. tools/*.py of a project 
 
 Projects without "format" are older: they work as they are and are neither checked nor converted.
 """
-import glob, json, os, re, sys
+import glob, json, os, re, shlex, sys
 
 if (_here := os.path.dirname(os.path.abspath(__file__))) not in sys.path: sys.path.insert(0, _here)
 import pipeline as PL  # noqa: E402  (the same folder: python -I does not add it)
@@ -74,6 +76,20 @@ def load(work):
     return p
 
 
+def command(work, p, test=False):
+    """How to build the mod: [script, argument, ...] of the field «build»; --install and --test are added when the script knows them.
+    Only a script of this project; ValueError says why there is nothing to run."""
+    try: a = shlex.split(str(p.get('build') or '').replace('\\', '/'))
+    except ValueError: a = [str(p.get('build'))]
+    if not a: raise ValueError('у project.json не записано, чим збирати мод')
+    f, root = os.path.realpath(os.path.join(work, a[0])), os.path.realpath(work)
+    if os.path.isabs(a[0]) or not a[0].lower().endswith('.py') or not os.path.normcase(f).startswith(os.path.normcase(root) + os.sep) or not os.path.isfile(f):
+        raise ValueError(f'скрипту збірки «{a[0]}» у проєкті немає')
+    with open(f, encoding='utf-8-sig', errors='replace') as h: knows = set(re.findall(r'''["'](--install|--test)["']''', h.read()))
+    if test and '--test' not in knows: raise ValueError('скрипт збірки не вміє робити тестовий мод')
+    return [f] + a[1:] + [x for x in ('--install', '--test')[:2 if test else 1] if x in knows and x not in a]
+
+
 def check(work):
     """-> [problem in plain Ukrainian]; [] for an older project or when everything is in order."""
     pj = os.path.join(work, 'project.json'); bad = []
@@ -101,8 +117,9 @@ def check(work):
     m, b = str(p.get('mod_dir') or ''), str(p.get('build') or '')
     if m and (re.match(r'[A-Za-z]:|[\\/]', m) or '..' in re.split(r'[\\/]', m)):
         bad.append('project.json: «mod_dir» має бути відносно теки гри або починатися з %LOCALAPPDATA%')
-    if b and (os.path.isabs(b) or '..' in re.split(r'[\\/]', b) or not os.path.isfile(os.path.join(work, b))):
-        bad.append(f'project.json: скрипту збірки «{b}» у проєкті немає')
+    if b:
+        try: command(work, p)
+        except ValueError as e: bad.append(f'project.json: {e}')
 
     # --- the lines
     units = get('units.json', list, 'список рядків'); keys = None

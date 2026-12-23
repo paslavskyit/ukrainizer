@@ -40,7 +40,7 @@ merge re-applies every reviewer file in stage order (REVIEW_DIRS; files inside a
 proof10), so re-merging never loses editors', proofreaders' or gender checkers' work (it used to keep only overrides).
 Run each stage's split AFTER the previous stage is applied, so its reviewers see the current text.
 """
-import collections, glob, json, os, re, shutil, subprocess, sys, tempfile, time
+import collections, glob, json, os, re, shutil, subprocess, sys, tempfile, time, threading
 
 sys.stdout.reconfigure(encoding='utf-8')
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -84,7 +84,7 @@ def load(p, default=None):
 def save(p, data):
     """Atomic write (temp file + replace): a reader such as ЇҐЄ Studio never sees half a file. Retried while busy."""
     os.makedirs(os.path.dirname(os.path.abspath(p)), exist_ok=True)
-    tmp = f'{p}.{os.getpid()}.tmp'
+    tmp = f'{p}.{os.getpid()}.{threading.get_ident()}.tmp'  # Studio saves the same file from several threads
     with open(tmp, 'w', encoding='utf-8') as f: json.dump(data, f, ensure_ascii=False, indent=1)
     for _ in range(30):
         try: os.replace(tmp, p); return

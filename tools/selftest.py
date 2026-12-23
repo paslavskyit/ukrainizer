@@ -2,11 +2,12 @@
 
 Запуск:  python -I tools\\selftest.py      Код виходу 0 і «OK» — усе гаразд; інакше AssertionError з назвою випадку.
 """
-import shutil, json, os, subprocess, sys, tempfile, time
+import shutil, json, os, subprocess, sys, tempfile, threading, time
 sys.dont_write_bytecode = True
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'studio'))
 import studio as S  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import release_snapshot as R  # noqa: E402  (studio put skill/scripts on sys.path)
 
 PIPE = os.path.join(ROOT, 'skill', 'scripts', 'pipeline.py')
@@ -158,6 +159,41 @@ with tempfile.TemporaryDirectory() as tmp:
     code, _ = S.save_row({'id': 'T_UA', 'k': 'b', 'uk': 'Зачинити'})
     assert code == 200 and get(tr)[1]['uk'] == 'Зачинити' and S.PL.journal(d)[-1]['new'] == 'Зачинити', 'правка Studio (list)'
 
+    # games outside Steam: GOG from the registry, a name for a folder chosen by hand, a cover only if the user wants one
+    import winreg, after_install as AI
+    key = rf'Software\YiGeYe selftest {os.getpid()}'; gog = os.path.join(tmp, 'GOG Games', 'Gwent'); os.makedirs(gog); was = S.GOG_KEY; S.GOG_KEY = (winreg.HKEY_CURRENT_USER, key)
+    try:
+        for n, v in (('77', {'gameID': '77', 'gameName': 'Гвинт', 'path': gog, 'BUILDID': '5'}), ('78', {'gameID': '78', 'gameName': 'Add-on', 'path': gog, 'dependsOn': '77'}), ('79', {'gameName': 'Gone', 'path': gog + 'x'})):
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, f'{key}\\{n}') as k:
+                for a, b in v.items(): winreg.SetValueEx(k, a, 0, winreg.REG_SZ, b)
+        assert S.gog_games() == [{'store': 'gog', 'appid': '77', 'title': 'Гвинт', 'path': gog, 'build': '5'}], S.gog_games()
+    finally:
+        S.GOG_KEY = was
+        for n in ('\\77', '\\78', '\\79', ''): winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key + n)
+    put(os.path.join(gog, 'goggame-77.info'), {'gameId': '77', 'rootGameId': '77', 'name': 'Gwent'}); put(os.path.join(gog, 'goggame-78.info'), {'gameId': '78', 'rootGameId': '77', 'name': 'Add-on'})
+    g = S.folder_game(gog); assert (g['store'], g['appid'], g['title']) == ('gog', '77', 'Gwent'), g
+    odd = os.path.join(tmp, 'My_game [x] v1.2'); os.makedirs(os.path.join(odd, 'G_Data')); assert S.folder_game(odd)['title'] == 'My game [x]', S.folder_game(odd)
+    with open(os.path.join(odd, 'G_Data', 'app.info'), 'w', encoding='utf-8') as f: f.write('Maker\nReal Name\n')
+    assert S.folder_game(odd)['title'] == 'Real Name' and S.folder_game(os.path.join(tmp, 'Half-Life 2'))['title'] == 'Half-Life 2', 'назва гри з теки'
+    cid = S.create({'game_path': odd, 'name': 'Cov', 'title': '  Моя   гра '}); cd = os.path.join(tmp, S.GAMES, cid); assert S.load_project(cid)['title'] == 'Моя гра' and S.images(S.load_project(cid))['portrait'] is None, 'без обкладинки'
+    pic = os.path.join(tmp, 'pic.dat'); jpg = b'\xff\xd8\xff\xe0one'
+    def cover(b, chosen=True):
+        with open(pic, 'wb') as f: f.write(b)
+        (S._picked.add if chosen else S._picked.discard)(os.path.normcase(pic))
+        try: S.game_set({'id': cid, 'cover': pic, 'title': 'Інша'})
+        except ValueError as e: return str(e)
+        return [x for x in os.listdir(cd) if x.startswith(S.COVER)]
+    assert 'через кнопку' in cover(jpg, False) and 'не картинка' in cover(b'MZ program') and S.load_project(cid)['title'] == 'Моя гра', 'чужий шлях і не картинка: нічого не змінено'
+    a = cover(jpg); b = cover(jpg + b'2'); assert len(a) == len(b) == 1 and a != b and a[0].endswith('.jpg') and S.images(S.load_project(cid))['own'].endswith(b[0]) and S.SH.shared(b[0]), (a, b)
+    S.game_set({'id': cid, 'cover': ''}); assert S.images(S.load_project(cid))['own'] is None and S.load_project(cid)['title'] == 'Інша' and S.PROJ.check(cd) == [], 'обкладинку прибрано, назву змінено'
+    shutil.rmtree(cd)
+    # the uninstaller: «видалити налаштування» leaves the user's words and whatever else lies there
+    base = os.path.join(tmp, 'Local', 'YiGeYe'); real = AI.where.APPDATA; AI.where.APPDATA = base; os.makedirs(os.path.join(base, 'games')); os.makedirs(os.path.join(base, 'updates'))
+    try:
+        for x in (*AI.SETTINGS, 'extra.csv', 'ui_memory.json'): open(os.path.join(base, x), 'w').close()
+        AI.forget(); assert sorted(os.listdir(base)) == ['extra.csv', 'games', 'ui_memory.json'], os.listdir(base)
+    finally: AI.where.APPDATA = real
+
     # the format of new games: a good project passes, every kind of mistake is named, an older project is left alone
     import project as PJ
     gid = S.create({'game_path': tmp, 'name': 'Fresh', 'title': 'Нова'}); gd = os.path.join(tmp, S.GAMES, gid)
@@ -242,6 +278,66 @@ with tempfile.TemporaryDirectory() as tmp:
         pos, b = t.read_from(pos, 2); out += b
         if not b and not t.alive: break
     assert b'ukr-ok' in out and not t.alive, 'вбудований термінал'
+
+    # the same session as a talk (studio/agent.py) with a Claude Code that is not real (fake_claude.py)
+    import agent as AG
+    FAKE = [sys.executable, '-I', os.path.join(ROOT, 'tools', 'fake_claude.py')]; env = {**os.environ, 'FAKE_CLAUDE_HOME': tmp, 'FAKE_CLAUDE_HELPER': '0.6'}
+    def until(f, what, sec=15):
+        end = time.time() + sec
+        while not f():
+            assert time.time() < end, ('не дочекалися: ' + what, a.info()['state'], a.items[-3:]); time.sleep(.01)
+    told = {}; a = AG.Agent(FAKE, tmp, env, tell=lambda k, v: told.update({k: v})); last = lambda k='text': [x for x in a.items if x['kind'] == k][-1]
+    def ask(t, what='відповідь', **kw): a.say(t, **kw); until(lambda: a.state != 'working', what)
+    ask('привіт'); assert last()['text'] == 'Модель default, режим default, знімків 0.' and last()['done'] and a.model == 'default' and a.ctx == 21000, ('відповідь частинами складається в одне повідомлення', last(), a.info())
+    until(lambda: 'models' in told, 'моделі'); assert told['limits']['week']['used'] == .64 and [m['value'] for m in a.models] == ['default', 'haiku'], 'ліміти й моделі від Claude Code'
+    a.set_model('haiku'); a.set_mode('acceptEdits'); ask('ще', images=[{'type': 'image/png', 'data': 'AA=='}, {'type': 'text/html', 'data': 'AA=='}]); assert last()['text'] == 'Модель haiku, режим acceptEdits, знімків 1.' and last('user')['images'] == 1, ('модель, режим, знімок', last())
+    for bad in (lambda: a.set_model('--x'), lambda: a.set_mode('bypassPermissions'), lambda: a.say('  ')):
+        try: bad(); raise AssertionError('прийнято хибне')
+        except ValueError: pass
+    ask('питання'); c = a.open()[0]; assert a.state == 'waiting' and a.text() == 'ШІ чекає на вашу відповідь' and c['questions'][0]['options'][1]['label'] == '24.12', 'картка запитання'
+    try: a.answer(c['rid'], {'answers': {}}); raise AssertionError('порожня відповідь')
+    except ValueError: assert a.open(), 'без відповіді картка лишається'
+    a.answer(c['rid'], {'answers': {'Як писати дати?': 'своя відповідь'}}); until(lambda: a.state == 'idle', 'після відповіді'); assert last()['text'] == 'Пишу так: **своя відповідь**.' and last('ask')['state'] == 'done', 'відповідь дійшла'
+    try: a.answer(c['rid'], {'answers': {'Як писати дати?': 'x'}}); raise AssertionError('друга відповідь')
+    except ValueError: pass
+    for do, want in (({'do': 'yes'}, 'Мод зібрано.'), ({'do': 'always'}, 'Назавжди.'), ({'do': 'no', 'text': 'спершу тест'}, 'Гаразд: The user refused. They said: спершу тест')):
+        ask('дозвіл'); c = a.open()[0]; assert c['title'] == 'Збирає й установлює мод' and 'tools/build.py --install' in c['detail'] and c['always'].startswith('Завжди дозволяти: Bash('), c
+        a.answer(c['rid'], do); until(lambda: a.state == 'idle', 'після дозволу'); assert last()['text'] == want, (do, last()['text'])
+    assert [s['state'] for s in last('work')['steps']] == ['ok', 'bad'] and last('work')['steps'][0]['text'] == 'Читає units.json', 'дії складено разом'
+    ask('план'); c = a.open()[0]; assert c['plan'] and '1. Глосарій' in c['detail'] and not c['always']; a.answer(c['rid'], {'do': 'yes'}); until(lambda: a.state == 'idle', 'план')
+    a.say('помічник'); until(lambda: a.text() == 'Працюють помічники' and a.info()['tasks'][0]['uses'] == 3, 'помічник'); assert a.state == 'working' and len(a.tasks) == 1, 'поки працює помічник, ШІ не «відповів»; чужі завдання не рахуються'
+    until(lambda: a.state == 'idle', 'помічник закінчив'); assert last()['text'] == 'Помічник закінчив.', 'сесія прокинулася сама'
+    a.say('довго'); until(lambda: last()['text'].startswith('0 1 2'), 'потік'); v = a.v; a.interrupt(); until(lambda: a.state == 'idle', 'зупинка'); assert last('note')['text'] == 'Зупинено' and last()['done'], 'зупинено посеред речення'
+    e = a.events(v); assert e['items'] and all(x['v'] > v for x in e['items']) and a.events(e['v'], hold=0)['items'] == [], 'сторінка отримує лише зміни'
+    ask('ліміт'); assert last('note')['why'] == 'rate_limit' and not any('hit your limit' in x['text'] for x in a.items if x['kind'] == 'text'), 'помилка — один раз і з причиною'
+    ask('впади', 'падіння'); assert a.state == 'ended' and 'Щось зламалося' in last('note')['text'], 'падіння показано'
+    try: a.say('є хто?'); raise AssertionError('повідомлення мертвій сесії')
+    except ValueError: pass
+    f = os.path.join(tmp, '.claude', 'projects', 'fake', a.session + '.jsonl'); h = AG.history(f, strip='при')
+    assert [x['kind'] for x in h[:2]] == ['user', 'text'] and h[0]['text'] == 'віт' and any(x['kind'] == 'work' for x in h) and {'kind': 'note', 'text': 'Зупинено'} in h, 'розмова закритої сесії з її файлу'
+    a = AG.Agent(FAKE, tmp, env, a.session, h); assert len(a.items) == len(h); a.say('дозвіл'); until(lambda: a.open(), 'картка'); sid = a.session; a.stop(); until(lambda: a.state == 'ended', 'закриття'); assert last('allow')['state'] == 'gone' and not any(x['kind'] == 'note' and x.get('bad') for x in a.items), 'закриття знімає картку й не є помилкою'
+    code = f'import sys; sys.path.insert(0, {os.path.join(ROOT, "studio")!r}); import agent, os, time; a = agent.Agent({FAKE!r}, {tmp!r}); a.say("довго"); time.sleep(.5); print(a.p.pid, flush=True); os._exit(1)'
+    pid = subprocess.run([sys.executable, '-c', code], capture_output=True, encoding='utf-8', env=env).stdout.strip(); time.sleep(.3)
+    assert pid and pid not in subprocess.run(['tasklist', '/FI', f'PID eq {pid}'], capture_output=True, encoding='utf-8', errors='replace').stdout, 'Studio впала — сесія ШІ не працює далі сама'
+    AG.HELLO, was = .5, AG.HELLO; a = AG.Agent(FAKE, tmp, {**env, 'FAKE_CLAUDE_SILENT': '1'}); until(lambda: any(x.get('why') == 'silent' for x in a.items), 'мовчання'); a.stop(); AG.HELLO = was
+    def full(*x): raise OSError('диск повний')
+    a = AG.Agent(FAKE, tmp, env, tell=full); ask('привіт'); assert a.state == 'idle' and last()['done'], 'не записалися ліміти — розмова триває'
+    keep, S.claude_env, S.to_bin = (S.claude_env, S.to_bin), lambda account=False: {'ANTHROPIC_API_KEY': 'новий'}, lambda d: binned.append((d, a.alive)); binned = []
+    try:
+        a.key = None; S.TERMS['T_UA'] = a
+        try: S.chat_say({'id': 'T_UA', 'text': 'ще'}); raise AssertionError('повідомлення пішло через старий ключ')
+        except ValueError as e: assert 'завершено' in str(e), 'за цим словом сторінка продовжує сесію новим процесом'
+        a.key = 'новий'; S.chat_say({'id': 'T_UA', 'text': 'ще'}); until(lambda: a.state == 'idle' and not a.turn, 'той самий ключ')
+        S.BUILDS['T_UA'] = {'on': True, 't': 0}
+        try: S.trash_project({'id': 'T_UA'}); raise AssertionError('видалено під час збірки')
+        except ValueError as e: assert 'збирається' in str(e), e
+        S.BUILDS.clear(); S.trash_project({'id': 'T_UA'}); assert binned == [(d, False)], ('сесія ШІ тримала б теку', binned)
+    finally: S.claude_env, S.to_bin = keep; S.TERMS.clear(); S.BUILDS.clear()
+    errs = []
+    def save(n):
+        try: [S.PL.save(os.path.join(tmp, 'same.json'), {'n': n}) for _ in range(40)]
+        except OSError as e: errs.append(e)
+    ts = [threading.Thread(target=save, args=(n,)) for n in range(4)]; [t.start() for t in ts]; [t.join() for t in ts]; assert not errs, ('один файл з кількох потоків', errs)
 
     # someone else's finished localization: import_l10n.py -> imported_uk.json; merge keeps it; Studio copies and compares
     IMP = os.path.join(ROOT, 'skill', 'scripts', 'import_l10n.py')
@@ -602,6 +698,11 @@ with tempfile.TemporaryDirectory() as w:
     S._picked.add(os.path.normcase(os.path.abspath(bd))); r = S.backup_restore({'path': bd})
     assert r['id'] == 'G2_UA' and r['same'] == ['G_UA'] and S.load_project('G2_UA')['uid'] == uid and S.kin(S.load_project('G_UA'))['twins'][0]['id'] == 'G2_UA', ('відновлено копією', r)
     z = S.export_project({'id': 'G_UA', 'show': False})['path']; assert S.project_zip(z)['same'] == ['G2_UA', 'G_UA'] or sorted(S.project_zip(z)['same']) == ['G2_UA', 'G_UA'], 'архів знає, що це той самий переклад'
+    # scripts from the shared folder: every changed one waits to be looked at, and rules.py is not executed by the merge
+    A2 = os.path.join(w, 'C', 'G_UA'); os.makedirs(A2); who('Гість'); S.HOME = os.path.join(w, 'C'); put(os.path.join(A2, S.PL.LOCAL), {'share': sc}); SH.sync(A2); S.SHARE.clear(); ran = os.path.join(w, 'ran')
+    open(os.path.join(sc, 'build.py'), 'w').write('print(2)'); open(os.path.join(sc, 'rules.py'), 'w').write(f'open({ran!r}, "w").close(); RULES = []'); put(os.path.join(sc, 'project.json'), {**get(os.path.join(sc, 'project.json')), 'build': 'build.py'})
+    s = S.share_run('G_UA'); assert get(os.path.join(A2, SH.CODE_NEW)) == ['build.py', 'project.json', 'rules.py'] and s['merge'] and 'rules.py' in s['merge_error'] and not os.path.exists(ran), ('чужий код не запускається', s)
+    S.code_trust({'id': 'G_UA'}); s = S.share_run('G_UA'); assert os.path.exists(ran) and not s['merge'] and not s['merge_error'], ('після перегляду переклад перебудовано', s)
 
 # updates of an installed copy: GitHub's releases -> the newest installer with a checksum; a damaged download is thrown away
 def rel(v, **kw):
@@ -680,6 +781,130 @@ with tempfile.TemporaryDirectory() as w:
         st[0] = 'idle'; got = S.notices(0, 0); assert [(x['title'], x['kind']) for x in got['items']] == [('Гра N', 'ai')] and got['seq'] == 1, got
         st[0] = 'waiting'; assert S.notices(1, 0)['items'] == [] and not S.long_work(), 'нагадування не дублює сповіщення'
     finally: WH.APPDATA, S.HOME, S.hook_state, S.NOTICES = keep
+
+# the steps of a stage: session.py step -> Studio; the same stage in a fresh session goes on from the same step
+with tempfile.TemporaryDirectory() as w:
+    run = lambda *a: subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'skill', 'scripts', 'session.py'), a[0], w, *a[1:]], capture_output=True, text=True, encoding='utf-8')
+    assert S.SESS.current(w) is None and run('step', '2').returncode and set(S.SESS.STEPS) == set(S.SESS.STAGES), 'без сесії кроків немає'
+    r = run('start', 'translate'); assert '4. Переклад' in r.stdout and S.SESS.current(w)['step'] == 1, r.stdout + r.stderr
+    assert run('step', '9').returncode and run('step', '4', '--note', 'чекаю 3 перекладачів').returncode == 0; c = S.SESS.current(w); assert (c['step'], c['note'], c['steps'][3]) == (4, 'чекаю 3 перекладачів', 'Переклад'), c
+    open(os.path.join(w, 'coord_notes.md'), 'w').close(); r = run('end', 'translate', '--next', 'translate', '--done', 'половину'); assert r.returncode == 0 and S.SESS.current(w) is None, r.stderr
+    r = run('start', 'translate'); assert S.SESS.current(w)['step'] == 4 and '← звідси' in r.stdout; put(os.path.join(w, 'session.json'), {'now': {'stage': 'release', 't': 1}}); assert S.SESS.current(w)['step'] == 0, 'давній session.json'
+
+# long lists for the user: terms and doubtful lines go from the agent (ask.py) to their tabs; labels all games share; texts of a release
+with tempfile.TemporaryDirectory() as w:
+    keep = WH.APPDATA, S.HOME, S.MEM.FILE; WH.APPDATA = S.HOME = w; S.MEM.FILE = os.path.join(w, 'ui_memory.json')
+    try:
+        import make_game as MG
+        d, g = MG.make(w); MG.put(d, 'glossary.md', '# Г\n\n## Терміни\n| EN | UK | Примітка |\n|---|---|---|\n| **Perk** | перк | з рос. |\n')
+        ask = lambda *a: subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'skill', 'scripts', 'ask.py'), a[0], d, *a[1:]], capture_output=True, text=True, encoding='utf-8')
+        MG.put(w, 't.json', [{'en': 'Perk', 'uk': 'перк', 'alt': ['уміння', 'перк'], 'why': 'звичне слово'}, {'en': 'Boss', 'uk': 'бос'}, {'en': 'Loot', 'uk': 'здобич'}]); f = os.path.join(w, 't.json')
+        r = ask('terms', f); assert '+3' in r.stdout and '+0' in ask('terms', f).stdout, r.stdout + r.stderr  # what waits is not asked twice
+        P = {x['en']: x for x in S.proposals(d)}; assert P['Perk']['ai'] and P['Perk']['alt'] == ['уміння'] and P['Perk']['state'] == 'open', P
+        S.decide({'id': 'B_UA', 'pid': P['Perk']['pid'], 'accept': True, 'uk': 'уміння'}); S.decide({'id': 'B_UA', 'pid': P['Loot']['pid'], 'accept': False}); t = open(os.path.join(d, 'glossary.md'), encoding='utf-8').read()
+        assert '| **Perk** | уміння | з рос. |' in t and t.count('Perk') == 1 and 'Loot' not in t, ('вибраний варіант — у рядку терміна', t)
+        MG.put(d, 'glossary.md', t + '| Jarl | ярл (і для жінок: «ярл Астрід») |  |\n'); jarl = lambda: next(l for l in open(os.path.join(d, 'glossary.md'), encoding='utf-8') if 'Jarl' in l)
+        assert S.gloss_term(d, 'Jarl', 'ярл', 'ярл') and '| ярл (і для жінок: «ярл Астрід») |' in jarl() and S.gloss_term(d, 'Jarl', 'вождь', 'ярл') and '| вождь (і для жінок: «вождь Астрід») |' in jarl(), ('примітки в клітинці лишаються', jarl())
+        r = ask('answers'); assert 'Вирішено: 2, ще чекають: 1' in r.stdout and 'Perk → уміння' in r.stdout and 'Loot: користувач не вибрав' in r.stdout, r.stdout
+        assert not any(x['state'] == 'open' for x in S.decide_all({'id': 'B_UA'})['proposals']) and '| Boss | бос |  |' in open(os.path.join(d, 'glossary.md'), encoding='utf-8').read()
+        MG.put(w, 't.json', [{'en': 'Gear', 'uk': 'спорядження'}]); ask('terms', f); assert 'Прийнято: 1' in ask('accept').stdout and S.SH.owner('proposals/ai.jsonl', 'kk', lambda c: '') == 'kk'
+        MG.put(w, 't.json', [{'id': 'b', 'type': 'зміст', 'why': 'тут напис на дверях', 'fix': 'Вихід'}, {'id': 'zz', 'why': 'x'}]); r = ask('lines', f); assert '+1' in r.stdout and 'zz' in r.stdout, r.stdout + r.stderr
+        assert [(x['key'], x['fix'], x['note']) for x in S.ai_items(d)] == [('b', 'Вихід', 'зміст')]; S.save_row({'id': 'B_UA', 'k': 'b', 'uk': 'Вихід'}); assert not S.ai_items(d), 'рядок змінено — зауваження зникло'
+        old = os.path.join(w, 'O_UA'); os.makedirs(os.path.join(old, 'work')); MG.put(old, 'work/translation_uk.json', [{'id': 'b', 'uk': 'Вийти'}])
+        for x in (old, os.path.join(old, 'work')):
+            r = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'skill', 'scripts', 'ask.py'), 'lines', x, f], capture_output=True, text=True, encoding='utf-8'); assert '+1' in r.stdout and os.path.exists(os.path.join(old, 'ai_check.json')) and not os.path.exists(os.path.join(old, 'work', 'ai_check.json')), ('старий проєкт', r.stdout + r.stderr)
+
+        c = S.MEM.candidates({'g1': [{'en': 'Zqx mode:', 'uk': 'РЕЖИМ ЗКХ:'}, {'en': 'Settings', 'uk': 'Інше'}], 'g2': [{'en': 'ZQX MODE', 'uk': 'режим зкх'}], 'g3': [{'en': 'zqx mode', 'uk': 'Зкх'}]}); assert c == [('zqx mode', ['Режим зкх', 'Зкх'], 3)], c
+        m = S.memory_add({'items': [{'en': 'zqx mode', 'uk': 'Режим зкх'}]}); assert S.MEM.auto(S.MEM.load(), 'ZQX MODE:') == 'РЕЖИМ ЗКХ:' and m['known'] > 50 and not S.MEM.candidates({'a': [{'en': 'zqx mode', 'uk': 'x'}], 'b': [{'en': 'zqx mode', 'uk': 'x'}]})
+
+        fp = os.path.join(d, 'release', 'telegram_post.txt'); open(fp, 'wb').write('\ufeffа\r\nб'.encode('utf-8')); x = S.rel_text('B_UA', 'telegram_post.txt'); assert x['text'] == 'а\nб', x
+        S.rel_text_set({'id': 'B_UA', 'file': 'telegram_post.txt', 'text': 'в\nг', 'mtime': x['mtime']}); assert open(fp, 'rb').read() == '\ufeffв\r\nг'.encode('utf-8') and not S.activity('B_UA')[0]['live'], 'кодування й кінці рядків ті самі; своя правка — не робота ШІ'
+        for kw in ({'file': 'telegram_post.txt', 'mtime': 5}, {'file': '../project.json'}):
+            try: S.rel_text_set({'id': 'B_UA', 'text': 'x', **kw}); assert False, kw
+            except ValueError: pass
+    finally: WH.APPDATA, S.HOME, S.MEM.FILE = keep
+
+# the mod without an agent: only a script of the project is run, --install / --test when it knows them; then the archive of the next version from the last one
+with tempfile.TemporaryDirectory() as w:
+    keep = WH.APPDATA, S.HOME, S.claude_busy, S.ClaudeOnce; WH.APPDATA = S.HOME = w
+    try:
+        import make_game as MG
+        d, g = MG.make(w); p = S.load_project('B_UA'); mod = os.path.join(g, 'Mods', 'ua.txt'); read = lambda f: open(f, encoding='utf-8').read()
+        def run(kind='build', **kw):
+            S.build_start({'id': 'B_UA', 'kind': kind, **kw}); b = S.BUILDS['B_UA']
+            for _ in range(300):
+                if not b['on']: return b
+                time.sleep(.05)
+            raise AssertionError('збірка не закінчилася')
+        for bad in ('../x.py', 'C:/Windows/x.py', 'tools/none.py', 'tools/build.py; calc', 'cmd.exe /c dir', '"tools'):
+            try: S.PROJ.command(d, {'build': bad}); assert False, 'чужа команда: ' + bad
+            except ValueError: pass
+        assert S.PROJ.command(d, {'build': 'tools\\build.py --x "а б"'})[1:] == ['--x', 'а б', '--install'] and S.mod_info(p)['test'], 'аргументи й тестовий мод'
+        assert S.save_row({'id': 'B_UA', 'k': 'b', 'uk': 'Вихід'})[0] == 200 and S.unbuilt_edits(d) == 1
+        b = run('test'); assert not b.get('error') and read(mod) == '[ЇҐЄ] Play\n[ЇҐЄ] Exit' and S.unbuilt_edits(d) == 1 and S.mod_info(p)['marked'], ('тестовий мод не вважається зібраним перекладом', b)
+        b = run(); assert not b.get('error') and read(mod) == 'Грати\nВихід' and S.unbuilt_edits(d) == 0 and not S.mod_info(p)['marked'], b
+        assert not S.activity('B_UA')[0]['live'], 'збірка Studio — не робота ШІ'
+        MG.put(d, 'fail', 'PermissionError: [WinError 32]'); assert 'Закрийте гру' in run()['error']
+        MG.put(d, 'fail', 'Немає шрифту'); assert run()['error'] == 'Немає шрифту'; os.remove(os.path.join(d, 'fail'))
+        open(os.path.join(d, 'slow'), 'w').close(); S.build_start({'id': 'B_UA'}); b = S.BUILDS['B_UA']; time.sleep(.8); S.build_stop({'id': 'B_UA'})
+        for _ in range(100):
+            if not b['on']: break
+            time.sleep(.05)
+        assert not b['on'] and b['stopped'] and not b.get('error') and b['proc'].poll() is not None, 'зупинка'; os.remove(os.path.join(d, 'slow'))
+        for f, need in ((S.RECEIVED, 'received'), (S.SH.CODE_NEW, 'code')):
+            put(os.path.join(d, f), ['tools/build.py']); assert S.mod_info(p)['need'] == need and not S.SH.shared(f)
+            try: S.build_start({'id': 'B_UA'}); assert False, 'чужий скрипт запущено без перегляду'
+            except ValueError: os.remove(os.path.join(d, f))
+
+        class Notes:  # the one request to Claude for «Що нового»
+            by, model, via, usd, tin, tokens, seconds, wh = 'claude', 'Claude', '', .01, 9, 9, 1, 0
+            def ask(self, m): assert 'Вийти' in m[1]['content'] and 'Вихід' in m[1]['content'], m; return 'Ось: {"uk": ["- Виправлено напис «Вихід»."], "en": ["Fixed the Exit label."]}'
+        S.ClaudeOnce = Notes; n = S.hotfix_notes({'id': 'B_UA'}); assert n == {'uk': 'Виправлено напис «Вихід».', 'en': 'Fixed the Exit label.'} and get(os.path.join(d, S.NOTES_FILE))['version'] == '1.1', n
+        assert S.hotfix_check('B_UA')['n'] == 1 and S.details('B_UA')['hotfix']['notes']['uk'] == n['uk'] and not S.details('B_UA')['hotfix']['pack']
+        for kw in ({'version': '1.5', **n}, {'version': '1.1', 'uk': 'x', 'en': ' '}):
+            try: S.build_start({'id': 'B_UA', 'kind': 'hotfix', **kw}); assert False, kw
+            except ValueError: pass
+        b = run('hotfix', version='1.1', **n); assert not b.get('error'), b
+        import zipfile
+        with zipfile.ZipFile(os.path.join(d, 'release', 'Game_Ukrainian_v1.1.zip')) as z:
+            assert sorted(z.namelist()) == ['LICENSE.txt', 'Mods/ua.txt', 'README_UA_EN.txt'] and z.read('Mods/ua.txt').decode() == 'Грати\nВихід' and z.read('LICENSE.txt') == b'OFL'
+            t = z.read('README_UA_EN.txt').decode('utf-8-sig'); assert 'Version: 1.1 ' in t and t.count('\r\n') == t.count('\n') and t.index('Версія 1.1') < t.index('Виправлено напис') < t.index('Версія 1.0') < t.index('ВСТАНОВЛЕННЯ') < t.index("WHAT'S NEW") < t.index('Fixed the Exit label.') < t.index('INSTALL'), t
+        rel = lambda f: read(os.path.join(d, 'release', f)); assert rel('nexus_changelog.txt').startswith('=== Version 1.1 ===\nУКРАЇНСЬКОЮ\n- Виправлено') and '=== Mod version ===\n1.1\n' in rel('nexus_description.txt') and 'Game_Ukrainian_v1.1.zip, 1.1' in rel('nexus_description.txt') and 'гри 1.0' in rel('nexus_description.txt'), rel('nexus_description.txt')
+        x = S.details('B_UA'); assert x['hotfix']['count'] == 0 and x['hotfix']['next'] == '1.2' and x['release']['packages'][0]['version'] == '1.1' and not os.path.exists(os.path.join(d, S.NOTES_FILE)), 'знімок і новий реліз'
+        assert 'той самий мод' in S.PK.plan(d, '1.2')['problems'][0], 'без перезбірки архіву не зробити'
+        assert '- Виправлено напис «Вихід».' in S.version_history(p)[0]['notes'], '«Що нового» — в історії версій'
+        V = lambda n: os.path.join(d, 'release', f'Game_Ukrainian_v{n}.zip'); snap = lambda n: os.path.join(d, 'release_history', f'v{n}.json')
+        S.save_row({'id': 'B_UA', 'k': 'a', 'uk': 'Гра'}); MG.put(d, 'tools/idle.py', 'print("готово")'); pj = get(os.path.join(d, 'project.json')); put(os.path.join(d, 'project.json'), {**pj, 'build': 'tools/idle.py'}); os.utime(mod, (time.time() - 60,) * 2)
+        assert 'не змінилися' in run('hotfix', version='1.2', **n).get('error', '') and not os.path.exists(V('1.2')), 'старий мод не стає новою версією'
+        put(os.path.join(d, 'project.json'), pj); cl = os.path.join(d, 'release', 'nexus_changelog.txt'); txt = open(cl, 'rb').read(); open(cl, 'wb').write('Опис'.encode('cp1251'))
+        run()
+        try: S.PK.pack(d, '1.2', **n); assert False, 'не UTF-8'
+        except ValueError as e: assert 'UTF-8' in str(e), e
+        assert not os.path.exists(V('1.2')) and not os.path.exists(snap('1.2')), 'помилка не лишає пів релізу'; open(cl, 'wb').write(txt)
+        cb = S.current_build; S.current_build = lambda p: S.save_row({'id': 'B_UA', 'k': 'b', 'uk': 'Геть'}) and ''  # an edit after the script has read the translation
+        try: b = run('hotfix', version='1.2', **n)
+        finally: S.current_build = cb
+        assert not b.get('error') and get(snap('1.2'))['strings'] == {'a': 'Гра', 'b': 'Вихід'} and S.details('B_UA')['hotfix']['count'] == 1, ('правка під час збірки — уже для наступної версії', b)
+        t = S.PK.readme(MG.README.replace('Game version: Steam, build', 'Game: Steam, збірка / build'), '1.1', {'uk': ['x'], 'en': ['x']}, '205'); assert 'збірка / build 205' in t, t
+        la = os.environ['LOCALAPPDATA']; os.environ['LOCALAPPDATA'] = w; os.makedirs(os.path.join(w, 'YiGeYe')); os.makedirs(os.path.join(w, 'game_b', 'x')); MG.put(w, 'YiGeYe/providers.json', '{}'); MG.put(w, 'game_b/x/own.txt', 'x')
+        try:
+            with zipfile.ZipFile(V('1.2'), 'a') as z: z.writestr('YiGeYe/providers.json', '{}'); z.writestr('game_b/x/own.txt', 'x'); z.writestr('../YiGeYe/providers.json', '{}')
+            x = S.PK.plan(d, '1.3', rebuild=True); arc = [a for a, _ in x['files']]; assert 'game_b/x/own.txt' in arc and not any('YiGeYe' in a for a in arc) and any('неприпустимий шлях' in b for b in x['problems']) and any('YiGeYe/providers.json' in b and 'немає файлів' in b for b in x['problems']), ('чужі файли до архіву не йдуть', x)
+        finally: os.environ['LOCALAPPDATA'] = la
+        open(V('1.2'), 'r+b').truncate(40); shutil.rmtree(os.path.join(d, 'build')); os.remove(os.path.join(d, S.SH.BUILT)); S._cache.clear()
+        assert 'не відкривається' in S.PK.plan(d, '1.3')['problems'][0] and S.details('B_UA')['project']['id'] == 'B_UA', 'пошкоджений архів не закриває проєкт'
+    finally: WH.APPDATA, S.HOME, S.claude_busy, S.ClaudeOnce = keep
+
+# the subscription's limits come from Studio (limits.json), nobody types them
+with tempfile.TemporaryDirectory() as w:
+    import cost_estimate as CE
+    keep = WH.APPDATA, CE.QUOTA_FILE, CE.spend_between, sys.argv; WH.APPDATA, CE.QUOTA_FILE, CE.spend_between = w, os.path.join(w, 'q.json'), lambda a, b: 50.0
+    try:
+        now = time.time(); put(CE.QUOTA_FILE, {'measurements': []}); put(os.path.join(w, 'limits.json'), {'t': now, 'plan': 'Claude Max', 'hours': {'used': .5, 'resets': now + 3600}, 'week': {'used': .02, 'resets': now + 86400}})
+        for _ in range(2): sys.argv = ['x', 'calibrate']; CE.calibrate()
+        assert [(m['kind'], m['plan'], m['pct'], m['budget_usd']) for m in get(CE.QUOTA_FILE)['measurements']] == [('session', 'max', 50.0, 100.0)], 'один вимір; 2% — замало'
+        put(os.path.join(w, 'limits.json'), {'t': now, 'plan': 'max', 'hours': {'used': .5, 'resets': now - 5}}); assert CE.live() == {}, 'вікно вже почалося заново'
+    finally: WH.APPDATA, CE.QUOTA_FILE, CE.spend_between, sys.argv = keep
 
 assert R.next_version('1.9') == '1.10' and R.next_major('1.3') == '2.0', 'номери версій'
 assert [v for v, _ in S.changelog_sections('## 0.2.0 — x\n- b\n\n## 0.1.0 — y\n')] == ['0.2.0', '0.1.0'], 'CHANGELOG.md'

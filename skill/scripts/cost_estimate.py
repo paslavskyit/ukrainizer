@@ -7,15 +7,16 @@
                                       [--local-words N [--local-speed W]]    # N words go to a local model (translate_llm.py), W words/s
                                       [--local-name Gemini --local-usd 1.2] # ...or to a cloud API: its name and what it will cost
   python -I cost_estimate.py actual  [<session.jsonl> | --latest]      # real usage of a Claude Code session + its subagents
+  python -I cost_estimate.py calibrate [--note "..."]                  # the numbers ЇҐЄ Studio hears from Claude Code (limits.json)
   python -I cost_estimate.py calibrate --plan pro|max|ultra [--session-pct 34 --session-reset "2026-12-09 14:30"]
-                                       [--week-pct 18 --week-reset "2026-12-14 10:00"]      # numbers from /usage, LOCAL time
-                                       [--week-other-pct 23] [--note "..."]   # part of the bar used outside local Claude Code
+                                       [--week-pct 18 --week-reset "2026-12-14 10:00"]      # the same by hand, LOCAL time
+                                       [--week-other-pct 23]           # part of the bar used outside local Claude Code
        (Fable has its own weekly bar = 50% of the weekly limit on Max/Ultra: Fable bar 46% -> --week-other-pct 23)
-  python -I cost_estimate.py quota                                     # show stored plan budgets
+  python -I cost_estimate.py quota                                     # plan budgets, and how much of the limits is used right now
 
 Subscription quota (Pro / Max / Ultra). Anthropic publishes NO absolute limits — only multipliers (claude.com/pricing,
 support.claude.com/en/articles/11145838): Pro = 1x (5-hour session + weekly), Max = 5x Pro (both), Ultra = 10x Pro weekly
-and no 5-hour limit. Limits are shared with claude.ai chat. So budgets are MEASURED: the user runs /usage, we take the
+and no 5-hour limit. Limits are shared with claude.ai chat. So budgets are MEASURED: from Studio's limits.json (or by hand) we take the
 "% used" + reset time, sum the API-equivalent USD of all local Claude Code sessions inside that window, and
 budget = spent / pct. Stored in ../references/quota.json; other plans are derived via the multipliers.
 claude.ai usage is invisible to us, so a measurement taken after chatting underestimates the budget.
@@ -181,6 +182,20 @@ def load_quota():
     return json.load(open(f, encoding='utf-8')) if f else {'measurements': []}
 
 
+def live():
+    """What the subscription has used, as Claude Code told ЇҐЄ Studio last: {'t', 'plan', 'session': (%, reset), 'week': (%, reset)}; only windows still running."""
+    x = where.read(os.path.join(where.APPDATA, 'limits.json')); now = dt.datetime.now().timestamp(); out = {}
+    for kind, k in (('session', 'hours'), ('week', 'week')):
+        w = x.get(k)
+        if isinstance(w, dict) and isinstance(w.get('used'), (int, float)) and (w.get('resets') or 0) > now: out[kind] = (round(w['used'] * 100, 1), w['resets'])
+    return {**out, 't': x.get('t') or now, 'plan': next((p for p in PLANS if p in str(x.get('plan') or '').lower()), '')} if out else {}
+
+
+def print_live():
+    x = live(); clock = lambda t: f'{dt.datetime.fromtimestamp(t):%d.%m %H:%M}'
+    if x: print('  Використано зараз: ' + ', '.join(f'{n} — {x[k][0]:g}% (відновиться {clock(x[k][1])})' for k, n in (('session', '5 годин'), ('week', 'тиждень')) if k in x) + f'. Дані ЇҐЄ Studio від {clock(x["t"])}.')
+
+
 def pro_budgets(q):
     """Median measured budgets converted to Pro units (USD API-equivalent): (session, week)."""
     out = []
@@ -194,18 +209,19 @@ def pro_budgets(q):
 def print_quota(tot, lo, hi, fable=0.0):
     s_pro, w_pro = pro_budgets(load_quota())
     if not (s_pro or w_pro):
-        print('  Ліміти підписки ще не відкалібровано: попросіть користувача запустити /usage і виконайте `calibrate`.'); return
+        print('  Ліміти підписки ще не виміряно: `calibrate` зробить це сам, коли ЇҐЄ Studio матиме дані (після першої відповіді ШІ у вкладці «ШІ»).'); print_live(); return
     print(f'  {"План":10} {"5-годинних сесій":>18} {"частка тижневого ліміту":>26}')
     for key, (name, sm, wm) in PLANS.items():
         ses = '—' if not sm else (f'≈ {math.ceil(tot / (s_pro * sm))} ({math.ceil(lo / (s_pro * sm))}–{math.ceil(hi / (s_pro * sm))})'
                                    if s_pro else 'н/д')
-        wk = f'≈ {tot / (w_pro * wm):.0%} ({lo / (w_pro * wm):.0%}–{hi / (w_pro * wm):.0%})' if w_pro else 'н/д (нема виміру /usage)'
+        wk = f'≈ {tot / (w_pro * wm):.0%} ({lo / (w_pro * wm):.0%}–{hi / (w_pro * wm):.0%})' if w_pro else 'н/д (ще не виміряно)'
         print(f'  {name:10} {ses:>18} {wk:>26}')
     if fable and w_pro:
         print(f'  Частина на Fable: ≈ ${fable:.0f}. Окремий тижневий ліміт Fable (половина тижневого): '
               + ', '.join(f'{PLANS[k][0]} ≈ {fable / (w_pro * PLANS[k][2] * FABLE_CAP):.0%}' for k in ('max', 'ultra'))
               + '; на Pro Fable — лише через usage credits.')
-    print('  Оцінка за виміряними лімітами (/usage) і офіційними множниками Pro 1× / Max 5× / Ultra 10× тижня (без 5-год. ліміту).')
+    print_live()
+    print('  Оцінка за виміряними лімітами і офіційними множниками Pro 1× / Max 5× / Ultra 10× тижня (без 5-год. ліміту).')
     print('  Понад 100% тижня — проєкт розтягнеться на кілька тижнів або знадобляться usage credits. Чат у claude.ai їсть ті самі ліміти.')
 
 
@@ -241,9 +257,16 @@ def local_time(s):
 
 
 def calibrate():
-    plan = opt('--plan', 'max'); q = load_quota(); now = dt.datetime.now().astimezone(); added = []
+    note = opt('--note'); plan = opt('--plan'); q = load_quota(); now = dt.datetime.now().astimezone(); x = {}
+    if '--session-pct' not in sys.argv and '--week-pct' not in sys.argv:
+        x = live(); plan = plan or x.get('plan')
+        if not x: print('Свіжих даних про ліміти немає: Studio отримує їх, коли ШІ відповідає у вкладці «ШІ» (з ключем API лімітів немає). Вимір пропущено.'); quota(); return
+        if not plan: sys.exit('план підписки невідомий: додайте --plan pro|max|ultra')
+        now = dt.datetime.fromtimestamp(x['t']).astimezone()  # what was spent later is not in these percents
+    plan = plan or 'max'
     for kind, span in (('session', dt.timedelta(hours=5)), ('week', dt.timedelta(days=7))):
         pct, reset = opt(f'--{kind}-pct'), opt(f'--{kind}-reset')
+        if kind in x: pct, reset = x[kind][0], f'{dt.datetime.fromtimestamp(x[kind][1]):%Y-%m-%d %H:%M}'
         if pct is None: continue
         if not reset: sys.exit(f'--{kind}-reset is required with --{kind}-pct')
         other = float(opt(f'--{kind}-other-pct', 0))   # share of the bar used outside local Claude Code (e.g. Fable/chat)
@@ -251,8 +274,9 @@ def calibrate():
         if own < 5: print(f'{kind}: {own}% — замало для надійного виміру, пропущено'); continue
         m = {'date': now.isoformat(timespec='minutes'), 'plan': plan, 'kind': kind, 'pct': pct, 'other_pct': other,
              'usd': round(spent, 2), 'budget_usd': round(spent / (own / 100), 1)}
-        if opt('--note'): m['note'] = opt('--note')
-        q['measurements'].append(m); added.append(m)
+        if note: m['note'] = note
+        if any(o['kind'] == kind and o['date'] == m['date'] for o in q['measurements']): print(f'{kind}: цей вимір уже записано'); continue
+        q['measurements'].append(m)
         print(f'{kind}: Claude Code витратив ${spent:.2f} API-еквівалента у вікні {end - span:%d.%m %H:%M}–{now:%d.%m %H:%M} '
               f'= {own:g}% ліміту ({pct:g}% усього − {other:g}% поза Claude Code) → ліміт {PLANS[plan][0]} ≈ ${m["budget_usd"]}')
     os.makedirs(os.path.dirname(QUOTA_FILE), exist_ok=True)
@@ -265,7 +289,7 @@ def quota():
     for name, b, idx in (('5-годинна сесія', s_pro, 1), ('тиждень', w_pro, 2)):
         if not b: print(f'{name}: не виміряно'); continue
         print(f'{name}: ' + ', '.join(f'{PLANS[k][0]} ≈ ${b * PLANS[k][idx]:.0f}' for k in PLANS if PLANS[k][idx]))
-    print(f'вимірів: {len(q["measurements"])} ({QUOTA_FILE})')
+    print(f'вимірів: {len(q["measurements"])} ({QUOTA_FILE})'); print_live()
 
 
 def role_of(first):

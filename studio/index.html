@@ -11,9 +11,9 @@
  --red-bg:#3b2020;--red-line:#5a2a2a;--red-text:#ffb3b3;--amber-bg:#282214;--amber-line:#4a3f1c;--amber-text:#f5d98a}
 *{box-sizing:border-box}html{color-scheme:dark;scrollbar-color:var(--line2) transparent}html,body{margin:0;height:100%}
 body{font:13px/1.45 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);display:grid;grid-template-rows:1fr;overflow:hidden}
-button{font:inherit;font-size:12.5px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:7px;height:28px;padding:0 10px;cursor:pointer;display:inline-flex;align-items:center;white-space:nowrap;transition:background .15s,border-color .15s}
+button,a.btn{font:inherit;font-size:12.5px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:7px;height:28px;padding:0 10px;cursor:pointer;display:inline-flex;align-items:center;white-space:nowrap;text-decoration:none;transition:background .15s,border-color .15s}
 button:hover{border-color:var(--line2);background:var(--hover)}
-button.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}button.primary:hover{filter:brightness(1.12);background:var(--brand)}
+button.primary,a.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}button.primary:hover{filter:brightness(1.12);background:var(--brand)}
 button.ghost{background:transparent;border-color:transparent;color:var(--text2)}button.ghost:hover{background:var(--hover);border-color:var(--line)}
 button.danger{color:var(--red);border-color:var(--red-line)}
 button:disabled{opacity:.55;cursor:default}
@@ -25,7 +25,7 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(74,1
 .side-top{padding:2px 2px 8px;display:flex;gap:6px}.side-top button{flex:1;justify-content:center;height:32px}.side-top .iconly{flex:none}
 .wrap{display:grid;grid-template-columns:262px 1fr;min-height:0}
 .sideshow{display:none}.focusbar{display:none}html.focus .focusbar{display:flex;gap:10px;align-items:center;padding:5px 14px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);flex:none}.focusbar b{color:var(--text2);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.focusbar button{height:26px;font-size:12px}.focusbar .out{margin-left:auto}
-html.focus :is(aside,.hero,#livebox,.stepsbox,.toolbar){display:none!important}html.focus main.fill>.page{padding:10px 14px}
+html.focus :is(aside,.hero,#livebox,#askbox,.stepsbox,.toolbar){display:none!important}html.focus main.fill>.page{padding:10px 14px}
 aside{border-right:1px solid var(--line);overflow:auto;padding:8px;background:var(--side)}
 .pcard{display:flex;gap:9px;padding:6px;border-radius:8px;cursor:pointer;border:1px solid transparent;margin-bottom:2px;align-items:center}
 .pcard:hover{background:var(--panel)}.pcard.on{background:var(--panel2);border-color:var(--line)}
@@ -137,6 +137,7 @@ pre{background:var(--well);border:1px solid var(--line);border-radius:8px;paddin
 .game{cursor:pointer;border-radius:8px;border:2px solid transparent;padding:3px;position:relative}
 .game:hover{background:var(--panel2)}.game.on{border-color:var(--blue);background:var(--panel2)}
 .game img,.game .ph{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;background:linear-gradient(135deg,var(--sk2),var(--sk1));display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;color:var(--muted)}
+.thumb.ltr{display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--muted)}.newg{align-items:flex-end;flex-wrap:wrap}.newg label{display:flex;flex-direction:column;gap:3px;flex:1;min-width:150px}.newg .thumb{width:28px;height:28px}
 .game .t{font-size:12px;margin-top:4px;line-height:1.25}.game .has{position:absolute;top:7px;left:7px;font-size:11px;background:var(--green);color:var(--on-green);border-radius:10px;padding:0 6px;font-weight:600}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--blue-bg);border:1px solid var(--blue-line);padding:6px 14px;border-radius:8px;opacity:0;transition:.25s;z-index:20;font-size:12.5px}
 .toast.on{opacity:1}
@@ -154,7 +155,7 @@ pre{background:var(--well);border:1px solid var(--line);border-radius:8px;paddin
 @keyframes pl{0%{transform:scale(.9);opacity:1}100%{transform:scale(1.35);opacity:0}}
 .stepsbox{padding:0 24px}
 .live{margin:10px 24px 0;padding:8px 12px;border-radius:9px;background:var(--blue-bg);border:1px solid var(--blue-line);display:flex;gap:10px;align-items:flex-start;font-size:12.5px}
-.live .spin{margin-top:2px}.live.paused{background:var(--amber-bg);border-color:var(--amber-line)}.live .icn{font-size:13px;line-height:1.3;color:var(--orange)}
+.live>button{flex:none}.live.bad{background:var(--red-bg);border-color:var(--red-line)}#livebox .banner{margin:10px 24px 0}.live .spin{margin-top:2px}.live.paused{background:var(--amber-bg);border-color:var(--amber-line)}.live .icn{font-size:13px;line-height:1.3;color:var(--orange)}
 .lbar{height:4px;background:var(--blue-bg);border-radius:3px;overflow:hidden;margin:6px 0 4px;position:relative}
 .lbar i{display:block;height:100%;border-radius:3px;transition:width .6s;background:var(--blue)}
 .lbar.ind i{width:35%!important;animation:slide 1.6s ease-in-out infinite}
@@ -211,6 +212,8 @@ main.fill .ed{flex:1;min-height:0}
 .ep-src{white-space:pre-wrap;font-size:13.5px;line-height:1.5;background:var(--side);border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere}
 .ep-src.ref{font-size:12.5px;color:var(--text2)}
 .ph{background:var(--track);color:var(--blue-text);border-radius:4px;padding:0 2px;font-family:Consolas,monospace;font-size:.92em}.nl{color:var(--muted)}
+.hfs{list-style:none;counter-reset:s;margin:12px 0 0;padding:0}.hfs>li{counter-increment:s;position:relative;padding:0 0 16px 34px}.hfs>li:last-child{padding-bottom:0}.hfs>li::before{content:counter(s);position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;font-size:12px;color:var(--muted)}.hfs h3{margin:0 0 5px;font-size:13.5px;line-height:22px;font-weight:600}
+.hfn{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hfn label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
 textarea{font:13.5px/1.5 "Segoe UI",system-ui,sans-serif;color:var(--text);background:var(--well);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;width:100%;resize:vertical;min-height:72px;outline:none;display:block}
 textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(74,141,255,.25)}textarea[readonly]{opacity:.75}
 .ep-act{display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap}
@@ -244,6 +247,34 @@ aside{display:flex;flex-direction:column}#side{flex:1 0 auto}
 .term{border:1px solid var(--line);border-radius:10px;background:var(--well);padding:6px 2px 4px 10px;overflow:hidden;flex:1;min-height:200px}.termin{height:100%}
 .sess{display:flex;flex-direction:column;gap:6px}.srow{display:flex;gap:6px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
 .srow .pr{flex:1;min-width:0}.srow .ptx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the talk with the AI: one column, the user's words in a box, the AI's plain, its actions folded into quiet lines */
+.srow.open{padding:0}.srow.open>button.row{flex:1;min-width:0;height:auto;padding:8px 10px;display:block;text-align:left;border:0;border-radius:9px;background:none;white-space:normal}.srow.open:hover{background:var(--hover);border-color:var(--line2)}
+.chat{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:4px 2px 14px;outline-offset:-2px;scrollbar-gutter:stable both-edges}.chat>*{width:100%;max-width:820px;margin:0 auto;flex:none}
+.chat .me{display:flex;justify-content:flex-end}.chat .me>div{max-width:82%;background:var(--blue-bg);border:1px solid var(--blue-line);border-radius:12px 12px 3px 12px;padding:8px 12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;line-height:1.5}
+.chat .ai{font-size:13.5px;overflow-wrap:anywhere}.chat .ai>:last-child{margin-bottom:0}
+.wk{font-size:12.5px;color:var(--muted)}.wk>summary{cursor:pointer;display:flex;align-items:center;gap:8px;padding:2px 0;list-style:none}.wk summary::-webkit-details-marker{display:none}.wk>summary:hover{color:var(--text2)}.wk>summary .tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.wk>summary .n{flex:none;color:var(--muted)}
+.wk .ic{margin:0}.wk .spin{flex:none;width:12px;height:12px}.wk>div{border-left:2px solid var(--line);margin:4px 0 0 6px;padding-left:12px}.wk>div details>summary,.wk>div p{margin:0;padding:2px 0;overflow-wrap:anywhere}.wk>div details>summary{cursor:pointer}.wk pre,.askc pre{background:var(--well);border:1px solid var(--line);border-radius:6px;padding:7px 9px;margin:4px 0 6px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 "Cascadia Mono",Consolas,monospace;color:var(--text2);max-height:240px;overflow:auto}
+.chat .nt{display:flex;gap:8px;align-items:center;justify-content:center;font-size:12px;color:var(--muted);text-align:center}.chat .nt.bad{justify-content:flex-start;text-align:left;color:var(--red-text);background:var(--red-bg);border:1px solid var(--red-line);border-radius:9px;padding:8px 12px}.chat .nt.bad span{flex:1;overflow-wrap:anywhere}
+.askc{border:1px solid var(--amber-line);background:var(--amber-bg);border-radius:10px;padding:12px 14px;font-size:13px}.askc.done{background:none;border-color:var(--line);color:var(--text2);padding:8px 12px}.askc .qh{display:flex;align-items:center;gap:8px;color:var(--amber-text);font-weight:600;margin-bottom:8px}.askc .qh .ic{margin:0}
+.askc fieldset{border:0;margin:0 0 12px;padding:0;min-width:0}.askc legend{padding:0;margin-bottom:6px;font-size:13.5px;font-weight:600;overflow-wrap:anywhere}.opts{display:flex;flex-direction:column;gap:6px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line2);border-radius:8px;cursor:pointer;background:var(--panel)}.opt:hover{border-color:var(--amber-text)}.opt:has(:checked){border-color:var(--yellow);background:var(--panel2)}.opt input:is([type=radio],[type=checkbox]){flex:none;width:16px;height:16px;margin:2px 0 0;padding:0;accent-color:var(--yellow)}.opt>span{min-width:0;overflow-wrap:anywhere}.opt .small{display:block}.opt.own{align-items:center}.opt.own input[type=text]{flex:1;min-width:0}.opt.own input:is([type=radio],[type=checkbox]){margin:0}
+.askc .rowflex{flex-wrap:wrap}.askc [hidden]{display:none}.askc .rowflex input[type=text]{flex:1 1 220px;min-width:0}.askc button.wrapb{height:auto;min-height:28px;white-space:normal;text-align:left;padding:4px 10px;overflow-wrap:anywhere}
+#askbox:not(:empty){padding:10px 24px 0}#askbox .askc{max-height:46vh;overflow:auto}
+.chgrid{flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) 280px;gap:18px}.chgrid:has(>.stg:empty){grid-template-columns:minmax(0,1fr)}.chcol{display:flex;flex-direction:column;min-width:0;min-height:0}
+/* the course of the stage beside the talk; in a narrow window — a strip above it with the current step only */
+.stg{overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:12px 14px;align-self:start;max-height:100%}.stg:empty{display:none}.stg h2{margin:0;font-size:15px}.stg h3{font-size:12px;font-weight:600;color:var(--muted);margin:14px 0 6px}.stg .fold{display:none}.stg .rowflex{margin-top:12px}
+.stl{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}.stl li{display:flex;gap:9px;align-items:flex-start;color:var(--muted)}.stl li>i{flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line2);display:grid;place-items:center;font:600 11px/1 "Segoe UI",sans-serif;font-style:normal}.stl li.done>i{border-color:var(--green);color:var(--green)}.stl li.done{color:var(--text2)}.stl li.now{color:var(--text);font-weight:600}.stl li.now>i{border-color:var(--yellow);color:var(--yellow)}.stl li>span{min-width:0;overflow-wrap:anywhere}.stl .small{display:block;font-weight:400}.stl i .ic{margin:0;width:11px;height:11px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#glask{margin-bottom:14px}table.gl input[type=checkbox]{width:16px;height:16px;margin:2px 0 0;padding:0}
+.askt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:6px 16px;padding:10px 0;border-top:1px solid var(--line);align-items:start}.askt .t{overflow-wrap:anywhere}.askt .v{display:flex;flex-wrap:wrap;gap:6px}.askt .v button{height:auto;min-height:28px;white-space:normal;text-align:left;overflow-wrap:anywhere}.askt .v .rec{border-color:var(--green-line,var(--green));color:var(--green-text)}.askt .v input{width:150px;height:28px}
+.hlp{padding:6px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.hlp:first-of-type{border-top:0;padding-top:0}
+#clbody{container:cl/inline-size}@container cl (min-width:901px){.chgrid:has(>.stg:not(:empty)) .chlive .hl{display:none}}
+@container cl (max-width:900px){.chgrid{grid-template:auto minmax(0,1fr)/minmax(0,1fr);gap:10px}.chgrid:has(>.stg:empty){grid-template-rows:minmax(0,1fr)}.stg{order:-1;max-height:42vh;align-self:auto;padding:10px 12px}.stg .fold{display:inline-flex}.stg:not(.open) .stx{display:none}.stg:not(.open){display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px}.stg:not(.open) .stgh{display:contents}.stg:not(.open) :is(h2,h3){flex:none!important;margin:0}.stg:not(.open) .stl{margin:0;flex:1 1 180px;order:1}.stg:not(.open) h3{order:2}.stg:not(.open) .rowflex:not(.stgh){margin:0;order:3}.stg:not(.open) .fold{order:4}}
+.chlive{max-width:820px;width:100%;margin:0 auto;font-size:12.5px;color:var(--muted);padding:2px 0 8px;flex:none}.chlive:empty{display:none}.chlive>div{display:flex;gap:8px;align-items:center}.chlive .hl{padding-left:20px}
+.chbox{flex:none;width:100%;max-width:820px;margin:0 auto;border:1px solid var(--line2);border-radius:12px;background:var(--panel);padding:8px}.chbox:focus-within{border-color:var(--blue)}.chbox textarea{border:0;background:none;min-height:38px;max-height:34vh;resize:none;padding:6px 8px;box-shadow:none}.chbox textarea:focus{outline:none}
+.chrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.chrow select{height:28px;font-size:12px;border-color:transparent;background:transparent;color:var(--text2);max-width:230px}.chrow select:hover{background:var(--hover)}.chrow option{background:var(--float);color:var(--text)}.chrow .sp{flex:1}
+.chimgs{display:flex;gap:8px;flex-wrap:wrap;padding:4px 6px}.chimgs:empty{display:none}.chimgs span{position:relative}.chimgs img{height:64px;border-radius:6px;border:1px solid var(--line2);display:block}.chimgs button{position:absolute;right:-6px;top:-6px;width:20px;height:20px;padding:0;justify-content:center;border-radius:50%}.chimgs .ic{margin:0;width:11px;height:11px}
+.md ol{margin:0 0 10px;padding-left:22px}.md li.n{margin-left:16px}.md .mdt{overflow-x:auto;margin:0 0 10px;border:1px solid var(--line);border-radius:6px;width:fit-content;max-width:100%}.md table{border-collapse:collapse;font-size:12.5px}.md .mdt :is(td,th){border:0;border-left:1px solid var(--line);border-top:1px solid var(--line)}.md .mdt tr>:first-child{border-left:0}.md .mdt thead tr>*{border-top:0}.md :is(td,th){border:1px solid var(--line);padding:5px 9px;text-align:left;vertical-align:top}.md th{background:var(--panel2);font-weight:600}.md blockquote{margin:0 0 8px;padding-left:10px;border-left:3px solid var(--line2);color:var(--text2)}.md hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 /* Windows 11 acrylic: only inside the Studio window (studio/shell), the Edge fallback keeps solid colours */
 html.acrylic{--panel:rgba(255,255,255,.035);--panel2:rgba(255,255,255,.065);--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.13)}
 /* folded sidebar: a narrow strip with «Розгорнути» at the top, an update (if any) and the settings at the bottom */
@@ -280,8 +311,9 @@ button.imgbtn{display:block;width:100%;height:auto;padding:0;border:0;background
 <div class="bd"><div id="games" class="games"></div></div>
 <div class="ft small" style="justify-content:flex-start;flex-wrap:wrap;gap:8px"><label for="g-mode">Перекладає</label><select id="g-mode" onchange="newTr()"><option value="claude">Агент</option><option value="mixed">Агент + модель</option><option value="local">Модель</option></select>
 <span id="g-provw" class="rowflex" style="gap:8px"><label for="g-prov">модель від</label><select id="g-prov" onchange="newTr()"></select></span><span style="margin-left:auto;display:flex;gap:4px;flex-wrap:wrap"><button class="ghost" onclick="closeM('m-new');openImport()">Отримали проєкт чи готовий переклад?</button><button class="ghost" onclick="shareJoin(this)">Приєднатися до спільного…</button><button class="ghost" onclick="backupRestore(this)">Відновити з резервної копії…</button></span><span id="g-hint" class="muted" style="flex-basis:100%;min-height:3.1em;line-height:1.55"></span></div>
-<div class="ft"><span class="muted small" id="g-sel" style="margin-right:auto">Оберіть встановлену гру або теку вручну</span>
-<button class="ghost" onclick="pickFolder(this)">Обрати теку вручну…</button><input id="g-name" aria-label="Назва проєкту (латиницею)" placeholder="Назва проєкту (латиницею)" style="width:220px"><button class="primary" id="g-create" onclick="createProject()" disabled>Створити</button></div></div></div>
+<div class="ft"><span class="muted small" id="g-sel" style="margin-right:auto;overflow-wrap:anywhere"></span><button onclick="pickFolder(this)">Гри немає в списку? Обрати теку…</button></div>
+<div class="ft newg"><label class="small">Назва гри<input id="g-title" maxlength="120" autocomplete="off" oninput="newTitle()"></label><label class="small">Тека проєкту (латиницею)<input id="g-name" autocomplete="off" oninput="NAMED=true"></label>
+<span id="g-cov" class="rowflex" style="gap:8px"></span><button class="primary" id="g-create" onclick="createProject()" disabled>Створити</button></div></div></div>
 
 <div class="modal" id="m-text" role="dialog" aria-modal="true" aria-labelledby="t-title"><div class="dlg"><div class="hd"><h2 id="t-title"></h2><button onclick="copy(T_RAW)"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>Скопіювати</button><button class="ghost iconly" onclick="closeM('m-text')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="bd"><div id="t-body"></div></div></div></div>
@@ -290,7 +322,7 @@ button.imgbtn{display:block;width:100%;height:auto;padding:0;border:0;background
 <div class="ft"><button onclick="closeM('m-prop')">Скасувати</button><button class="primary" onclick="propSend(this)">Запропонувати</button></div></div></div>
 <div class="modal" id="m-gltext" role="dialog" aria-modal="true" aria-labelledby="m-gltext-h"><div class="dlg" style="width:min(980px,96vw)"><div class="hd"><h2 id="m-gltext-h"></h2><button class="ghost iconly" onclick="closeM('m-gltext')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="bd"><textarea id="gl-text" aria-label="Текст файлу" spellcheck="false" style="width:100%;height:min(62vh,640px);font-family:Consolas,monospace;font-size:13px"></textarea></div>
-<div class="ft"><span class="small muted" style="margin-right:auto">Markdown: розділи «## …», таблиці «| EN | UK | Примітка |». ШІ читає цей файл як є.</span><button onclick="closeM('m-gltext')">Скасувати</button><button class="primary" onclick="glTextSave(this)">Зберегти</button></div></div></div>
+<div class="ft"><span class="small muted" style="margin-right:auto" id="gl-note"></span><button onclick="closeM('m-gltext')">Скасувати</button><button class="primary" onclick="txtSave(this)">Зберегти</button></div></div></div>
 <div class="modal" id="m-task" role="dialog" aria-modal="true" aria-labelledby="m-task-h"><div class="dlg" style="width:min(480px,94vw)"><div class="hd"><h2 id="m-task-h"></h2><button class="ghost iconly" onclick="closeM('m-task')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="bd" id="tk-body"></div><div class="ft" id="tk-ft"></div></div></div>
 <div class="modal" id="m-close" role="dialog" aria-modal="true" aria-labelledby="m-close-h"><div class="dlg" style="width:min(460px,94vw)"><div class="hd"><h2 id="m-close-h">Закрити ЇҐЄ Studio?</h2></div><div class="bd" id="c-body"></div><div class="ft"><button id="c-stay" onclick="closeM('m-close')">Залишитися</button><button class="danger" onclick="studioClose()">Закрити Studio</button></div></div></div>
 <div class="modal" id="m-imp" role="dialog" aria-modal="true" aria-labelledby="m-imp-h"><div class="dlg" style="width:min(660px,94vw)"><div class="hd"><h2 id="m-imp-h">Готовий переклад або проєкт</h2><button class="ghost iconly" onclick="closeM('m-imp')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -313,7 +345,7 @@ button.imgbtn{display:block;width:100%;height:auto;padding:0;border:0;background
 <script>
 const TOKEN="__TOKEN__";
 const SVG=d=>`<svg class="ic" aria-hidden="true" viewBox="0 0 24 24">${d}</svg>`;
-const I={focus:SVG('<path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/><circle cx="12" cy="12" r="2.2"/>'),gpu:SVG('<rect x="3" y="6" width="18" height="11" rx="2"/><circle cx="9" cy="11.5" r="2.6"/><path d="M15 9.5h3M15 13.5h3M6 17v3M10 17v3"/>'),spark:SVG('<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/>'),plus:SVG('<path d="M12 5v14M5 12h14"/>'),folder:SVG('<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.2h7.5A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>'),term:SVG('<path d="M5 8l4 4-4 4M11 17h8"/>'),refresh:SVG('<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>'),gear:SVG('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),eye:SVG('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),calc:SVG('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01"/>'),search:SVG('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'),
+const I={heart:SVG('<path d="M12 20s-7.5-4.6-9.3-9.2C1.5 7.5 3.6 4.5 6.8 4.5c2.200 0 4 1.200 5.200 3.100 1.200-1.900 3-3.100 5.200-3.100 3.200 0 5.300 3 4.100 6.300C19.500 15.400 12 20 12 20z"/>'),focus:SVG('<path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/><circle cx="12" cy="12" r="2.2"/>'),gpu:SVG('<rect x="3" y="6" width="18" height="11" rx="2"/><circle cx="9" cy="11.5" r="2.6"/><path d="M15 9.5h3M15 13.5h3M6 17v3M10 17v3"/>'),spark:SVG('<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/>'),plus:SVG('<path d="M12 5v14M5 12h14"/>'),folder:SVG('<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.2h7.5A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>'),term:SVG('<path d="M5 8l4 4-4 4M11 17h8"/>'),refresh:SVG('<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>'),gear:SVG('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),eye:SVG('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),calc:SVG('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01"/>'),search:SVG('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'),
  copy:SVG('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),up:SVG('<path d="M6 15l6-6 6 6"/>'),down:SVG('<path d="M6 9l6 6 6-6"/>'),
  pause:SVG('<path d="M8.5 5v14M15.5 5v14"/>'),clock:SVG('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),x:SVG('<path d="M6 6l12 12M18 6L6 18"/>'),ring:SVG('<circle cx="12" cy="12" r="8"/>'),
  play:SVG('<path d="M7 5v14l11-7z"/>'),stop:SVG('<rect x="6" y="6" width="12" height="12" rx="2"/>'),ext:SVG('<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>'),trash:SVG('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>'),check:SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),warn:SVG('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>'),info:SVG('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
@@ -335,6 +367,9 @@ const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>
 const img=p=>p?`/img?p=${encodeURIComponent(p)}&t=${TOKEN}`:"";
 async function api(path,body){const r=await fetch(path+(path.includes("?")?"&":"?")+"t="+TOKEN,body?{method:"POST",headers:{"Content-Type":"application/json","X-Token":TOKEN},body:JSON.stringify(body)}:{headers:{"X-Token":TOKEN}});
  const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);if(j&&j.agent&&j.agent.auth)AG=j.agent;return j;}
+// what the page cannot start without: a refused connection is tried again (reading only)
+async function apiSure(path){for(let n=0;;n++)try{return await api(path);}catch(e){if(!(e instanceof TypeError)||n>3)throw e;await new Promise(r=>setTimeout(r,250*2**n));}}
+const gameThumb=(p,title)=>p?fadeImg(p,"thumb"):`<div class="thumb ltr" aria-hidden="true">${esc(title.trim().slice(0,2).toUpperCase())}</div>`;  // no picture: the first letters of the name
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),Math.max(2200,t.length*60));}
 function copy(t){navigator.clipboard.writeText(t).then(()=>toast("Скопійовано"));}
 /* Dialogs: the page behind is inert (no Tab, no clicks), focus goes in and comes back to where it was. */
@@ -358,14 +393,41 @@ function stepsHTML(pl){return `<ol class="steps" aria-label="Етапи проє
   const sub=s.total?`${s.done}/${s.total}`:s.state==="active"?"зараз":s.state==="partial"?"призупинено":s.pct&&s.pct<.999?pct(s.pct):"";
   const ic=s.state==="done"?I.check:s.state==="active"?(s.total?Math.round(100*s.done/s.total)+"%":"…"):s.state==="partial"?I.pause:i+1;
   return `<li class="step ${s.state}" ${s.state==="active"?'aria-current="step"':""}><div class="dot" aria-hidden="true">${ic}</div>${esc(s.name)}${s.state==="done"?'<span class="vh"> — готово</span>':""}<div class="sub">${esc(sub)}</div></li>`;}).join("")}</ol>`;}
-function liveHTML(a){if(!a)return"";const pv=a.total?a.done/a.total:null,h=a.claude;
+const whenAt=t=>{const d=new Date(t*1000),h=d.toLocaleTimeString("uk-UA",{hour:"2-digit",minute:"2-digit"}),n=Math.round((new Date(d).setHours(0,0,0,0)-new Date().setHours(0,0,0,0))/864e5);return (n===0?"сьогодні":n===1?"завтра":d.toLocaleDateString("uk-UA",{day:"numeric",month:"long"}))+" о "+h;};
+const fullHTML=a=>a&&a.full&&(a.chat||TAB==="claude")?`<div class="banner warn">${I.warn}<span>Ліміт підписки Claude вичерпано. Відновиться ${whenAt(a.full)}. Тоді напишіть ШІ «продовжуй»: сесія пам'ятає, де зупинилася.</span><button onclick="agOpen()" title="Працювати далі через ключ Anthropic API">Агент…</button></div>`:"";
+const liveHTML=a=>fullHTML(a)+modHTML()+workHTML(a);
+/* ---- the mod is built by the game's own script, without the AI (studio.py build_*). DET.mod: can, why, on, step, line, error, note, marked */
+const PROJ_AT=()=>`Використай скіл ukrainizer для гри «${DET.project.title}» (робоча тека ${DET.project.dir}):`;
+function modHTML(){const m=DET&&DET.mod;if(!m)return"";const log=`<button class="ghost" onclick="modLog(this)">${I.file}Журнал</button>`,hide=`<button class="ghost iconly" onclick="modStop(this,1)" title="Прибрати" aria-label="Прибрати повідомлення">${I.x}</button>`,box=(cls,ic,t,b)=>`<div class="live ${cls}">${ic}<div style="flex:1;min-width:0;overflow-wrap:anywhere">${t}</div>${b}</div>`;
+ if(m.on)return box("",'<span class="spin"></span>',`<b>${m.step==="pack"?"Пакую архів і тексти":m.kind==="test"?"Збираю тестовий мод":"Збираю мод"}</b>${m.line&&m.step!=="pack"?` <span class="small muted">${esc(m.line)}</span>`:""}`,log+(m.step==="build"?`<button onclick="modStop(this)">${I.stop}Зупинити</button>`:""));
+ if(m.error)return box("bad",ST("warn"),`<b>${m.step==="pack"?"Мод у грі, але архіву не зроблено":"Мод не зібрано"}.</b> ${esc(m.error)}`,log+(/Закрийте гру/.test(m.error)?"":`<button onclick="claudeTask(modFix())">${I.term}Виправити з ШІ</button>`)+hide);
+ if(m.note)return box("paused",ST("warn"),esc(m.note),log+hide);
+ if(m.need==="code")return box("paused",ST("warn"),`${esc(m.why[0].toUpperCase()+m.why.slice(1))}. ${APP} не запускатиме їх, доки ви не переглянете.`,`<button onclick="claudeTask(codePrompt())">${I.term}Перевірити з ШІ</button><button class="ghost" onclick="codeTrust(this)" title="Ви знаєте, хто й навіщо їх змінив">Довіряю</button>`);
+ if(m.marked&&TAB==="overview")return box("paused",ST("info"),`<b>У грі зараз тестовий мод.</b> Запустіть гру й подивіться, чи видно позначку [ЇҐЄ] і чи всі літери на місці.`,DET.overview&&DET.overview.editable?`<button onclick="modGo('build',this)">Повернути переклад</button>`:"");
+ return"";}
+const modFix=()=>`${PROJ_AT()} ${APP} не змогла зібрати мод командою з project.json (поле build). Помилка: «${DET.mod.error}»; журнал — build_log.txt. Знайди причину, виправ скрипт збірки, збери й установи мод.`;
+const codePrompt=()=>`${PROJ_AT()} зі спільної теки прийшли змінені скрипти (${DET.mod.why.split(": ").pop()}). Нічого не запускаючи, прочитай їх і скажи простими словами, що вони роблять і чи немає там небезпечного. Якщо все гаразд і я погоджуся — видали code_new.json у робочій теці.`;
+async function codeTrust(b){try{await busy(b,()=>api("/api/code_trust",{id:CUR}));}catch(e){toast(e.message);}refreshDetails(true);}
+async function modLog(b){try{showText("Журнал збірки",(await busy(b,()=>api("/api/build/log?id="+encodeURIComponent(CUR)))).text||"Журнал порожній");}catch(e){toast("Журналу ще немає");}}
+async function modStop(b,hide){try{DET.mod=await busy(b,()=>api("/api/build/stop",{id:CUR,hide:!!hide}));renderLive();}catch(e){toast(e.message);}}
+async function modGo(kind,b,more){try{DET.mod=await busy(b,()=>api("/api/build",{id:CUR,kind,...more}));}catch(e){toast(e.message);return;}renderLive();$("main").scrollTop=0;modWatch();}
+let MODW="";
+async function modWatch(){const id=CUR;if(MODW===id)return;MODW=id;
+ try{for(;;){await new Promise(r=>setTimeout(r,600));if(CUR!==id||!DET||MODW!==id)return;const m=await api("/api/build?id="+encodeURIComponent(id));if(CUR!==id||!DET)return;DET.mod=m;renderLive();if(m.on)continue;
+   if(!m.error&&!m.stopped)toast(m.kind==="hotfix"?"Нова версія готова: архів у теці релізу":m.kind==="test"?"Тестовий мод у грі":"Мод зібрано й установлено в гру");
+   await refreshDetails(true);if(TAB==="editor")edLoad(true,ED.sel);return;}}
+ catch(e){}finally{if(MODW===id)MODW="";}}
+const modBtn=(cls="primary")=>DET.mod&&DET.mod.can?`<button class="${cls}" onclick="modGo('build',this)" title="Збирає скрипт гри, без ШІ">${I.refresh}Перезібрати мод</button>`:`<button class="${cls}" onclick="claudeTask(buildPrompt())">${I.term}Перезібрати мод з ШІ</button>`;
+function workHTML(a){if(!a)return"";const pv=a.total?a.done/a.total:null,h=a.claude;
+ if(h&&h.state==="waiting"&&a.chat&&TAB!=="claude"&&(a.asks||[]).length)return"";  // the card itself stands right below
  if(h&&h.state==="waiting")return `<div class="live paused"><span class="icn">${ST("clock")}</span><div style="flex:1"><div><b>${esc(h.text)}</b>${a.total?` · ${esc(a.label)}, готово ${a.done} з ${a.total} частин`:""}</div>
   <div class="small muted">${ago(h.age)} тому${a.term?" · сесія у вкладці ШІ":" · сесія у вікні терміналу"}</div></div>${a.term&&TAB!=="claude"?`<button onclick="setTab('claude')">${I.term}До ШІ</button>`:""}</div>`;
- if(a.live)return `<div class="live"><span class="spin"></span><div style="flex:1"><div><b>ШІ працює</b> · ${esc(a.label||"робота над проєктом")}${a.total?` — готово ${a.done} з ${a.total} частин`:""}${a.note?` · ${esc(a.note)}`:""}</div>
+ if(a.live&&a.chat&&TAB==="claude"&&!a.total)return"";  // the talk says the same itself
+ if(a.live)return `<div class="live"><span class="spin"></span><div style="flex:1"><div><b>ШІ працює</b> · ${esc(DET.stage&&DET.stage.step?DET.stage.name:a.label||"робота над проєктом")}${a.total?` — готово ${a.done} з ${a.total} частин`:""}${stgStep()?` · ${stgStep()}: ${esc(DET.stage.steps[DET.stage.step-1])}`:""}${a.note?` · ${esc(a.note)}`:""}</div>
   <div class="lbar ${pv==null?"ind":""}" role="progressbar" aria-label="Етап" ${pv==null?"":`aria-valuenow="${Math.round(pv*100)}"`}><i style="width:${pv==null?35:Math.max(3,pv*100)}%"></i></div>
   <div class="small muted">${a.agents_active?`активних помічників: <b style="color:var(--text)">${a.agents_active}</b>${a.agents_total?" із "+a.agents_total:""} · `:""}остання дія ${ago(a.age)} тому · оновлюється автоматично</div></div></div>`;
  if(a.stage&&a.total&&a.done<a.total)return `<div class="live paused"><span class="icn">${ST("pause")}</span><div style="flex:1"><div><b>Призупинено</b> · ${esc(a.label)} — готово ${a.done} з ${a.total} частин</div>
-  <div class="lbar"><i style="width:${Math.max(3,pv*100)}%"></i></div><div class="small muted">остання активність ${ago(a.age)} тому — продовжіть сесію ШІ, щоб доробити етап</div></div></div>`;
+  <div class="lbar"><i style="width:${Math.max(3,pv*100)}%"></i></div><div class="small muted">остання активність ${ago(a.age)} тому</div></div>${TAB==="claude"&&DET.stage&&DET.stage.step?"":`<button onclick="stgGo(this)">${I.play}Продовжити</button>`}</div>`;
  return"";}
 /* who works now, at the bottom of the sidebar: the graphics card (a local model) and/or Claude; nothing when all is quiet */
 let GPU=null;
@@ -392,7 +454,7 @@ function focusMode(on){if(on===FOCUS||on&&(!CUR||!DET))return;FOCUS=on;document.
 document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement)focusMode(false);});  // Esc in Edge
 function focusAi(){const b=$("focusai");if(!b)return;const a=DET&&DET.activity||{},w=a.claude&&a.claude.state==="waiting",h=TAB==="claude"?"":w?`<button onclick="setTab('claude')">${esc(a.claude.text)}</button>`:a.live?`<span class="spin"></span> ШІ працює${a.total?`: ${a.done} з ${a.total}`:""}`:"";
  if(b._h!==h){b._h=h;b.innerHTML=h;}}
-function renderLive(){if(!DET)return;focusAi();const l=$("livebox"),s=$("stepsbox"),c=$("cltab");if(l)l.innerHTML=liveHTML(DET.activity);if(s)s.innerHTML=stepsHTML(DET.pipeline);
+function renderLive(){if(!DET)return;focusAi();askBox();stgDraw();const l=$("livebox"),s=$("stepsbox"),c=$("cltab");keep(l,liveHTML(DET.activity));if(s)s.innerHTML=stepsHTML(DET.pipeline);
  if(c){const n=clTabHTML();if(c.dataset.sig!==/data-sig="([^"]*)"/.exec(n)[1]){const f=document.activeElement===c;c.outerHTML=n;if(f)$("cltab").focus();}}  // only when the state changed: keeps hover and the glow animation
  winTitle();}
 /* window title (StudioShell shows it in its title bar and on the taskbar): game first, then its stage and progress.
@@ -421,7 +483,7 @@ async function poll1(){if(document.hidden){if(ACRYLIC)try{ACT=await api("/api/ac
   if(Object.keys(ACT).some(id=>!PROJECTS.some(p=>p.id===id))&&Date.now()-PLIST_AT>30e3){PLIST_AT=Date.now();PROJECTS=await api("/api/projects");renderSide();}  // a new project folder
   PROJECTS.forEach(p=>{const x=ACT[p.id];if(x&&x.status)p.status=x.status;const e=$("pill-"+p.id);if(e)e.outerHTML=pillHTML(p).replace('<span class="pill','<span id="pill-'+p.id+'" class="pill');});
   if(CUR&&DET){const id=CUR,r=await api("/api/activity?id="+encodeURIComponent(id));if(id!==CUR||!DET)return;
-   DET.activity=r.activity;DET.pipeline=r.pipeline;DET.next=r.next;if(!(DET.local&&DET.local.ask&&!r.local.running))DET.local=r.local;renderLive();
+   DET.activity=r.activity;DET.pipeline=r.pipeline;DET.next=r.next;DET.stage=r.stage;DET.mod=r.mod;if(r.mod.on)modWatch();if(!(DET.local&&DET.local.ask&&!r.local.running))DET.local=r.local;renderLive();
    const sig=JSON.stringify([r.activity.live,r.activity.stage,r.activity.done,r.activity.total,r.pipeline.map(x=>x.state)]);
    const typing=document.activeElement&&["INPUT","SELECT","TEXTAREA"].includes(document.activeElement.tagName);
    if(TAB==="editor")edInfo();  // the editor is never re-rendered by polling — it would lose what is being typed
@@ -450,18 +512,18 @@ function pageVals(){const m=new Map();document.querySelectorAll("#page .card").f
  c.querySelectorAll(".big,.kv,.check,table tr").forEach((e,i)=>m.set(h+"|"+(e.matches(".big")?"#"+i:(e.firstElementChild||e).textContent),[e.textContent,e]));});return m;}
 function flashChanged(before){pageVals().forEach(([v,e],k)=>{const b=before.get(k);if(b&&b[0]!==v){e.classList.remove("upd");void e.offsetWidth;e.classList.add("upd");}});}
 
-async function loadProjects(keep,only){PROJECTS=await api("/api/projects");renderSide();if(only)return;
+async function loadProjects(keep,only){PROJECTS=await apiSure("/api/projects");renderSide();if(only)return;
  if(keep&&CUR)return select(CUR);
  if(!CUR&&PROJECTS.length){let last=null;try{last=localStorage.lastProject;}catch(e){}  // the game that was open when Studio was closed
   select(PROJECTS.some(p=>p.id===last)?last:PROJECTS[0].id);}else if(!PROJECTS.length)$("main").innerHTML=`<div class="empty"><div>Проєктів ще немає</div><button class="primary" onclick="openNew()">${I.plus}Створити перший</button></div>`;}
 function renderSide(){$("side").innerHTML=PROJECTS.map(p=>`<div class="pcard ${p.id===CUR?"on":""}" role="button" tabindex="0" title="${esc(p.title)}" ${p.id===CUR?'aria-current="true"':""} onclick="select('${p.id}')">
- ${fadeImg(p.img,"thumb")}<div><div class="pname">${esc(p.title)}</div>
+ ${gameThumb(p.img,p.title)}<div><div class="pname">${esc(p.title)}</div>
  <div class="pmeta">${esc(shortEng(p.engine))}${p.twins&&p.twins.length?` · <span title="Той самий переклад, що й ${esc(p.twins.join(", "))}: копія з тим самим ідентифікатором">копія</span>`:""}</div>${pillHTML(p).replace('<span class="pill','<span id="pill-'+p.id+'" class="pill')}</div></div>`).join("");}
 async function select(id){if(CUR!==id&&edDirty()){toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни в рядку");return;}
  if(CUR!==id)termDetach();
  const same=CUR===id;if(!same)ED=edNew();CUR=id;LAST_SIG="";try{localStorage.lastProject=id;}catch(e){}document.querySelectorAll(".pcard").forEach(c=>{const on=c.getAttribute("onclick")===`select('${id}')`;c.classList.toggle("on",on);if(on)c.setAttribute("aria-current","true");else c.removeAttribute("aria-current");});
  if(!same||!DET)$("main").innerHTML=skeleton();
- try{const d=await api("/api/project?id="+encodeURIComponent(id));if(CUR!==id)return;DET=d;renderMain();}catch(e){if(CUR===id)$("main").innerHTML=`<div class="empty bad">${esc(e.message)}</div>`;}}
+ try{const d=await apiSure("/api/project?id="+encodeURIComponent(id));if(CUR!==id)return;DET=d;renderMain();}catch(e){if(CUR===id)$("main").innerHTML=`<div class="empty bad">${esc(e.message)}</div>`;}}
 
 function renderMain(keepHero){const d=DET,p=d.project,st=d.stats,im=d.images;
  const w=d.source_words?fmt(d.source_words)+" слів":"обсяг — після аналізу";
@@ -471,7 +533,7 @@ function renderMain(keepHero){const d=DET,p=d.project,st=d.stats,im=d.images;
  $("main").innerHTML=`<div class="hero ${fill||!im.hero?"compact ":""}${oldBg?"":"loading"}"><div class="bg ${oldBg?"in":""}" id="herobg" ${oldBg?`style="background-image:url('${img(im.hero)}')"`:""}></div><div class="in">
   <h1>${im.logo?fadeImg(im.logo,"logo",p.title):esc(p.title)}</h1>
   <div class="chips"><span class="chip">Рушій: <b>${esc(shortEng(p.engine)||"?")}</b></span><span class="chip">${esc((p.store||"").toUpperCase()||"тека")}${d.build?` · збірка <b>${esc(d.build)}</b>`:""}</span><span class="chip"><b>${w}</b></span></div></div></div>
- <div id="livebox"></div><div class="stepsbox" id="stepsbox" ${TAB==="editor"||TAB==="claude"?'style="display:none"':""}></div>
+ <div id="livebox"></div><div id="askbox"></div><div class="stepsbox" id="stepsbox" ${TAB==="editor"||TAB==="claude"?'style="display:none"':""}></div>
  <div class="focusbar"><b>${esc(p.title)}</b><span>${TAB==="claude"?"ШІ":({overview:"Огляд",strings:"Прогрес",gloss:"Глосарій",editor:"Редактор",check:"Перевірка",cost:"Витрати",release:"Реліз",settings:"Налаштування"})[TAB]}</span><span id="focusai"></span><button class="ghost out" id="focus-out" onclick="focusMode(false)">${I.x}Вийти з фокусу (F11)</button></div>
  <div class="toolbar"><nav class="tabs" aria-label="Розділи проєкту">${[["overview","Огляд"],["strings","Прогрес"],["gloss","Глосарій"],["editor","Редактор"],["check","Перевірка"],["cost","Витрати"],["release","Реліз"],["settings","Налаштування"]].map(([k,t])=>`<button class="tab ${TAB===k?"on":""}" ${TAB===k?'aria-current="page"':""} onclick="setTab('${k}')" ${k==="settings"?`title="${t}: хто перекладає, ключі API й ліміти" aria-label="${t}"`:""}>${k==="settings"?`${I.gear}<span class="tl">${t}</span>`:t}</button>`).join("")}</nav>
   <span class="tabsep"></span>${clTabHTML()}
@@ -484,7 +546,7 @@ function renderMain(keepHero){const d=DET,p=d.project,st=d.stats,im=d.images;
  if(at>=0&&tb()[at])tb()[at].focus({preventScroll:true});
  renderLive();
  (RENDER[TAB]||RENDER.overview)();}
-function setTab(k){if(TAB===k)return;if(TAB==="editor"&&edDirty()){toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни в рядку");return;}if(TAB==="claude")termDetach();
+function setTab(k){if(TAB===k)return;if(TAB==="editor"&&edDirty()){toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни в рядку");return;}if(TAB==="claude"){termDetach();chDetach();}
  if(k==="claude")PREV=TAB;TAB=k;renderMain(true);
  if(LIVE_TABS.has(k))refreshDetails(true);}  // shown from memory at once, then re-read: what changed meanwhile glows
 
@@ -555,11 +617,13 @@ function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats,ov=d.over
  if(d.received)nx=[`Цей проєкт вам передав інший перекладач. ШІ перевірить його скрипти, підлаштує шляхи під ваш комп'ютер і скаже, що лишилося.`,act("claudeTask(DET.received)",I.term+"Перевірити й продовжити з ШІ","primary")];
  else if(im&&!im.lines&&trp<.999)nx=[`Додано готовий переклад «${esc((im.sources.at(-1)||{}).name||"")}». ШІ витягне з неї рядки, зіставить з оригіналом гри й перевірить.`,act("claudeTask(DET.import.prompt)",I.term+"Витягнути й перевірити з ШІ","primary")];
  else if(d.next)nx=[`${d.next.done?esc(d.next.done)+" ":""}Далі — «${esc(d.next.name)}».${d.next.open?` <span class="muted">Лишилося вирішити: ${esc(d.next.open)}</span>`:""}`,act("clNext()",I.term+`Почати сесію «${esc(d.next.name)}»`,"primary")];
+ else if((!d.share||d.share.coord)&&askedTerms(d).length)nx=[`ШІ питає про терміни: ${askedTerms(d).length}. Оберіть варіант для кожного або прийміть усі, що він радить.`,act("glOpen('glossary')",I.book+"Вирішити","primary")];
+ else if(d.stage&&d.stage.step&&stgIdle())nx=[`Сесію «${esc(d.stage.name)}» не закінчено: ${stgStep()}, «${esc(d.stage.steps[d.stage.step-1])}».`,act("stgGo(this)",I.play+"Продовжити етап","primary")];
  else if(!started)nx=[`Почніть з аналізу гри: ШІ знайде тексти, порахує обсяг і витрати. Або візьміть за основу готовий переклад іншого автора.`,act("claudeGo(false)",I.term+"Запустити ШІ","primary"),act("openImport()",I.plus+"Готовий переклад…")];
  else if(d.local&&d.local.mode==="local"&&d.local.ready&&(trp<.999||d.local.done&&!d.local.merged))nx=[`Перекладає ${d.local.provider==="ollama"?"локальна модель":esc(d.local.ptitle)}. Запуск і прогрес — у картці «ШІ-перекладач» нижче.`,""];
  else if(!ov.editable&&trp<.999)nx=[`Переклад ще не зібрано${ov.draft?" — є чернетки перекладачів":""}. Продовжіть роботу з ШІ.`,act("claudeGo(true)",I.term+"Продовжити з ШІ","primary")];
  else if(c.todo)nx=[`Неперекладених рядків: ${fmt(c.todo)}.`,act("edGoFilter('todo')",I.edit+"Відкрити в редакторі","primary")];
- else if(ov.unbuilt)nx=[`${ov.unbuilt} ${plural(ov.unbuilt,"ваша правка ще не в грі","ваші правки ще не в грі","ваших правок ще не в грі")} — мод треба перезібрати.`,act("claudeTask(buildPrompt())",I.term+"Перезібрати мод з ШІ","primary")];
+ else if(ov.unbuilt)nx=[`${ov.unbuilt} ${plural(ov.unbuilt,"ваша правка ще не в грі","ваші правки ще не в грі","ваших правок ще не в грі")} — мод треба перезібрати.`,modBtn()];
  else if(hf&&hf.count)nx=[`Від v${esc(hf.snapshot)} змінено ${fmt(hf.count)} ${plural(hf.count,"рядок","рядки","рядків")} — можна випускати хотфікс v${esc(hf.next)}.`,act("setTab('release')",I.term+"До хотфікса","primary")];
  else if(!pk)nx=[`Переклад готовий, релізу ще немає.`,act("setTab('release')",I.term+"Підготувати реліз","primary")];
  else if(pk.outdated)nx=[`Гра оновилася після релізу v${esc(pk.version)} — перевірте, чи мод ще працює.`,act("setTab('release')",I.term+"До релізу","primary")];
@@ -576,7 +640,7 @@ function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats,ov=d.over
    <div style="margin-top:7px">${hf&&hf.snapshot?(hf.count?line(`Хотфікс v${esc(hf.next)}`,`${fmt(hf.count)} ${plural(hf.count,"зміна","зміни","змін")}`,"setTab('release')","warn"):line(`Від v${esc(hf.snapshot)}`,"змін немає","","ok")):line("Знімок релізу","немає","setTab('release')","warn")}</div>`
    :`<div class="muted">Релізу ще немає.</div>`}</div>`;
  const tE=`<div class="card"><h2>Ваші правки</h2><div class="big">${fmt(ov.edits||0)}</div><div class="small muted">${ov.edits?`у ${fmt(ov.edited_lines)} ${plural(ov.edited_lines,"рядку","рядках","рядках")} · `:""}через «Редактор»</div>
-   <div style="margin-top:7px">${ov.unbuilt?line("Ще не в грі",fmt(ov.unbuilt),"claudeTask(buildPrompt())","warn")+`<div class="small muted">клік — ШІ перезбере мод</div>`:ov.edits?line("Усі вже в грі","так","","ok"):act("edGo('')",I.edit+"Відкрити редактор")}</div></div>`;
+   <div style="margin-top:7px">${ov.unbuilt?line("Ще не в грі",fmt(ov.unbuilt),"","warn"):ov.edits?line("Усі вже в грі","так","","ok"):act("edGo('')",I.edit+"Відкрити редактор")}</div></div>`;
  /* game */
  const refs=ov.refs||[],refTxt=refs.includes("pl")?'<span class="ok">польська — головна довідка</span>':refs.includes("cs")?'<span class="warn">чеська (польської немає)</span>':refs.includes("ru")?'<span class="warn">лише російська (запасна)</span>':'<span class="muted">ще не визначено</span>';
  const langs=sc&&sc.langs.length?sc.langs.map(l=>`<span class="lang ${l==="pl"?"ref":l==="uk"?"uk":""}">${l}${l==="uk"?" · вже є?":""}</span>`).join(""):`<span class="muted small">у архівах рушія — стануть відомі після аналізу</span>`;
@@ -584,8 +648,8 @@ function renderOverview(){const d=DET,p=d.project,sc=d.scan,st=d.stats,ov=d.over
    <div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px" title="${esc(p.game_path||"")}">${esc(p.game_path||"шлях не вказано")}</div>
    ${line("Магазин",esc([(p.store||"тека").toUpperCase(),p.store==="steam"&&p.appid?"app "+p.appid:"",d.build?"збірка "+d.build:""].filter(Boolean).join(" · ")))}
    ${line("Рушій",esc([shortEng(p.engine)||"?",sc?sc.evidence.join(" · "):""].filter(Boolean).join(" · ")))}
-   ${line("Довідка для роду й ти/ви",refTxt)}${line("Шрифтів у теці гри",sc?sc.fonts:"—")}
-   <div style="margin-top:6px">${langs}</div></div>`;
+   ${line("Довідка для роду й ти/ви",refTxt)}${line("Шрифтів у теці гри",sc?sc.fonts:"—")}${d.mod&&(d.mod.at||d.mod.marked)?line("Мод у грі",d.mod.marked?"тестовий":"зібрано "+date(d.mod.at),"",d.mod.marked||ov.unbuilt?"warn":""):""}
+   <div style="margin-top:6px">${langs}</div>${d.mod&&d.mod.can?`<div class="rowflex" style="margin-top:8px">${ov.editable?modBtn("ghost"):""}${d.mod.test?act("modGo('test',this)",I.eye+"Тестовий мод"):""}</div>`:""}</div>`;
  const glos=`<div class="card"><h2>Глосарій і персонажі</h2>${line("Термінів",fmt(ov.terms||0),"glOpen('glossary')")}${line("Персонажів",fmt(ov.chars||0),"glOpen('characters')")}
    <div class="rowflex" style="margin-top:8px">${act("glOpen('glossary')",I.book+(ov.glossary?"Глосарій":"Почати глосарій"))}${act("glOpen('characters')",I.book+(ov.characters?"Персонажі":"Додати персонажів"))}${!ov.glossary&&!ov.characters?'<span class="muted small">Їх складе ШІ перед перекладом, або почніть самі.</span>':""}${d.share?act("propOpen(this)",I.plus+"Запропонувати термін…"):""}</div>${propList(d)}</div>`;
  const files=`<div class="card"><h2>Файли проєкту</h2>${(ov.files||[]).map(f=>`<div class="check"><span class="lbl"><span style="font-family:Consolas,monospace;font-size:12px">${esc(f.name)}</span><span class="note">${esc(f.note)}${f.note?" · ":""}змінено ${date(f.mtime)}</span></span></div>`).join("")||'<span class="muted small">Файлів перекладу ще немає.</span>'}
@@ -681,7 +745,7 @@ function todoPrompt(n){const p=DET.project,l=DET.local||{};
  return `Використай скіл ukrainizer для гри «${p.title}» (проєкт ${p.dir}): у перекладі лишилося ${n?fmt(n)+" ":""}рядків без українського тексту. Переклади їх усі: частини лише з відсутніх рядків (pipeline.py batches … --missing), помічники-перекладачі за глосарієм, потім merge і перевірки (QA, словник, русизми).`
   +(l.mode==="mixed"?` Користувач обрав «Агент + ${pshort(l.ptitle)}»: діалоги й записки — твої, решту віддай ${pshort(l.ptitle)} (частини bl*), як у сесії «Глосарій і переклад».`:"")
   +` Уже перекладених рядків і правок людей у ${APP} (журнали edits/) не чіпай. Наприкінці скажи, скільки перекладено і що лишилося.`;}
-function buildPrompt(){const p=DET.project;return `Використай скіл ukrainizer для гри «${p.title}»: я виправив рядки в ${APP} (журнали правок edits/*.jsonl у робочій теці ${p.dir}; правки вже в translation_uk.json). Перевір їх (QA, словник, русизми), перезбери й встанови мод.`;}
+function buildPrompt(){const p=DET.project;return `Використай скіл ukrainizer для гри «${p.title}»: я виправив рядки в ${APP} (журнали правок edits/*.jsonl у робочій теці ${p.dir}; правки вже в translation_uk.json). Перевір їх (QA, словник, русизми), перезбери й встанови мод.`+(p&&DET.mod&&DET.mod.need==="teach"?` Наприкінці навчи ${APP} збирати цю гру без тебе: один скрипт у tools/, який з translation_uk.json збирає мод, з --install ставить його в гру, а з --test робить тестовий мод з позначкою [ЇҐЄ]; код виходу 0 — лише коли все вийшло. Перевір його запуском і запиши: project.py set <WORK> build "tools/build.py".`:"");}
 
 let sTimer;function renderStrings(){const st=DET.stats,stg=st.stages,trp=st.words?st.tr_words/st.words:(st.tr_lines?1:0);
  const stp=k=>(DET.pipeline||[]).find(x=>x.key===k)||{};
@@ -704,23 +768,23 @@ let sTimer;function renderStrings(){const st=DET.stats,stg=st.stages,trp=st.word
    one source the skill and the pipeline read: a row here is a line there (gloss_set in studio.py) */
 let GL={kind:"glossary",q:"",data:{},edit:null,dict:null,dictEdit:null};
 function renderGloss(){const k=GL.kind,d=DET,sh=d.share,member=sh&&!sh.coord;
- $("page").innerHTML=`<div class="ed"><div class="edbar"><div class="srch" style="min-width:200px"><input id="glq" aria-label="Пошук термінів" placeholder="${k==="dict"?"Пошук у словнику ігрових термінів — англійською чи українською…":"Пошук терміна англійською чи українською…"}" autocomplete="off" spellcheck="false" value="${esc(GL.q)}" oninput="GL.q=this.value;clearTimeout(GL.t);GL.t=setTimeout(glDraw,180)"><button class="ghost iconly srbtn" title="Шукати" onclick="$('glq').focus()">${I.search}</button></div>
-  <div class="seg" role="group" aria-label="Що показати">${[["glossary","Глосарій гри"],["characters","Персонажі"],["dict","Словник термінів"]].map(([x,t])=>`<button class="${k===x?"on":""}" aria-pressed="${k===x}" onclick="glKind('${x}')">${t}</button>`).join("")}</div>
-  ${k==="dict"?`<button class="ghost" onclick="dictNew()">${I.plus}Новий термін</button>`:member?`<button class="ghost" onclick="propOpen(this)">${I.plus}Запропонувати термін</button>`:`<button class="ghost" onclick="glNew()">${I.plus}${k==="characters"?"Персонаж":"Термін"}</button><button class="ghost" onclick="glText()">${I.edit}Як текст…</button>`}</div>
-  ${member&&k!=="dict"?`<div class="banner blue">${I.info}<span>Глосарій цієї гри змінює координатор — ${esc(sh.coordinator)}. Ви можете запропонувати термін: він побачить пропозицію в «Огляді».</span></div>`:""}
+ $("page").innerHTML=`<div class="ed"><div class="edbar"><div class="srch" style="min-width:140px"><input id="glq" aria-label="Пошук термінів" placeholder="${k==="dict"?"Пошук у словнику ігрових термінів — англійською чи українською…":k==="memory"?"Пошук напису…":"Пошук: англійською чи українською…"}" autocomplete="off" spellcheck="false" value="${esc(GL.q)}" oninput="GL.q=this.value;clearTimeout(GL.t);GL.t=setTimeout(glDraw,180)"><button class="ghost iconly srbtn" title="Шукати" onclick="$('glq').focus()">${I.search}</button></div>
+  <div class="seg" role="group" aria-label="Що показати">${[["glossary","Терміни гри"],["characters","Персонажі"],["dict","Словник"],["memory","Спільні написи"]].map(([x,t])=>`<button class="${k===x?"on":""}" aria-pressed="${k===x}" onclick="glKind('${x}')">${t}</button>`).join("")}</div>
+  ${k==="memory"?"":k==="dict"?`<button class="ghost" onclick="dictNew()">${I.plus}Новий термін</button>`:member?`<button class="ghost" onclick="propOpen(this)">${I.plus}Запропонувати термін</button>`:`<button class="ghost" onclick="glNew()">${I.plus}${k==="characters"?"Персонаж":"Термін"}</button><button class="ghost" onclick="glText()">${I.edit}Як текст…</button>`}</div>
+  ${member&&k!=="dict"&&k!=="memory"?`<div class="banner blue">${I.info}<span>Глосарій цієї гри змінює координатор — ${esc(sh.coordinator)}. Ви можете запропонувати термін: він побачить пропозицію в «Огляді».</span></div>`:""}
   <div id="glbody"><span class="spin"></span></div></div>`;
  glLoad();}
 function glOpen(k){GL.kind=k;GL.q="";GL.edit=null;if(TAB==="gloss")renderGloss();else setTab("gloss");}
 function glKind(k){if(GL.edit&&!confirmLeave())return;GL.kind=k;GL.edit=null;GL.dictEdit=null;renderGloss();}
 const confirmLeave=()=>{toast("Спершу збережіть або скасуйте правку рядка");return false;};
 async function glLoad(){const k=GL.kind,pid=CUR;
- try{if(k==="dict")GL.dict=await api(`/api/dict?q=${encodeURIComponent(GL.q)}`);else GL.data[k]=await api(`/api/glossary?id=${encodeURIComponent(pid)}&kind=${k}`);}
+ try{if(k==="memory")GL.mem=await api("/api/memory");else if(k==="dict")GL.dict=await api(`/api/dict?q=${encodeURIComponent(GL.q)}`);else{const r=GL.data[k]=await api(`/api/glossary?id=${encodeURIComponent(pid)}&kind=${k}`);if(CUR===pid&&DET)DET.proposals=r.proposals;}}
  catch(e){if($("glbody"))$("glbody").innerHTML=`<span class="warn">${esc(e.message)}</span>`;return;}
  if(pid===CUR&&TAB==="gloss"&&GL.kind===k)glDraw();}
 function glMatch(cells){const ws=GL.q.toLowerCase().split(/\s+/).filter(Boolean);if(!ws.length)return true;const t=cells.join(" ").toLowerCase();return ws.every(w=>t.includes(w));}
-function glDraw(){const b=$("glbody");if(!b)return;if(GL.kind==="dict"){if(!GL.dictEdit)dictLoad();else dictDraw();return;}
+function glDraw(){const b=$("glbody");if(!b)return;if(GL.kind==="memory"){memDraw();return;}if(GL.kind==="dict"){if(!GL.dictEdit)dictLoad();else dictDraw();return;}
  const g=GL.data[GL.kind],member=DET.share&&!DET.share.coord;if(!g)return;
- if(!g.exists){b.innerHTML=`<div class="card"><div class="muted">${GL.kind==="characters"?"Персонажів ще немає: ШІ складе characters.md під час аналізу. Можна почати й самому.":"Глосарію ще немає: ШІ складе glossary.md перед перекладом. Можна почати й самому."}</div>${member?"":`<div class="rowflex" style="margin-top:10px"><button class="primary" onclick="glNew()">${I.plus}${GL.kind==="characters"?"Додати персонажа":"Додати термін"}</button></div>`}</div>`;return;}
+ if(!g.exists){b.innerHTML=glAsk()+`<div class="card"><div class="muted">${GL.kind==="characters"?"Персонажів ще немає: ШІ складе characters.md під час аналізу. Можна почати й самому.":"Глосарію ще немає: ШІ складе glossary.md перед перекладом. Можна почати й самому."}</div>${member?"":`<div class="rowflex" style="margin-top:10px"><button class="primary" onclick="glNew()">${I.plus}${GL.kind==="characters"?"Додати персонажа":"Додати термін"}</button></div>`}</div>`;return;}
  const q=GL.q.trim();let shown=0;
  const html=g.sections.map((sec,si)=>{const tabs=sec.tables.map((t,ti)=>{const rows=t.rows.filter(r=>glMatch(r.cells));shown+=rows.length;if(q&&!rows.length)return"";
    return `<table class="gl"><thead><tr>${t.head.map(h=>`<th>${mdInline(h)}</th>`).join("")}<th class="use" title="Скільки рядків гри мають цей термін; «інакше» — перекладені без цього українського слова">У грі</th><th class="act"><span class="vh">Дії</span></th></tr></thead><tbody>
@@ -729,7 +793,23 @@ function glDraw(){const b=$("glbody");if(!b)return;if(GL.kind==="dict"){if(!GL.d
   if(q&&!tabs||!sec.text&&!sec.tables.length)return"";  // a heading with nothing under it (the file's title)
   const notes=!q&&sec.text?`<details class="glnotes" ${sec.tables.length?"":"open"}><summary>${sec.tables.length?"Нотатки й правила розділу":"Текст розділу"}</summary><div class="md">${mdBlock(sec.text)}</div></details>`:"";
   return `<div class="card glsec"><h2>${mdInline(sec.title||"Вступ")}${sec.tables.length?` <span class="muted">· ${sec.tables.reduce((a,t)=>a+t.rows.length,0)}</span>`:""}</h2>${tabs}${notes}</div>`;}).join("");
- b.innerHTML=(html||`<div class="card muted">Нічого не знайдено${q?` за «${esc(q)}»`:""}.</div>`)+`<div class="small muted" style="margin:4px 2px 12px">Файл: ${esc(g.file||"")}. Що тут змінюєте — одразу в ньому: ШІ, помічники й підказки в «Редакторі» беруть терміни звідти.</div>`;}
+ b.innerHTML=glAsk()+(html||`<div class="card muted">Нічого не знайдено${q?` за «${esc(q)}»`:""}.</div>`)+`<div class="small muted" style="margin:4px 2px 12px">Файл: ${esc(g.file||"")}. Що тут змінюєте — одразу в ньому: ШІ, помічники й підказки в «Редакторі» беруть терміни звідти.</div>`;}
+/* terms the AI asks about (ask.py terms): a button for every variant, the AI's own first; the answer goes into glossary.md at once */
+const askedTerms=d=>(d.proposals||[]).filter(x=>x.ai&&x.state==="open");
+function glAsk(){const xs=GL.kind==="glossary"?askedTerms(DET):[],coord=!DET.share||DET.share.coord;if(!coord)return"";
+ if(!xs.length)return GL.told===CUR?`<div class="card" id="glask"><div class="rowflex"><span style="flex:1">${ST("check")} Усі терміни вирішено, глосарій оновлено.${stgIdle()?" ШІ чекає, щоб іти далі.":""}</span>${stgIdle()?`<button class="primary" onclick="GL.told='';stgGo(this)">${I.play}Продовжити</button>`:""}</div></div>`:"";
+ return `<div class="card" id="glask"><div class="rowflex" style="margin-bottom:4px"><h2 style="margin:0;flex:1">ШІ питає про терміни · ${xs.length}</h2><button onclick="glAskAll(this)" title="Для кожного терміна — перший варіант, той, що радить ШІ">Прийняти всі, що радить ШІ</button></div>
+  ${xs.slice().sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0).map(x=>`<div class="askt" data-pid="${esc(x.pid)}"><div class="t"><b>${esc(x.en)}</b>${x.why?`<div class="small muted">${esc(x.why)}</div>`:""}</div><div class="v">${[x.uk,...x.alt].map((v,i)=>`<button class="${i?"":"rec"}" onclick="glAskDo(this,${i})" ${i?"":'title="Радить ШІ"'}>${i?"":I.check}${esc(v)}</button>`).join("")}<input aria-label="Свій варіант: ${esc(x.en)}" lang="uk" maxlength="200" placeholder="Свій варіант" onkeydown="if(event.key==='Enter')glAskDo(this,-1)"></div></div>`).join("")}</div>`;}
+async function glAskDo(e,i){const pid=e.closest(".askt").dataset.pid,x=DET.proposals.find(p=>p.pid===pid),uk=i<0?e.value.trim():[x.uk,...x.alt][i];if(!uk)return;return glAskPost(e,()=>api("/api/decide",{id:CUR,pid,accept:true,uk}),`${x.en} → ${uk}`);}
+const glAskAll=b=>glAskPost(b,()=>api("/api/decide/all",{id:CUR}),"Прийнято");
+async function glAskPost(b,go,done){const id=CUR,at=[...document.querySelectorAll("#glask .askt")].indexOf(b.closest(".askt"));try{const r=await (b.tagName==="BUTTON"?busy(b,go):go());if(CUR!==id)return;DET.proposals=r.proposals;GL.told=askedTerms(DET).length?"":id;toast(done);if(TAB!=="gloss")return;await glLoad();const n=document.querySelectorAll("#glask .askt"),t=n[Math.min(Math.max(at,0),n.length-1)]||$("glask"),f=t&&t.querySelector("button");if(f)f.focus();}catch(e){toast(e.message);}}
+/* labels two or more games share: what is ticked, every new game gets without a translator (memory.py) */
+function memDraw(){const b=$("glbody"),r=GL.mem;if(!b||!r)return;const q=GL.q.trim().toLowerCase(),xs=r.rows.map((x,i)=>[x,i]).filter(([x])=>!q||(x.en+" "+x.uk.join(" ")).toLowerCase().includes(q)),n=r.rows.filter(x=>x.on).length;
+ b.innerHTML=`<div class="card"><p style="margin:0 0 10px;max-width:76ch">Ці написи інтерфейсу є щонайменше у двох ваших іграх. Позначте ті, що завжди перекладаються однаково: у нових іграх їх заповнить програма, без перекладача й витрат. Уже запам'ятано: ${fmt(r.known)}.</p>
+  ${r.rows.length?`<div class="rowflex" style="margin-bottom:8px"><button class="primary" id="mem-go" onclick="memSave(this)" ${n?"":"disabled"}>Запам'ятати вибрані${n?`: ${n}`:""}</button><span class="small muted">${r.total>r.rows.length?`Показано ${fmt(r.rows.length)} з ${fmt(r.total)}, спершу найчастіші`:""}</span></div>
+  <table class="gl"><thead><tr><th style="width:36px"><span class="vh">Вибрати</span></th><th>Англійською</th><th>Українською</th><th class="use">Ігор</th></tr></thead><tbody>${xs.map(([x,i])=>`<tr class="row"><td><input type="checkbox" aria-label="Запам'ятати: ${esc(x.en)}" ${x.on?"checked":""} onchange="memTick(${i},this.checked)"></td><td>${esc(x.en)}</td><td><input id="mem-${i}" aria-label="Переклад: ${esc(x.en)}" lang="uk" maxlength="200" value="${esc(x.val??x.uk[0])}" oninput="GL.mem.rows[${i}].val=this.value;memTick(${i},true)">${x.uk.length>1?`<div class="small warn">у різних іграх: ${esc(x.uk.join(", "))}</div>`:""}</td><td class="use">${x.n}</td></tr>`).join("")}</tbody></table>`:`<span class="muted">${r.games<2?"Список з'явиться, коли буде дві перекладені гри.":"Нових спільних написів немає."}</span>`}</div>`;}
+function memTick(i,on){GL.mem.rows[i].on=on;const c=$("mem-"+i).closest("tr").querySelector("[type=checkbox]");c.checked=on;const n=GL.mem.rows.filter(x=>x.on).length,b=$("mem-go");b.disabled=!n;b.textContent="Запам'ятати вибрані"+(n?": "+n:"");}
+async function memSave(b){const items=GL.mem.rows.filter(x=>x.on).map(x=>({en:x.en,uk:(x.val??x.uk[0]).trim()}));try{GL.mem=await busy(b,()=>api("/api/memory",{items}));toast(`Запам'ятовано: ${items.length}`);if(TAB==="gloss"&&GL.kind==="memory")memDraw();}catch(e){toast(e.message);}}
 function glUse(r){const u=r.use;if(!u)return"";const t=(r.cells[0]||"").split(/\s*[\/(—]/)[0].replace(/[`*]/g,"").trim();
  return `<button class="ghost mini" onclick='glFind(${JSON.stringify(t)})' title="Відкрити ці рядки в «Редакторі»">${fmt(u.n)}${u.miss?` · <span class="warn">інакше ${fmt(u.miss)}</span>`:""}</button>`;}
 function glFind(t){ED=edNew();ED.q=t;TAB="editor";renderMain(true);}
@@ -754,8 +834,12 @@ function glNew(){const g=GL.data[GL.kind];if(GL.edit)return confirmLeave();
  const si=g&&g.exists?g.sections.findIndex(x=>x.tables.length):-1;
  if(si<0){GL.edit={new:true};$("glbody").innerHTML=`<div class="card"><h2>${GL.kind==="characters"?"Новий персонаж":"Новий термін"}</h2><table class="gl"><thead><tr>${(GL.kind==="characters"?["Персонаж","Українською","Рід","Примітка"]:["EN","UK","Примітка"]).map(h=>`<th>${h}</th>`).join("")}<th></th><th></th></tr></thead><tbody>${glEditRow({head:GL.kind==="characters"?["Персонаж","Українською","Рід","Примітка"]:["EN","UK","Примітка"]},{cells:[]},"new")}</tbody></table></div>`;document.querySelector("#gl-ed input").focus();return;}
  GL.q="";$("glq").value="";glAdd(si,0);document.getElementById("gl-ed").scrollIntoView({block:"center"});}
-function glText(){const g=GL.data[GL.kind];$("m-gltext-h").textContent=(g&&g.file)||(GL.kind==="characters"?"characters.md":"glossary.md");$("gl-text").value=g&&g.text||"";openM("m-gltext",$("gl-text"));}
-async function glTextSave(b){const g=GL.data[GL.kind];try{GL.data[GL.kind]=await busy(b,()=>api("/api/glossary/set",{id:CUR,kind:GL.kind,op:"text",text:$("gl-text").value,mtime:g&&g.mtime}));closeM("m-gltext");glDraw();toast("Збережено");}catch(e){toast(e.message);}}
+/* one dialog for a whole file as text: glossary.md / characters.md, and the texts of a release */
+let TXT={};
+function txtOpen(title,text,note,save){TXT={save};$("m-gltext-h").textContent=title;$("gl-text").value=text;$("gl-note").textContent=note;openM("m-gltext",$("gl-text"));}
+async function relEdit(file,label,b){const id=CUR;try{const r=await busy(b,()=>api(`/api/text?id=${encodeURIComponent(id)}&file=${file}`));txtOpen(label,r.text,"Файл "+file+" у теці релізу. ШІ й кнопка «Випустити» працюють із цим самим текстом.",async()=>{await api("/api/text",{id,file,text:$("gl-text").value,mtime:r.mtime});refreshDetails(true);});}catch(e){toast(e.message);}}
+function glText(){const g=GL.data[GL.kind];txtOpen((g&&g.file)||(GL.kind==="characters"?"characters.md":"glossary.md"),g&&g.text||"","Markdown: розділи «## …», таблиці «| EN | UK | Примітка |». ШІ читає цей файл як є.",async()=>{GL.data[GL.kind]=await api("/api/glossary/set",{id:CUR,kind:GL.kind,op:"text",text:$("gl-text").value,mtime:g&&g.mtime});glDraw();});}
+async function txtSave(b){try{await busy(b,TXT.save);closeM("m-gltext");toast("Збережено");}catch(e){toast(e.message);}}
 function propFill(cells){propOpen();$("pr-en").value=(cells[0]||"").replace(/[`*]/g,"");$("pr-uk").value=(cells[1]||"").replace(/[`*]/g,"");$("pr-uk").focus();}
 /* the dictionary: search, add to the game's glossary, own additions and corrections (dicts/videogame_terms/extra.csv) */
 const dictUrl=o=>`/api/dict?q=${encodeURIComponent(GL.q)}&l=${encodeURIComponent(GL.q.trim()?"":GL.letter||"A")}&s=${encodeURIComponent(GL.section||"")}&o=${o||0}`;
@@ -892,7 +976,7 @@ function aiRunHTML(todo){const l=DET&&DET.local;if(!l)return"";const a=DET.activ
 function edInfo(){const r=ED.info,a=DET&&DET.activity,box=$("edinfo");if(!r||!box)return;const out=[];
  if(!r.editable)out.push(`<div class="banner">${I.info}<span>${r.draft?"Переклад ще не зібрано — показую чернетки перекладачів (теки out), лише для перегляду.":"Перекладу ще немає — поки тут оригінал і довідкові мови."} Редагування з'явиться, коли ШІ збере translation_uk.json.</span></div>`);
  if(r.editable&&a&&a.live)out.push(`<div class="banner warn">${I.warn}<span>ШІ зараз працює з цим проєктом. Правки збережуться; якщо ШІ саме змінить той самий рядок, ${APP} покаже обидві версії й спитає, яку лишити.</span></div>`);
- if(r.unbuilt)out.push(`<div class="banner blue">${I.info}<span>${r.unbuilt} ${plural(r.unbuilt,"ваша правка ще не в грі: її","ваші правки ще не в грі: їх","ваших правок ще не в грі: їх")} записано в ${esc(r.file)} і ваш журнал правок, лишилося перезібрати мод.</span><button class="primary" onclick="claudeTask(buildPrompt())">${I.term}Перезібрати мод з ШІ</button></div>`);
+ if(r.unbuilt)out.push(`<div class="banner blue">${I.info}<span>${r.unbuilt} ${plural(r.unbuilt,"ваша правка ще не в грі: її","ваші правки ще не в грі: їх","ваших правок ще не в грі: їх")} записано в ${esc(r.file)} і ваш журнал правок, лишилося перезібрати мод.</span>${modBtn()}</div>`);
  const ai=aiRunHTML(r.counts&&r.counts.todo);if(ai)out.push(ai);
  const html=out.join("");if(box.innerHTML!==html)box.innerHTML=html;}
 async function edOpen(k,auto){if(!auto&&ED.sel===k&&ED.row)return;
@@ -1088,7 +1172,7 @@ function pcDraw(){agDraw();const box=$("pc-body");if(!box||!PCS)return;const s=P
   else h+=row(null,"Локальна модель (Ollama)",`Не обов'язково: перекладає на вашому комп'ютері без токенів Claude. ${l.ok?"Ollama працює, бракує моделі.":l.program?"Ollama встановлено, але не запущено.":"Потрібні безкоштовна програма Ollama й модель."} ${card}${l.ok?"":` Тека моделей: ${esc(s.models_dir)}.`}${err}`,
    btn("locInstall(this)",!l.ok&&l.program?"Запустити й перевірити":l.ok?`Завантажити модель (${gb} ГБ)`:`Встановити (≈ ${gb} ГБ)`)+(l.ok?"":btn("pcDo('models',this)","Інша тека моделей…")));}
  h+=row(s.home_ok,"Тека проєктів",`${esc(s.home)}${s.home_ok?` · проєктів ${s.projects} · вільно ${s.free} ГБ`:" — такої теки зараз немає"}${s.installed?". Якщо обрати іншу, наявні проєкти самі не перенесуться: скопіюйте туди теку games.":""}`,s.installed?btn("pcDo('home',this)","Змінити…"):"");
- h+=row(s.steam||s.games?true:null,"Ігри",s.steam?`Steam: ${esc(s.steam)}. Знайдено ігор: ${s.games} (Steam і Epic).`:s.games?`Знайдено ігор: ${s.games}.`:"Steam і Epic не знайдено. Теку гри можна вказати вручну в «Новому проєкті».");
+ h+=row(s.steam||s.games?true:null,"Ігри",s.steam?`Steam: ${esc(s.steam)}. Знайдено ігор: ${s.games} (Steam, Epic і GOG).`:s.games?`Знайдено ігор: ${s.games}.`:"Ігор зі Steam, Epic чи GOG не знайдено. Теку гри можна вказати вручну в «Новому проєкті».");
  if(!s.dict)h+=row(false,"Українські словники",`Недоступні: ${FIX()}.`);
  if(box._h!==h){box._h=h;box.innerHTML=h;}}
 const FIX=()=>APPI&&APPI.installed?"встановіть Studio ще раз (проєкти лишаться)":"запустіть setup.bat";
@@ -1101,13 +1185,14 @@ let SEC="general",SI=null;
 const SETIDX=[["general","Запускати разом із Windows","автозапуск старт"],["general","Не давати комп'ютеру заснути","сон живлення"],["general","Ваше ім'я","підпис автор"],
  ["look","Масштаб","розмір збільшити zoom"],["look","Прозорість вікна","скло акрил фон"],["look","Анімації","рух"],["look","Шрифт термінала","розмір тексту ШІ"],["look","Панель проєктів","бічна меню сховати список ігор"],["look","Фокус на весь екран","режим фокусу"],["look","Пам'ятати розмір і місце вікна","вікно монітор"],
  ["notify","ШІ чекає на вас","сповіщення відповів"],["notify","Модель закінчила переклад","сповіщення локальна"],["notify","Блимати на панелі завдань","сповіщення"],
- ["ai","Агент: акаунт Claude чи ключ API","claude code встановлення вхід login підписка оплата платить баланс"],["ai","Локальна модель (Ollama)","відеокарта"],["ai","Скіл ukrainizer",""],["ai","Провайдери ШІ: ключі, ціни й ліміти","api openai gemini groq"],
+ ["ai","Агент: акаунт Claude чи ключ API","claude code встановлення вхід login підписка оплата платить баланс"],["ai","Локальна модель (Ollama)","відеокарта"],["ai","Скіл ukrainizer",""],["ai","Розмова замість термінала","сесії ші чат консоль"],["ai","Провайдери ШІ: ключі, ціни й ліміти","api openai gemini groq"],
  ["projects","Тека проєктів","ігри диск"],["projects","Резервні копії в хмару","google drive onedrive dropbox backup"],
- ["keys","Скорочення клавіш","гарячі клавіші"],["about","Оновлення","версія"],["about","Теки й журнал помилок","лог"],["about","Ліцензії",""],["about","Типові налаштування","скинути"]];
+ ["keys","Скорочення клавіш","гарячі клавіші"],["about","Підтримати розвиток","донат monobank банка twitch автор подякувати"],["about","Оновлення","версія"],["about","Теки й журнал помилок","лог"],["about","Ліцензії",""],["about","Типові налаштування","скинути"]];
 const swRow=(k,name,text,off)=>`<label class="setrow"><span><b>${name}</b><span class="small muted">${text}</span></span><input type="checkbox" role="switch" class="sw" id="pf-${k}" ${PF[k]&&!off?"checked":""} ${off?"disabled":""} onchange="setPref('${k}',this.checked)"></label>`;
 const numRow=(k,name,text,vals,unit,off)=>`<div class="setrow"><span><b><label for="pf-${k}">${name}</label></b><span class="small muted">${text}</span></span><select id="pf-${k}" ${off?"disabled":""} onchange="setPref('${k}',+this.value)">${[...new Set([...vals,PF[k]])].sort((a,b)=>a-b).map(v=>`<option value="${v}" ${v===PF[k]?"selected":""}>${v}${unit}</option>`).join("")}</select></div>`;
 const KEYS=()=>[["Усюди",[["Ctrl+`","ШІ ↔ попередня вкладка"],["F11","Режим фокусу: лише відкрита вкладка"],["Ctrl+B","Згорнути або розгорнути панель проєктів (не в терміналі ШІ)"],["Ctrl+,","Налаштування Studio й назад до гри"],...(SHELLV?[["Ctrl+1 … Ctrl+8","Вкладки гри за порядком"]]:[]),["Ctrl + / Ctrl −","Збільшити або зменшити масштаб"],["Ctrl+0","Звичайний масштаб"],["Esc","Закрити вікно"]]],
  ["Редактор",[["Ctrl+Enter","Зберегти й перейти до наступного рядка"],["Ctrl+S","Зберегти й лишитися"],["Alt+↓ / Alt+↑","Наступний / попередній рядок"],["Ctrl+H","Знайти й замінити"],["Esc","Скасувати зміни в рядку"]]],
+ ["Розмова з ШІ",[["Enter","Надіслати"],["Shift+Enter","Новий рядок"],["Ctrl+V","Вставити текст або знімок екрана"]]],
  ["Термінал ШІ",[["Ctrl+C","Скопіювати виділене, а без виділення — перервати ШІ"],["Ctrl+V","Вставити"]]]];
 const SECHTML={
  general:()=>`<div class="card"><h2>Робота програми</h2><label class="setrow"><span><b>Запускати разом із Windows</b><span class="small muted">Studio відкриватиметься після входу в Windows.</span></span><input type="checkbox" role="switch" class="sw" id="pf-autostart" ${SI&&SI.autostart?"checked":""} ${SI?"":"disabled"} onchange="setAuto(this)"></label>
@@ -1117,29 +1202,31 @@ const SECHTML={
  look:()=>`<div class="card"><h2>Вигляд</h2>${numRow("zoom","Масштаб",SHELLV?"Розмір усього в Studio. Те саме роблять Ctrl + і Ctrl −.":"У вікні Edge масштаб змінюють Ctrl + і Ctrl −.",[80,90,100,110,125,150],"%",!SHELLV)}
   ${swRow("glass","Прозорість вікна",ACRYLIC?"Крізь бічну панель видно розмитий фон.":"Доступна лише у власному вікні Studio.",!ACRYLIC)}
   ${swRow("motion","Анімації","Плавні переходи. Якщо анімації вимкнено у Windows, їх не буде й тут.")}
-  ${numRow("term_font","Шрифт термінала","Розмір тексту у вкладці «ШІ».",[11,12,13,14,15,16,18,20]," px")}
+  ${numRow("term_font","Шрифт термінала","Коли сесію ШІ відкрито в терміналі.",[11,12,13,14,15,16,18,20]," px")}
   ${swRow("side","Панель проєктів","Список ігор ліворуч. Її згортає й розгортає Ctrl+B.")}
   ${swRow("focus_full","Фокус на весь екран","Режим фокусу (F11) лишає тільки відкриту вкладку. Якщо вимкнути, вікно не змінить розміру.")}
   ${swRow("window","Пам'ятати розмір і місце вікна",SHELLV?"Інакше Studio щоразу відкривається посередині екрана. Діє з наступного запуску.":"Доступно лише у власному вікні Studio.",!SHELLV)}</div>`,
  notify:()=>`<div class="card">${cardHead("Сповіщення",`<button class="ghost" onclick="noticeTest()">Показати приклад</button>`)}<div class="small muted" style="margin:-2px 0 6px">З'являються, коли вікно Studio згорнуте або не попереду. Якщо їх не видно, перевірте режим «Не турбувати» у Windows.</div>
-  ${swRow("n_ai","ШІ чекає на вас","Відповів, поставив запитання або просить дозволу.")}${swRow("n_local","Модель закінчила переклад","Локальна або через API; також якщо переклад зупинився через помилку.")}
+  ${swRow("n_ai","ШІ чекає на вас","Відповів, поставив запитання або просить дозволу.")}${swRow("n_local","Модель закінчила переклад або зібрано мод","Локальна або через API; також якщо переклад зупинився через помилку.")}
   ${swRow("flash","Блимати на панелі завдань",SHELLV?"Кнопка Studio підсвічується, доки ви не відкриєте вікно.":"Доступно лише у власному вікні Studio.",!SHELLV)}</div>`,
  ai:()=>`<div class="card" id="agset"><h2>Агент</h2><div id="ag-body"><span class="spin"></span></div></div>
   <div class="card" id="pcset">${cardHead("Цей комп'ютер",`<button class="ghost" onclick="pcLoad(this);locModels()">${I.refresh}Перевірити ще раз</button>`)}<div id="pc-body"><span class="spin"></span></div></div>
+  <div class="card"><h2>Сесії ШІ</h2>${swRow("chat","Розмова замість термінала","Вкладка «ШІ» показує відповіді, запитання й дозволи агента. Якщо вимкнути, там відкриватиметься термінал Claude Code. Наявні сесії лишаються.")}</div>
   <div class="card" id="provset"><h2>Провайдери ШІ</h2>
    <div class="small muted" style="margin:-4px 0 0">Моделі, які можуть перекладати замість агента або разом із ним, у всіх іграх. Зміни зберігаються одразу, ключі — зашифрованими й лише на цьому комп'ютері.</div><div id="prov-body"><span class="spin"></span></div></div>`,
  projects:()=>`<div class="card"><h2>Тека проєктів</h2><div class="rowflex"><span style="flex:1;min-width:200px"><span id="home-path" style="overflow-wrap:anywhere">${esc(SI?SI.paths.home:"…")}</span><span class="small muted" style="display:block;margin-top:2px">${SI&&SI.installed?"Якщо обрати іншу, наявні проєкти самі не перенесуться: скопіюйте туди теку games.":"У копії з git проєкти лежать поруч із програмою, тож теку змінити не можна."}</span></span>
    <button class="ghost" onclick="setOpen('home',this)">${I.folder}Відкрити</button>${SI&&SI.installed?`<button class="ghost" onclick="homePick(this)">Змінити…</button>`:""}</div></div>
   <div class="card" id="bkcard"><h2>Резервні копії в хмару</h2><span class="spin"></span></div>`,
  keys:()=>KEYS().map(([h,r])=>`<div class="card"><h2>${h}</h2><table class="keys">${r.map(([k,x])=>`<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(x)}</td></tr>`).join("")}</table></div>`).join(""),
- about:()=>`<div class="card"><h2>${APP} ${esc(APPI?APPI.version:"")}</h2><div class="rowflex"><span class="small muted" style="flex:1;min-width:200px">${APPI&&APPI.update?`Є нова версія: ${esc(APPI.update.version)}.`:SI&&SI.installed?"Встановлена програма.":"Копія з git: оновлюється через git pull."}</span>
+ about:()=>`<div class="card"><h2>Підтримати розвиток</h2><p style="margin:0 0 10px;max-width:68ch">${APP} безкоштовна, її робить одна людина. Внески йдуть на розвиток програми й на платформу, де перекладати ігри зможуть усі охочі разом.</p><div class="rowflex"><a class="btn primary" href="https://send.monobank.ua/jar/3zChsCGDGg" target="_blank" rel="noopener">${I.heart}Підтримати через monobank</a><a class="btn" href="https://www.twitch.tv/tarasavg/" target="_blank" rel="noopener">${I.ext}Автор на Twitch</a></div></div>
+  <div class="card"><h2>${APP} ${esc(APPI?APPI.version:"")}</h2><div class="rowflex"><span class="small muted" style="flex:1;min-width:200px">${APPI&&APPI.update?`Є нова версія: ${esc(APPI.update.version)}.`:SI&&SI.installed?"Встановлена програма.":"Копія з git: оновлюється через git pull."}</span>
    <button class="ghost" onclick="showMd('Що нового в ${APP}',APPI.changelog)">Що нового</button>${APPI&&APPI.update?`<button class="primary" onclick="showUpdate()">Оновити…</button>`:`<button class="ghost" onclick="checkUpdate(this)">${I.refresh}Перевірити оновлення</button>`}</div>
    ${swRow("updates","Шукати оновлення автоматично","Під час запуску й раз на 6 годин. Встановлює лише ваша кнопка.")}</div>
   <div class="card"><h2>Теки й файли</h2>${[["app","Програма"],["data","Налаштування й ключі"],["log","Журнал помилок"]].map(([k,n])=>{const v=SI&&SI.paths[k];return `<div class="setrow"><span><b>${n}</b><span class="small muted">${v?esc(v):"Помилок ще не було, файлу немає."}</span></span>${v?`<button class="ghost" onclick="setOpen('${k}',this)" aria-label="Відкрити: ${n}">Відкрити</button>`:""}</div>`;}).join("")}</div>
   <div class="card"><h2>Інше</h2>${SI&&SI.licenses?`<div class="setrow"><span><b>Ліцензії</b><span class="small muted">Програми, пакети й словники, які входять у Studio.</span></span><button class="ghost" onclick="licShow(this)">Показати</button></div>`:""}
    <div class="setrow"><span><b>Типові налаштування</b><span class="small muted">Повертає «Вигляд», «Сповіщення» та решту перемикачів. Проєкти, ключі, ім'я, теки й запуск разом із Windows не змінюються.</span></span><button class="ghost" onclick="prefReset(this)">Повернути</button></div></div>`};
 async function openGlobal(focus,sec){if(edDirty()){toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни в рядку");return;}
- focusMode(false);termDetach();CUR=null;DET=null;document.querySelectorAll(".pcard").forEach(c=>{c.classList.remove("on");c.removeAttribute("aria-current");});
+ focusMode(false);termDetach();chDetach();CUR=null;DET=null;document.querySelectorAll(".pcard").forEach(c=>{c.classList.remove("on");c.removeAttribute("aria-current");});
  const m=$("main");m.classList.remove("fill");m.scrollTop=0;
  m.innerHTML=`<div class="page" id="setpage"><h1 style="margin:6px 0 16px;font-size:22px">${WELCOME?`Вітаємо в ${APP}`:`Налаштування ${APP}`}</h1>
   ${WELCOME?`<div class="banner blue" style="margin-bottom:14px"><span>Studio перевірила комп'ютер. Додайте те, чого бракує, а потім створіть перший проєкт. Сюди завжди можна повернутися: шестерня внизу бічної панелі.</span><button class="primary" onclick="openNew()">${I.plus}Новий проєкт</button></div>`:""}
@@ -1190,9 +1277,14 @@ async function meSave(b){const i=$("me-name");b.disabled=true;
 async function renderSettings(){const pid=CUR;
  $("page").innerHTML=`<div class="card" style="margin-bottom:14px">${cardHead("Хто перекладає цю гру",`<button class="ghost" onclick="provOpen(this)">${I.gear}Ключі API й ліміти…</button>`)}<div id="trset"><span class="spin"></span></div></div>
  <div class="card" style="margin-bottom:14px" id="sharecard">${shareCard()}</div>
- <div class="card"><h2>Проєкт</h2>${kinHTML()}<div class="rowflex"><span class="small muted" style="flex:1">Робоча тека проєкту піде в кошик Windows, звідти її можна відновити. Гра не зачіпається.</span>
+ <div class="card"><h2>Проєкт</h2>${gameHTML()}${kinHTML()}<div class="rowflex"><span class="small muted" style="flex:1">Робоча тека проєкту піде в кошик Windows, звідти її можна відновити. Гра не зачіпається.</span>
   <button class="ghost" onclick="trashProject(this)" title="Робоча тека проєкту піде в кошик Windows (звідти її можна відновити). Гра не зачіпається.">${I.trash}Видалити проєкт</button></div></div>`;
  await provLoad();if(pid!==CUR||TAB!=="settings")return;trSet();}
+/* the name and the picture of the game; in a shared game they belong to the coordinator */
+function gameHTML(){const im=DET.images,t=DET.project.title,own=!DET.share||DET.share.coord;
+ return `<div class="rowflex" style="gap:12px;margin-bottom:14px">${gameThumb(im.portrait,t)}${own?`<label class="small" style="flex:1;max-width:420px">Назва гри<input id="gm-title" maxlength="120" value="${esc(t)}" style="width:100%" onchange="gameSet({title:this.value})"></label>
+  <button class="ghost" style="align-self:flex-end" onclick="coverPick(this,r=>gameSet({cover:r.path}))">${im.portrait?"Змінити обкладинку…":"Обкладинка…"}</button>${im.own?`<button class="ghost" style="align-self:flex-end" onclick="gameSet({cover:''})">Прибрати свою</button>`:""}`:`<span><b>${esc(t)}</b><br><span class="small muted">Назву й обкладинку спільної гри змінює координатор.</span></span>`}</div>`;}
+async function gameSet(x){const id=CUR;try{await api("/api/game",{id,...x});await loadProjects(false,true);if(CUR===id){await select(id);toast("Збережено");}}catch(e){toast(e.message);if($("gm-title"))$("gm-title").value=DET.project.title;}}
 /* which translation this is: its own id (the same in a copy, a received archive, a shared or backed-up folder) and the game's */
 function kinHTML(){const d=DET,k=d.kin||{twins:[],same_game:[]},link=x=>`<button class="rowlink" style="display:inline;width:auto" onclick="select('${x.id}')">«${esc(x.title)}» (${esc(x.id)})</button>`;
  return `<div class="small" style="margin-bottom:6px">Ідентифікатор перекладу: <b style="font-family:Consolas,monospace">${esc(d.project.uid||"—")}</b> · гра: <span class="muted">${esc(d.game_key||"")}</span></div>
@@ -1245,7 +1337,7 @@ async function shareJoin(b){toast("Оберіть теку гри, яку вам
   const j=await busy(b,()=>api("/api/share/join",{path:r.path}));closeM("m-new");await loadProjects();select(j.id);toast(j.attached?"Цей переклад у вас уже був — його приєднано до спільної теки, а архів колишнього стану лежить у теці exports":j.game?"Приєдналися. Спершу ШІ перегляне проєкт — кнопка в «Огляді»":"Приєдналися. Гру на цьому комп'ютері не знайдено — ШІ спитає, де вона");}
  catch(e){toast(e.message);}}
 /* glossary proposals: a member suggests a term, the coordinator accepts it into glossary.md (its own table) or leaves it */
-function propList(d){const ps=(d.proposals||[]).filter(x=>x.state==="open"),coord=!d.share||d.share.coord;if(!ps.length)return"";
+function propList(d){const ps=(d.proposals||[]).filter(x=>x.state==="open"&&!x.ai),coord=!d.share||d.share.coord;if(!ps.length)return"";
  return `<div style="margin-top:10px"><div class="ep-lbl">Пропозиції учасників (${ps.length})</div>${ps.slice(0,12).map(x=>`<div class="hint" style="align-items:center"><span style="flex:1"><b>${esc(x.en)}</b> → ${esc(x.uk)}<span class="muted"> · ${esc(x.by)}${x.why?" · "+esc(x.why):""}</span></span>${coord?`<button class="ghost mini" onclick="propDecide('${esc(x.pid)}',true,this)">Прийняти</button><button class="ghost mini" onclick="propDecide('${esc(x.pid)}',false,this)">Залишити</button>`:`<span class="muted small">чекає координатора</span>`}</div>`).join("")}</div>`;}
 function propOpen(b){["pr-en","pr-uk","pr-why"].forEach(i=>$(i).value="");$("pr-note").textContent=DET.share&&!DET.share.coord?`Глосарій змінює координатор (${DET.share.coordinator}): він побачить пропозицію в «Огляді» й прийме чи залишить її.`:"Пропозиція з'явиться в картці глосарія: прийнята піде в glossary.md окремою таблицею.";openM("m-prop",$("pr-en"));}
 async function propSend(b){try{const r=await busy(b,()=>api("/api/propose",{id:CUR,en:$("pr-en").value,uk:$("pr-uk").value,why:$("pr-why").value}));DET.proposals=r.proposals;closeM("m-prop");toast("Запропоновано");if(TAB==="overview")renderOverview();}catch(e){toast(e.message);}}
@@ -1322,7 +1414,7 @@ const provPrice=p=>p.price_in!=null||p.price_out!=null?"ваша ціна":p.pri
 function provForm(p){const pr=p.price,cloud=p.kind==="cloud",ask=cloud&&(!p.key||PVKEY),on=provOn(p)||!cloud;let h=p.note?`<div class="small muted" style="margin-bottom:10px">${esc(p.note)}</div>`:"";
  if(p.url_edit)h+=`<div class="rowflex"><label for="pv-url">Адреса сервера</label><input id="pv-url" spellcheck="false" style="flex:1;min-width:200px" value="${esc(p.url)}" placeholder="http://127.0.0.1:8000/v1" onchange="provSet('url',this)"></div>`;
  if(ask)h+=`<div class="rowflex"><label for="pv-key">Ключ API</label><input id="pv-key" type="password" autocomplete="off" spellcheck="false" style="flex:1;min-width:200px" placeholder="${p.needs_key?"Вставте ключ":"Якщо сервер його просить"}" onkeydown="if(event.key==='Enter')provCheck($('pv-check'))"><button class="primary" id="pv-check" onclick="provCheck(this)">${p.key?"Замінити":"Підключити"}</button>${p.key?`<button class="ghost" onclick="PVKEY=false;provDraw();provFocus()">Скасувати</button>`:""}</div>${p.keys?`<div class="small muted" style="margin:-4px 0 10px">Де взяти ключ: ${provLink(p.keys)}</div>`:""}`;
- else if(cloud)h+=`<div class="rowflex"><span class="lbl">Ключ API</span><span style="flex:1;min-width:64px">…${esc(p.tail)}${p.key_from==="env"?` <span class="small muted">зі змінної Windows ${esc(p.env)}</span>`:""}</span><button class="ghost mini" id="pv-check" onclick="provCheck(this)" title="Спитати в провайдера, які моделі є і скільки грошей лишилося">${I.refresh}Перевірити</button><button class="ghost mini" onclick="PVKEY=true;provDraw();$('pv-key').focus()">Замінити…</button>${p.key_from==="own"?`<button class="ghost mini danger" onclick="provForget(this)">Забути</button>`:""}</div>`;
+ else if(cloud)h+=`<div class="rowflex"><span class="lbl">Ключ API</span><span style="flex:1;min-width:48px">…${esc(p.tail)}${p.key_from==="env"?` <span class="small muted">зі змінної Windows ${esc(p.env)}</span>`:""}</span><button class="ghost mini" id="pv-check" onclick="provCheck(this)" title="Спитати в провайдера, які моделі є і скільки грошей лишилося">${I.refresh}Перевірити</button><button class="ghost mini" onclick="PVKEY=true;provDraw();$('pv-key').focus()">Замінити…</button>${p.key_from==="own"?`<button class="ghost mini danger" onclick="provForget(this)">Забути</button>`:""}</div>`;
  if(on){h+=`<div class="rowflex"><label for="pv-model">Модель</label>${modelPick("pv-model",p.models,p.model,"provSet('model',this)",false,"Натисніть «Перевірити»")}${cloud?"":`<button class="ghost" id="pv-check" onclick="provCheck(this)" title="Спитати в програми, які моделі є">${I.refresh}Перевірити</button>`}</div>`;
   if(cloud)h+=`<div class="rowflex"><label for="pv-pin">Ціна, $ за 1 млн</label><input id="pv-pin" inputmode="decimal" style="width:84px" title="Запит: ціна за 1 млн токенів, $" value="${provNum(p.price_in)}" placeholder="${pr?provNum(pr[0]):"запит"}" onchange="provSet('price_in',this)"><input id="pv-pout" inputmode="decimal" style="width:84px" title="Відповідь: ціна за 1 млн токенів, $" aria-label="Ціна відповіді за 1 млн токенів, $" value="${provNum(p.price_out)}" placeholder="${pr?provNum(pr[1]):"відповідь"}" onchange="provSet('price_out',this)"><span class="small muted" id="pv-pnote" style="flex:1;min-width:90px">${provPrice(p)}</span></div>
    <div class="rowflex"><label for="pv-bu">Ліміт на місяць</label><span class="muted">$</span><input id="pv-bu" inputmode="decimal" style="width:84px" value="${provNum(p.budget_usd)}" placeholder="немає" onchange="provSet('budget_usd',this)"><span class="pair"><label for="pv-bt">або токенів</label><input id="pv-bt" inputmode="numeric" style="width:104px" value="${p.budget_tokens??""}" placeholder="немає" onchange="provSet('budget_tokens',this)"></span></div>`;}
@@ -1354,7 +1446,7 @@ async function runActual(btn){$("act").innerHTML=`<div class="lbar ind"><i></i><
  $("act").innerHTML=r.length?r.map((s,i)=>`<details style="margin-bottom:6px"><summary>${esc(s.date)} · сесія ${esc(s.session)} · <b>${s.usd!=null?"$"+s.usd.toFixed(2):"?"}</b> API-еквівалента</summary><pre>${esc(s.report)}</pre></details>`).join("")
   :`<span class="muted">Сесій, де згадується ця гра, не знайдено.</span>`;}
 
-function renderRelease(){const r=DET.release,p=DET.project,pk=r.packages[0];
+function renderRelease(){const r=DET.release,p=DET.project,pk=r.packages[0],ae=document.activeElement,typing=ae&&/^hf-(uk|en)$/.test(ae.id)&&[ae.id,ae.selectionStart,ae.selectionEnd];
  const ck=(ok,label,note)=>`<div class="check"><span class="${ok===true?"ok":ok===false?"bad":"warn"}">${ST(ok===true?"check":ok===false?"x":"warn")}<span class="vh">${ok===true?"гаразд":ok===false?"не гаразд":"увага"}</span></span><span class="lbl">${label}${note?`<span class="note">${esc(note)}</span>`:""}</span></div>`;
  const texts=r.texts||[];
  const hfx=pk?hotfixHTML(DET.hotfix,pk):"";
@@ -1372,8 +1464,9 @@ function renderRelease(){const r=DET.release,p=DET.project,pk=r.packages[0];
    ck(pk.build?(!pk.outdated):null,"Версія гри збігається з установленою",pk.build?`реліз: ${pk.build} · зараз: ${DET.build||"?"}`:"у README немає номера збірки"),
    ck(r.covers.length>=2,"Обкладинки 1920×1080 і 616×353",r.covers.length+" з 2"),
    ...texts.filter(t=>!t.optional).map(t=>ck(t.exists?(t.links?true:null):false,"Текст: "+t.label,t.exists?(t.links?"є Twitch і monobank":"нема посилань Twitch/monobank"):"файлу немає"))].join(""):`<span class="muted">Спершу потрібен реліз.</span>`}</div>
-  <div class="card"><h2>Тексти для публікації</h2>${texts.map(t=>`<div class="check"><span class="lbl">${esc(t.label)}<span class="note">${esc(t.file)}</span></span>${t.exists?`<button class="ghost" onclick="viewText('${t.file}','${esc(t.label)}',this)">${I.eye}Переглянути</button>`:'<span class="muted small">немає</span>'}</div>`).join("")}</div></div>
-  ${r.covers.length?`<div class="card"><h2>Обкладинки</h2><div class="grid">${r.covers.map(c=>`<button class="imgbtn" onclick="big('${esc(c).replace(/\\/g,"\\\\")}')" title="Показати в повному розмірі"><img class="cover fade" alt="${esc(c.split(/[\\/]/).pop())}" loading="lazy" onload="this.classList.add('in')" src="${img(c)}"></button>`).join("")}</div></div>`:""}`);}
+  <div class="card"><h2>Тексти для публікації</h2>${texts.map(t=>`<div class="check"><span class="lbl">${esc(t.label)}<span class="note">${esc(t.file)}</span></span>${t.exists?`<button class="ghost" onclick="viewText('${t.file}','${esc(t.label)}',this)" aria-label="Переглянути: ${esc(t.label)}">${I.eye}Переглянути</button>`:""}<button class="ghost" onclick="relEdit('${t.file}','${esc(t.label)}',this)" aria-label="${t.exists?"Змінити":"Написати"}: ${esc(t.label)}">${t.exists?I.edit+"Змінити":I.plus+"Написати"}</button>${""}</div>`).join("")}</div></div>
+  ${r.covers.length?`<div class="card"><h2>Обкладинки</h2><div class="grid">${r.covers.map(c=>`<button class="imgbtn" onclick="big('${esc(c).replace(/\\/g,"\\\\")}')" title="Показати в повному розмірі"><img class="cover fade" alt="${esc(c.split(/[\\/]/).pop())}" loading="lazy" onload="this.classList.add('in')" src="${img(c)}"></button>`).join("")}</div></div>`:""}`);
+ hfSync();if(typing&&$(typing[0])&&document.activeElement!==$(typing[0])){$(typing[0]).focus({preventScroll:true});$(typing[0]).setSelectionRange(typing[1],typing[2]);}}
 const cardHead=(t,btn)=>`<div class="rowflex" style="margin-bottom:7px"><h2 style="margin:0;margin-right:auto">${t}</h2>${btn}</div>`;  // a button in the card's title line takes no height of its own
 const relDir=()=>DET.release.dir?`<button class="ghost mini" onclick="openDir('release',this)" title="Відкрити теку релізу в Провіднику">${I.folder}Тека релізу</button>`:"";
 function hotfixHTML(hf,pk){if(!hf)return"";
@@ -1388,12 +1481,31 @@ function hotfixHTML(hf,pk){if(!hf)return"";
  const rows=hf.rows.map(x=>{const[o,n]=diffHL(x.old,x.new);return `<tr class="grp" onclick="edGoKey(${esc(JSON.stringify(x.id))})" title="Відкрити в редакторі"><td class="small"><div class="muted" style="font-family:Consolas,monospace;font-size:11px;word-break:break-all">${esc(x.id)}</div><button class="rowlink">${esc(x.en||x.id)}</button></td>
   <td class="small">${o==null?'<span class="muted">— (не було)</span>':o}</td><td class="small">${n==null?'<span class="bad">рядок прибрано</span>':n}</td>
   <td>${x.by==="user"?'<span class="tag mine">ваша правка</span>':'<span class="tag">ШІ / інше</span>'}</td></tr>`;}).join("");
- return `<div class="card" style="margin-bottom:14px"><div class="rowflex" style="margin-bottom:6px"><h2 style="margin:0;margin-right:auto">Наступний хотфікс v${esc(hf.next)}</h2>${relDir()}${hint}<button class="ghost" onclick="hfGo(this,1)" title="Велика переробка перекладу — нова велика версія замість хотфікса">Велика версія v${esc(hf.major)}</button>${btn("Підготувати хотфікс v"+esc(hf.next)+" з ШІ")}</div>
-  <div class="big" style="font-size:17px">Від v${esc(hf.snapshot)} змінено ${fmt(hf.count)} ${plural(hf.count,"рядок","рядки","рядків")}</div>
-  <div class="muted small" style="margin-bottom:10px">з них ваших правок у редакторі: ${fmt(hf.mine)} · знімок v${esc(hf.snapshot)} від ${esc(hf.date)}${out?' · <span class="warn">гра також оновилася</span>':""}</div>
-  <details ${hf.count<=12?"open":""}><summary class="small" style="cursor:pointer;margin-bottom:6px">Список змін${hf.count>hf.rows.length?` (перші ${hf.rows.length})`:""} — клік по рядку відкриває його в редакторі</summary>
-   <div><table><tr><th style="width:30%">Оригінал</th><th>Було у v${esc(hf.snapshot)}</th><th>Стало</th><th></th></tr>${rows}</table></div></details>
-  <details style="margin-top:8px"><summary class="small" style="cursor:pointer">Чернетка «Що нового» — ШІ перепише її людською мовою</summary><pre style="white-space:pre-wrap;margin-top:6px">${esc(hf.draft)}</pre></details></div>`;}
+ const m=DET.mod||{},pack=hf.pack||[],v=HF.pid===CUR&&HF.ver===hf.major?hf.major:hf.next,ok=m.can&&!pack.length,why=[m.can?"":m.why,...pack].filter(Boolean);
+ return `<div class="card" style="margin-bottom:14px"><div class="rowflex" style="margin-bottom:6px"><h2 style="margin:0">Наступна версія</h2><select id="hf-ver" aria-label="Номер версії" onchange="HF.ver=this.value;RENDER.release()"><option value="${esc(hf.next)}" ${v===hf.next?"selected":""}>v${esc(hf.next)} — хотфікс</option><option value="${esc(hf.major)}" ${v===hf.major?"selected":""}>v${esc(hf.major)} — велика переробка</option></select><span style="flex:1"></span>${relDir()}<button class="ghost" onclick="hfGo(this,HF.ver==='${esc(hf.major)}')" title="ШІ перевірить рядки, збере мод, запакує архів і оновить тексти у вкладці «ШІ»">${I.term}Усе зробити з ШІ</button></div>
+  ${out?`<div class="banner warn">${I.warn}<span>Гра оновилася після релізу: у ній могли змінитися тексти. Спершу нехай ШІ перевірить, чи мод їй підходить.</span>${btn("Перевірити з ШІ")}</div>`:""}
+  <ol class="hfs"><li><h3>Зміни: ${fmt(hf.count)} ${plural(hf.count,"рядок","рядки","рядків")} від v${esc(hf.snapshot)}</h3>
+   <div class="muted small" style="margin-bottom:6px">Ваших правок у редакторі: ${fmt(hf.mine)}. Версія v${esc(hf.snapshot)} вийшла ${esc(hf.date)}.</div>
+   <details ${hf.count<=8?"open":""}><summary class="small" style="cursor:pointer;margin-bottom:6px">Список змін${hf.count>hf.rows.length?` (перші ${hf.rows.length})`:""}</summary>
+    <div><table><tr><th style="width:30%">Оригінал</th><th>Було у v${esc(hf.snapshot)}</th><th>Стало</th><th></th></tr>${rows}</table></div></details></li>
+  <li><h3>Перевірка змінених рядків</h3><div id="hf-check">${hfCheckHTML()}</div></li>
+  <li><h3>Що нового</h3><div class="hfn"><div><label for="hf-uk">Українською, кожна зміна з нового рядка</label><textarea id="hf-uk" lang="uk" rows="5" maxlength="8000" placeholder="Виправлено описки в діалогах." oninput="hfType()"></textarea></div><div><label for="hf-en">Англійською, для Nexus і README</label><textarea id="hf-en" lang="en" rows="5" maxlength="8000" placeholder="Fixed typos in dialogue." oninput="hfType()"></textarea></div></div>
+   <div class="rowflex" style="margin-top:8px"><button onclick="hfNotes(this)">${I.spark}Написати з ШІ</button><span class="small muted">один короткий запит за списком змін; потім можна поправити</span></div></li>
+  <li><h3>Збірка й архів</h3>${ok?`<div class="rowflex"><button class="primary" onclick="hfPack(this)" ${m.on?"disabled":""}>${I.check}Випустити v${esc(v)}</button></div><div class="small muted" style="margin-top:6px">${APP} збере мод і поставить його в гру, зробить архів за зразком v${esc(hf.released)}, допише «Що нового» в README й список змін для Nexus і запам'ятає рядки цієї версії. ШІ для цього не потрібен.</div>${(hf.extra||[]).map(x=>`<div class="small warn" style="margin-top:4px">${esc(x)}</div>`).join("")}`
+   :`<div class="muted" style="margin-bottom:8px">Цю версію поки що має зібрати ШІ: ${esc(why.join("; "))}.</div>${btn("Підготувати v"+esc(v)+" з ШІ").replace("hfGo(this)",`hfGo(this,${v===hf.major})`)}${m.need==="teach"?`<div class="small muted" style="margin-top:6px">Заодно він запише, як збирати цю гру: наступного разу ${APP} зробить це сама.</div>`:""}`}</li></ol></div>`;}
+/* the notes live here, not in the page's HTML: a re-draw must not take away what is being typed */
+let HF={pid:"",from:"",ver:"",uk:"",en:"",check:null,t:0};
+function hfSync(){const hf=DET.hotfix;if(!hf||!hf.notes)return;if(HF.pid!==CUR||HF.from!==hf.snapshot){clearTimeout(HF.t);HF={pid:CUR,from:hf.snapshot,ver:"",uk:hf.notes.uk,en:hf.notes.en,check:null,t:0};}
+ for(const k of ["uk","en"]){const e=$("hf-"+k);if(e&&e.value!==HF[k])e.value=HF[k];}if($("hf-check"))hfCheck();}
+function hfType(){HF.uk=$("hf-uk").value;HF.en=$("hf-en").value;clearTimeout(HF.t);const id=CUR,o={uk:HF.uk,en:HF.en,version:HF.ver||DET.hotfix.next};HF.t=setTimeout(()=>api("/api/hotfix/save",{id,...o}).catch(e=>toast(e.message)),700);}
+async function hfNotes(b){if((HF.uk||HF.en).trim()&&!b.dataset.armed){b.dataset.armed=1;const h=b.innerHTML;b.innerHTML=`${I.warn}Замінити написане?`;setTimeout(()=>{if(b.isConnected&&b.dataset.armed){delete b.dataset.armed;b.innerHTML=h;}},4000);return;}
+ delete b.dataset.armed;const id=CUR;b.innerHTML=`${I.spark}Написати з ШІ`;try{const r=await busy(b,()=>api("/api/hotfix/ai",{id,version:HF.ver||DET.hotfix.next}));if(CUR!==id)return;clearTimeout(HF.t);HF.uk=r.uk;HF.en=r.en;hfSync();}catch(e){toast(e.message);}}
+async function hfPack(b){const e=["uk","en"].map(k=>$("hf-"+k)).find(x=>!x.value.trim());if(e){toast("Напишіть, що нового: українською й англійською");e.focus();return;}clearTimeout(HF.t);await modGo("hotfix",b,{version:HF.ver||DET.hotfix.next,uk:HF.uk,en:HF.en});}
+async function hfCheck(){const id=CUR,k=DET.ver;if(HF.check&&HF.check.k===k)return;HF.check={k,wait:!HF.check,...(HF.check?{r:HF.check.r}:{})};
+ try{const r=await api("/api/hotfix/check?id="+encodeURIComponent(id));if(HF.pid!==id)return;HF.check={k,r};}catch(e){HF.check={k,err:e.message};}if($("hf-check"))$("hf-check").innerHTML=hfCheckHTML();}
+function hfCheckHTML(){const c=HF.pid===CUR&&HF.check;if(!c||!c.r&&!c.err)return `<span class="small muted"><span class="spin"></span> Перевіряю…</span>`;if(c.err)return `<span class="small warn">Не вдалося перевірити: ${esc(c.err)}</span>`;const r=c.r;
+ if(!r.total)return `<span class="ok">${ST("check")} Зауважень немає</span>${r.dict?"":` <span class="small muted">(без словника: його ставить setup)</span>`}`;
+ return `<details ${r.total<=6?"open":""}><summary class="small warn" style="cursor:pointer;margin-bottom:4px">Зауважень: ${fmt(r.total)}. Це не завадить випустити версію, але гляньте</summary>${r.bad.map(x=>`<div class="check"><span class="lbl">${esc(x.uk)}<span class="note">${esc(x.kind)}: ${esc([x.label,x.note].filter(Boolean).join(" — "))}</span></span><button class="ghost" onclick="edGoKey(${esc(JSON.stringify(x.id))})">${I.edit}Відкрити</button></div>`).join("")}</details>`;}
 function versionsHTML(vs){if(!vs.length)return"";NOTES=vs;
  return `<div class="card" style="margin-bottom:14px"><h2>Історія версій</h2><table><tr><th>Версія</th><th>Дата</th><th>Збірка гри</th><th class="num">Змінено рядків</th><th></th></tr>${vs.map((v,i)=>`<tr><td><b>v${esc(v.version)}</b></td><td>${esc(v.date)}</td><td>${esc(v.build||"—")}</td>
   <td class="num">${v.changed==null?'<span class="muted">перша</span>':fmt(v.changed)}</td><td>${v.notes?`<button class="ghost mini" onclick="showText('Що нового у v${esc(v.version)}',NOTES[${i}].notes)">${I.eye}Що нового</button>`:""}</td></tr>`).join("")}</table></div>`;}
@@ -1401,14 +1513,20 @@ let T_RAW="";  // what «Скопіювати» copies: the text as it is, also 
 function setText(text){T_RAW=text;$("t-body").innerHTML=`<pre style="white-space:pre-wrap">${esc(text)}</pre>`;}
 function showText(title,text){$("t-title").textContent=title;setText(text);openM("m-text");}
 /* CHANGELOG.md for people: every version a section that folds, the newest `open` of them unfolded */
-function mdInline(s){return esc(s).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/\[([^\]]+)\]\([^)]+\)/g,"$1");}
-function mdBlock(t){const out=[];let list=null,para=[];
- const flushP=()=>{if(para.length)out.push(`<p>${mdInline(para.join(" "))}</p>`);para=[];},flushL=()=>{if(list)out.push(`<ul>${list.map(x=>`<li>${mdInline(x)}</li>`).join("")}</ul>`);list=null;};
- for(const ln of t.split(/\r?\n/)){
-  if(/^\s*[-*] /.test(ln)){flushP();(list=list||[]).push(ln.replace(/^\s*[-*] /,""));}
-  else if(!ln.trim()){flushP();flushL();}
-  else if(list&&/^\s+\S/.test(ln))list[list.length-1]+=" "+ln.trim();  // a list item that goes on in the next line
+function mdInline(s){return esc(s).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>').replace(/\[([^\]]+)\]\([^)]+\)/g,"$1");}
+function mdBlock(t){const out=[],L=t.split(/\r?\n/);let list=null,tag="ul",from=1,para=[];
+ const flushP=()=>{if(para.length)out.push(`<p>${mdInline(para.join(" "))}</p>`);para=[];},flushL=()=>{if(list)out.push(`<${tag}${tag==="ol"&&from!==1?` start="${from}"`:""}>${list.map(x=>`<li${x.n?' class="n"':""}>${mdInline(x.t)}</li>`).join("")}</${tag}>`);list=null;};
+ const cells=l=>l.trim().replace(/^\||\|$/g,"").split(/(?<!\\)\|/).map(x=>mdInline(x.trim().replace(/\\\|/g,"|")));
+ for(let i=0;i<L.length;i++){const ln=L[i],f=/^\s*(```|~~~)/.exec(ln),m=/^(\s*)(?:[-*•]|(\d+)[.)]) (.*)$/.exec(ln);
+  if(f){flushP();flushL();const b=[];while(++i<L.length&&!L[i].trim().startsWith(f[1]))b.push(L[i]);out.push(`<pre>${esc(b.join("\n"))}</pre>`);}
+  else if(/^\s*\|/.test(ln)&&/^\s*\|?\s*:?-+[\s:|-]*$/.test(L[i+1]||"")){flushP();flushL();const h=cells(ln),r=[];i++;while(/^\s*\|/.test(L[i+1]||""))r.push(cells(L[++i]));
+   out.push(`<div class="mdt" tabindex="0"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${r.map(x=>`<tr>${x.map(y=>`<td>${y}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);}
+  else if(m){flushP();const k=m[2]?"ol":"ul",n=list&&m[1].length>1;if(list&&tag!==k&&!n)flushL();if(!list){list=[];tag=k;from=+(m[2]||1);}list.push({t:n&&m[2]?m[2]+". "+m[3]:m[3],n});}
+  else if(!ln.trim()){flushP();if(!/^\s*(?:[-*•]|\d+[.)]) /.test(L[i+1]||""))flushL();}
+  else if(/^\s*(?:-{3,}|\*{3,})\s*$/.test(ln)){flushP();flushL();out.push("<hr>");}
+  else if(list&&/^\s+\S/.test(ln))list[list.length-1].t+=" "+ln.trim();  // a list item that goes on in the next line
   else if(/^#{1,6} /.test(ln)){flushP();flushL();out.push(`<h4>${mdInline(ln.replace(/^#+ /,""))}</h4>`);}
+  else if(/^> ?/.test(ln)){flushP();flushL();out.push(`<blockquote>${mdInline(ln.replace(/^> ?/,""))}</blockquote>`);}
   else{flushL();para.push(ln.trim());}}
  flushP();flushL();return out.join("");}
 function mdChangelog(t,open=3){let n=0;
@@ -1461,19 +1579,24 @@ function newTr(){const m=$("g-mode").value,sel=$("g-prov"),ps=PROV?PROV.provider
  $("g-provw").style.visibility=m==="claude"?"hidden":"";const p=ps.find(x=>x.name===sel.value)||{};
  const mo=$("g-mode").options;mo[1].text="Агент + "+pshort(p.title||"модель");mo[2].text=pshort(p.title||"Модель");
  $("g-hint").textContent=m==="claude"?"Найкраща якість. Змінити можна будь-коли у вкладці «Налаштування».":p.ready?"Змінити можна будь-коли у вкладці «Налаштування».":`${cap(p.why||"немає ключа")}: після створення відкриються налаштування Studio, щоб його додати.`;}
-async function openNew(){SEL=null;$("g-name").value="";$("g-create").disabled=true;$("g-mode").value="claude";newTr();provLoad().then(newTr);$("g-sel").textContent="Оберіть встановлену гру або теку вручну";openM("m-new",$("g-q"));
+let NAMED=false,COV=null;  // the project folder was named by hand; the chosen picture {path,name}
+async function openNew(){pickGame(null);$("g-mode").value="claude";newTr();provLoad().then(newTr);openM("m-new",$("g-q"));
  $("games").innerHTML=`<span class="spin"></span>`;GAMES=await api("/api/games");renderGames();$("g-q").focus();}
 function renderGames(){const q=$("g-q").value.toLowerCase();
- $("games").innerHTML=GAMES.filter(g=>g.title.toLowerCase().includes(q)).map((g,i)=>`<div class="game ${SEL===g?"on":""}" role="button" tabindex="0" onclick="pickGame(${GAMES.indexOf(g)})">
+ $("games").innerHTML=GAMES.filter(g=>g.title.toLowerCase().includes(q)).map((g,i)=>`<div class="game ${SEL===g?"on":""}" role="button" tabindex="0" onclick="pickGame(GAMES[${GAMES.indexOf(g)}])">
   ${g.img?`<img src="${img(g.img)}" alt="" loading="lazy" decoding="async">`:`<div class="ph">${esc(g.title.slice(0,2).toUpperCase())}</div>`}${g.has_project?'<span class="has">є проєкт</span>':""}
   <div class="t">${esc(g.title)}</div><div class="small muted">${g.store.toUpperCase()}</div></div>`).join("")||`<span class="muted" style="grid-column:1/-1">Нічого не знайдено</span>`;}
 function latin(t){return t.replace(/[^A-Za-z0-9 ]/g," ").split(/\s+/).filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join("").slice(0,24);}
-function pickGame(i){SEL=GAMES[i];$("g-name").value=latin(SEL.title);$("g-create").disabled=false;$("g-sel").textContent=SEL.path;renderGames();}
+function pickGame(g){SEL=g;COV=null;NAMED=false;$("g-title").value=g?g.title:"";$("g-title").disabled=$("g-name").disabled=!g;newTitle();newCov();$("g-sel").textContent=g?g.path:"Оберіть встановлену гру. Будь-яку іншу додайте за її текою.";if(g)renderGames();}
+function newTitle(){const t=$("g-title").value;if(!NAMED)$("g-name").value=SEL?latin(t)||latin(SEL.path.split(/[\\/]/).pop()):"";$("g-create").disabled=!SEL||!t.trim();}
+// a game without a picture of its store may get one; it is never required
+function newCov(){$("g-cov").innerHTML=!SEL||SEL.img?"":COV?`<img class="thumb" src="${img(COV.path)}" alt="Обрана обкладинка"><button class="ghost" onclick="COV=null;newCov()">Прибрати</button>`:`<button class="ghost" onclick="coverPick(this,r=>{COV=r;newCov();})" title="Необов'язково: без неї в списку стоятимуть літери назви">Обкладинка…</button>`;}
+async function coverPick(btn,then){try{const r=await busy(btn,()=>api("/api/pick_image",{}));if(r.path)await then(r);}catch(e){toast(e.message);}}
 async function pickFolder(btn){toast("Відкриваю вікно вибору теки…");const r=await busy(btn,()=>api("/api/pick_folder",{}));if(!r.path)return;
- const name=r.path.split(/[\\/]/).pop();SEL={store:"",appid:"",title:name,path:r.path};$("g-name").value=latin(name);$("g-create").disabled=false;$("g-sel").textContent=r.path;renderGames();}
+ pickGame(GAMES.find(g=>g.path.toLowerCase()===r.path.toLowerCase())||r);$("g-title").focus();$("g-title").select();}
 async function createProject(){if(!SEL)return;const b=$("g-create");b.disabled=true;b.innerHTML=`<span class="spin"></span>Створюю й сканую гру…`;
  const mode=$("g-mode").value,prov=$("g-prov").value,pv=PROV&&PROV.providers.find(p=>p.name===prov),need=mode!=="claude"&&pv&&!pv.ready;
- try{const r=await api("/api/create",{game_path:SEL.path,name:$("g-name").value,title:SEL.title,store:SEL.store,appid:SEL.appid,translator:mode,provider:prov});
+ try{const r=await api("/api/create",{game_path:SEL.path,name:$("g-name").value,title:$("g-title").value,cover:COV?COV.path:"",store:SEL.store,appid:SEL.appid,translator:mode,provider:prov});
   closeM("m-new");CUR=r.id;TAB="overview";await loadProjects(true);if(need){PSEL=prov;await openGlobal(true);}toast(need?`Проєкт створено. Додайте ключ ${pv.title}, тоді поверніться до гри в бічній панелі`:"Проєкт створено");}catch(e){toast(e.message);b.disabled=false;}finally{b.textContent="Створити";}}
 function toggleClaude(){if(!CUR||!DET)return;setTab(TAB==="claude"?(PREV&&PREV!=="claude"?PREV:"overview"):"claude");}
 /* keys that belong to the whole program, also inside the terminal -> what to do, or null */
@@ -1498,10 +1621,12 @@ document.addEventListener("keydown",e=>{const modal=document.querySelector(".mod
 document.addEventListener("contextmenu",e=>{if(!e.target.closest("input,textarea")&&!String(getSelection()))e.preventDefault();});
 let CLOSING=false;  // the user already confirmed in Studio's own dialog
 window.addEventListener("beforeunload",e=>{if(!CLOSING&&closeRisks().length){e.preventDefault();e.returnValue="";}});  // closing Studio stops its Claude terminals
-function closeRisks(){const r=[],on=new Set(Object.keys(TERMS).filter(id=>TERMS[id].running).concat(Object.keys(ACT).filter(id=>ACT[id]&&ACT[id].term))),run=[...on].map(id=>(PROJECTS.find(p=>p.id===id)||{}).title||id);  // ACT: terminals this page has not opened (after a reload)
+function closeRisks(){const r=[],on=new Set(Object.keys(TERMS).filter(id=>TERMS[id].running).concat(Object.keys(ACT).filter(id=>{const a=ACT[id];return a&&a.term&&(!a.chat||a.claude&&/working|waiting/.test(a.claude.state));}))),run=[...on].map(id=>(PROJECTS.find(p=>p.id===id)||{}).title||id);  // ACT: terminals this page has not opened (after a reload)
  if(run.length)r.push(`ШІ працює ${run.length>1?"в проєктах":"в проєкті"} ${run.map(t=>"«"+t+"»").join(", ")} і зупиниться. Сесію потім можна продовжити у вкладці «ШІ».`);
  const loc=Object.keys(ACT).filter(id=>ACT[id]&&ACT[id].local).map(id=>(PROJECTS.find(p=>p.id===id)||{}).title||id);
  if(loc.length)r.push(`Локальна модель перекладає ${loc.map(t=>"«"+t+"»").join(", ")} і зупиниться. Готові рядки збережено, потім можна продовжити.`);
+ const bl=Object.keys(ACT).filter(id=>ACT[id]&&ACT[id].building).map(id=>(PROJECTS.find(p=>p.id===id)||{}).title||id);
+ if(bl.length)r.push(`Збирається мод ${bl.map(t=>"«"+t+"»").join(", ")}. Якщо закрити зараз, файли мода в грі можуть лишитися недописаними, і його доведеться зібрати ще раз.`);
  if(CK&&CK.ai&&CK.ai.run&&CK.ai.run.on)r.push("ШІ читає переклад і зупиниться. Знайдені зауваження збережено.");
  if(LOC&&LOC.job&&LOC.job.on)r.push("Завантаження локальної моделі зупиниться. Потім воно продовжиться з того самого місця.");
  if(edDirty())r.push("У редакторі є незбережена правка, вона пропаде.");return r;}
@@ -1509,7 +1634,131 @@ function closeRisks(){const r=[],on=new Set(Object.keys(TERMS).filter(id=>TERMS[
 if(ACRYLIC)chrome.webview.addEventListener("message",e=>{if(e.data!=="close?")return;const r=closeRisks();if(!r.length)return studioClose();
  $("c-body").innerHTML=r.map(x=>`<p style="margin:0 0 8px">${esc(x)}</p>`).join("");openM("m-close",$("c-stay"));chrome.webview.postMessage("asking");});
 function studioClose(){CLOSING=true;closeM("m-close");chrome.webview.postMessage("close");}
-// ---------------------------------------------------------------- Claude: built-in terminal, sessions, Windows Terminal
+// ---------------------------------------------------------------- the «ШІ» tab: a talk, or the built-in terminal; sessions
+/* ---- the talk with the AI. studio/agent.py keeps it; the page shows it and asks for what has changed (/api/chat/events).
+   A closed session opens for reading from its own transcript and costs nothing: the next message starts it again. */
+const CHATS={},ASKS={};  // project id -> its talk on this page; card id -> what is chosen in it, but not sent yet
+const chGet=pid=>CHATS[pid]||(CHATS[pid]={v:0,items:new Map(),info:null,sid:"",on:false,list:false,wait:false,started:null,txt:"",imgs:[],ctrl:null});
+const chTalk=c=>!c.list&&(c.on||c.wait||c.items.size>0),chWorks=c=>!!(c.on&&c.info&&(c.info.state==="working"||c.info.state==="waiting"));
+function keep(el,h){if(!el||el._h===h)return;const fs=()=>[...el.querySelectorAll("button,input,select,summary")],at=fs().indexOf(document.activeElement),open=[...el.querySelectorAll("details")].map(x=>x.open);
+ el.innerHTML=h;el._h=h;el.querySelectorAll("details").forEach((x,i)=>{if(i<open.length)x.open=open[i];});if(at>=0&&fs()[at])fs()[at].focus({preventScroll:true});}
+/* cards: the AI asks a question or for permission. The same card stands in the talk and, on every other tab, under the header of the game */
+function askHTML(x,pid){const s=ASKS[x.rid]||(ASKS[x.rid]={sel:{},own:{},no:false,why:""}),on=x.state==="open",wrap=(h,b)=>`<div class="askc" data-rid="${esc(x.rid)}" data-pid="${esc(pid)}" role="group" aria-label="${h}"><div class="qh">${x.kind==="ask"?I.info:x.plan?I.file:I.warn}<span>${h}</span></div>${b}</div>`;
+ if(!on){const gone=x.state==="gone";if(x.kind==="ask")return `<div class="askc done">${gone?"Запитання знято: ШІ пішов далі":x.state==="no"?"Ви не відповіли на запитання":x.questions.map(q=>`<div><span class="muted">${esc(q.question)}</span> <b>${esc((x.answers||{})[q.question]||"")}</b></div>`).join("")}</div>`;
+  return `<div class="askc done"><details><summary>${gone?"Дозвіл уже не потрібен":x.plan?(x.state==="no"?"План відхилено":"План погоджено"):x.state==="no"?"Не дозволено":x.state==="always"?"Дозволено назавжди":"Дозволено"}: ${esc(x.title)}${x.text?` — «${esc(x.text)}»`:""}</summary>${x.plan?`<div class="md">${mdBlock(x.detail)}</div>`:`<pre>${esc(x.detail)}</pre>`}</details></div>`;}
+ if(x.kind==="ask")return wrap("ШІ питає",x.questions.map((q,i)=>{const t=q.multi?"checkbox":"radio",n=esc(x.rid)+"-"+i,sel=s.sel[i]||[];
+   return `<fieldset><legend>${esc(q.question)}${q.multi?` <span class="small muted" style="font-weight:400">можна кілька</span>`:""}</legend><div class="opts">${q.options.map((o,j)=>`<label class="opt"><input type="${t}" name="${n}" ${sel.includes(j)?"checked":""} onchange="askSel(this,${i},${j})"><span><b>${esc(o.label)}</b>${o.text?`<span class="small muted">${esc(o.text)}</span>`:""}</span></label>`).join("")}
+    <label class="opt own"><input type="${t}" name="${n}" aria-label="Своя відповідь" ${sel.includes(-1)?"checked":""} onchange="askSel(this,${i},-1)"><input type="text" placeholder="Своя відповідь" aria-label="Своя відповідь: ${esc(q.question)}" maxlength="2000" value="${esc(s.own[i]||"")}" oninput="askOwn(this,${i})" onkeydown="if(event.key==='Enter'){event.preventDefault();askSend(this)}"></label></div></fieldset>`;}).join("")
+  +`<div class="rowflex"><button class="primary" onclick="askSend(this)">Відповісти</button><button class="ghost" onclick="askDo(this,'no')" title="ШІ піде далі без вашої відповіді">Пропустити</button></div>`);
+ return wrap(x.plan?"ШІ пропонує план":"ШІ просить дозволу",(x.plan?`<div class="md" style="margin-bottom:10px">${mdBlock(x.detail)}</div>`:`<div>${esc(x.title)}</div>${x.detail&&x.detail!==x.title?`<pre>${esc(x.detail)}</pre>`:""}`)
+  +`<div class="rowflex" data-part="yes" ${s.no?"hidden":""} style="margin-top:8px"><button class="primary" onclick="askDo(this,'yes')">${x.plan?"Погодити план":"Дозволити"}</button>${x.always&&!x.plan?`<button class="wrapb" onclick="askDo(this,'always')">${esc(x.always)}</button>`:""}<button class="ghost" onclick="askNo(this,true)">${x.plan?"Змінити…":"Ні…"}</button></div>
+  <div class="rowflex" data-part="no" ${s.no?"":"hidden"} style="margin-top:8px"><input type="text" aria-label="Що зробити натомість" placeholder="${x.plan?"Що змінити в плані":"Що зробити натомість (можна не писати)"}" maxlength="2000" value="${esc(s.why)}" oninput="ASKS[askEl(this).dataset.rid].why=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();askDo(this,'no')}"><button onclick="askDo(this,'no')">${x.plan?"Надіслати":"Не дозволяти"}</button><button class="ghost" onclick="askNo(this,false)">Назад</button></div>`);}
+const askEl=e=>e.closest(".askc");
+function askSel(e,i,j){const s=ASKS[askEl(e).dataset.rid],a=new Set(e.type==="radio"?[]:s.sel[i]||[]);if(e.checked)a.add(j);else a.delete(j);s.sel[i]=[...a];if(j===-1&&e.checked)e.parentElement.querySelector("input[type=text]").focus();}
+function askOwn(e,i){const s=ASKS[askEl(e).dataset.rid],r=e.parentElement.querySelector("input:not([type=text])");s.own[i]=e.value;if(e.value.trim()&&!r.checked){r.checked=true;askSel(r,i,-1);}}
+function askNo(e,on){const c=askEl(e);ASKS[c.dataset.rid].no=on;c.querySelector('[data-part="yes"]').hidden=on;const n=c.querySelector('[data-part="no"]');n.hidden=!on;(on?n:c.querySelector('[data-part="yes"]')).querySelector(on?"input":"button").focus();}
+const askItem=(pid,rid)=>[...chGet(pid).items.values(),...((DET&&DET.activity&&DET.activity.asks)||[])].find(x=>x.rid===rid);
+async function askPost(e,body){const c=askEl(e),pid=c.dataset.pid,rid=c.dataset.rid;c.querySelectorAll("button").forEach(b=>b.disabled=true);
+ try{await api("/api/chat/answer",{id:pid,rid,...body});if(CUR===pid&&DET){DET.activity.asks=(DET.activity.asks||[]).filter(x=>x.rid!==rid);askBox();}if($("ch-in"))$("ch-in").focus();poll();}
+ catch(x){toast(x.message);c.querySelectorAll("button").forEach(b=>b.disabled=false);poll();}}
+function askSend(e){const c=askEl(e),x=askItem(c.dataset.pid,c.dataset.rid),s=ASKS[c.dataset.rid];if(!x)return;const ans={};
+ x.questions.forEach((q,i)=>{ans[q.question]=(s.sel[i]||[]).slice().sort((a,b)=>a===-1?1:b===-1?-1:a-b).map(j=>j===-1?(s.own[i]||"").trim():q.options[j].label).filter(Boolean).join(", ");});
+ const miss=x.questions.findIndex(q=>!ans[q.question]);if(miss>=0){toast(x.questions.length>1?"Дайте відповідь на кожне запитання":"Оберіть відповідь або напишіть свою");c.querySelectorAll("fieldset")[miss].querySelector("input").focus();return;}
+ return askPost(e,{answers:ans});}
+function askDo(e,what){return askPost(e,{do:what,text:what==="no"?ASKS[askEl(e).dataset.rid].why:""});}
+function askBox(){const b=$("askbox");if(!b||!DET)return;const a=TAB==="claude"?[]:DET.activity.asks||[],k=a.map(x=>x.rid).join();if(b._k===k)return;b._k=k;b.innerHTML=a.map(x=>askHTML(x,CUR)).join("");}  // drawn once: polling must not take away what is being typed
+/* items */
+function chHTML(x,pid){if(x.kind==="user")return `<div class="me"><div>${x.images?`<span class="small muted">${I.file}Знімків екрана: ${x.images}</span>\n`:""}${esc(x.text)}</div></div>`;
+ if(x.kind==="text")return `<div class="ai md">${mdBlock(x.text)}</div>`;
+ if(x.kind==="work"){const l=x.steps.at(-1),n=x.steps.length,run=x.steps.some(s=>s.state==="run");
+  return `<details class="wk"><summary>${run?`<span class="spin"></span>`:l.state==="bad"?ST("x"):ST("check")}<span class="tx">${esc(l.text)}</span>${n>1?`<span class="n">· ${n} ${plural(n,"дія","дії","дій")}</span>`:""}</summary><div>${x.steps.map(s=>{const t=`${s.state==="bad"?`<span class="warn">не вдалося:</span> `:""}${esc(s.text)}`;return s.full?`<details><summary>${t}</summary><pre>${esc(s.full)}</pre></details>`:`<p>${t}</p>`;}).join("")}</div></details>`;}
+ if(x.kind==="note"){const w=x.why||"",login=/auth|oauth|login/.test(w)||/\/login|API key/i.test(x.text||"");
+  return `<div class="nt ${x.bad?"bad":""}">${x.bad?I.warn:""}<span>${esc(x.text)}</span>${!x.bad?"":login?`<button onclick="agOpen()">Увійти…</button>`:/rate_limit|billing/.test(w)?`<button onclick="agOpen()">Агент…</button>`:/silent|crash|control/.test(w)?`<button onclick="chTerm()">${I.term}У терміналі</button>`:""}</div>`;}
+ return x.kind==="ask"||x.kind==="allow"?askHTML(x,pid):"";}
+function chPut(x,pid){const l=$("ch-list");let e=$("ci-"+x.n);if(x.kind==="void"){if(e)e.remove();return;}
+ if(!e){e=document.createElement("div");e.id="ci-"+x.n;l.appendChild(e);}
+ const open=[...e.querySelectorAll("details")].map(d=>d.open);e.innerHTML=chHTML(x,pid);e.querySelectorAll("details").forEach((d,i)=>{if(open[i])d.open=true;});}
+function chApply(pid,r){const c=chGet(pid),fresh=c.started!==r.started,again=fresh&&c.v>0;if(fresh){c.started=r.started;c.items.clear();}
+ if(again){c.v=0;c.started=null;return false;}  // another session by now: ask for all of it
+ if(c.info&&c.info.state!==r.state)poll();  // the header and the list of games follow at once
+ c.v=r.v;c.info=r;c.sid=r.session||c.sid;c.on=r.state!=="ended";c.wait=false;
+ for(const x of r.items)c.items.set(x.n,x);for(const n of c.items.keys())if(n<r.first)c.items.delete(n);
+ const l=$("ch-list");if(TAB!=="claude"||CUR!==pid||!l||l.dataset.pid!==pid||!chTalk(c))return true;
+ if(fresh||l.dataset.list)chDraw(pid);
+ else{const low=l.scrollHeight-l.scrollTop-l.clientHeight<80;for(const x of r.items)chPut(x,pid);[...l.children].forEach(e=>{if(+e.id.slice(3)<r.first)e.remove();});chFoot();if(low||r.items.some(x=>x.kind==="user"))l.scrollTop=l.scrollHeight;return true;}  // the line of the state takes its place first
+ chFoot();l.scrollTop=l.scrollHeight;return true;}
+async function chLoop(pid){const c=chGet(pid);if(c.ctrl)return;const ctrl=c.ctrl=new AbortController();
+ try{for(;;){let r;try{const a=await fetch(`/api/chat/events?id=${encodeURIComponent(pid)}&from=${c.v}&t=${TOKEN}`,{headers:{"X-Token":TOKEN},signal:ctrl.signal});r=await a.json();if(!a.ok){c.on=false;break;}}
+   catch(e){if(ctrl.signal.aborted)return;await new Promise(r=>setTimeout(r,1500));if(ctrl.signal.aborted)return;continue;}
+   if(ctrl.signal.aborted)return;if(chApply(pid,r)&&r.state==="ended")break;}
+  if(TAB==="claude"&&CUR===pid){CL=await api("/api/claude?id="+encodeURIComponent(pid));chFoot();clBar();}}
+ catch(e){}finally{if(c.ctrl===ctrl)c.ctrl=null;}}
+function chDetach(){Object.values(CHATS).forEach(c=>{if(c.ctrl){c.ctrl.abort();c.ctrl=null;}});}
+/* the tab: the talk or the list of sessions, and the box to write in under both */
+function chOpen(pid){const c=chGet(pid),b=$("clbody");c.on=CL.kind==="chat";if(c.on)c.list=c.list&&!!c.v;
+ b.innerHTML=`<div class="chgrid"><div class="chcol"><div class="chat" id="ch-list" data-pid="${esc(pid)}" tabindex="0" role="log" aria-live="off" aria-label="Розмова з ШІ"></div><div class="chlive" id="ch-live" role="status"></div>
+  <div class="chbox"><div class="chimgs" id="ch-imgs"></div><textarea id="ch-in" rows="1" aria-label="Повідомлення для ШІ"></textarea><div class="chrow"><span id="ch-sets"></span><span class="small muted" id="ch-lim"></span><span class="sp"></span><span id="ch-btns" class="rowflex"></span></div><input type="file" id="ch-file" accept="image/*" multiple hidden tabindex="-1" aria-label="Знімок екрана"></div></div><section class="stg${STG_OPEN?" open":""}" id="ch-stage" aria-label="Хід етапу"></section></div>`;
+ const l=$("ch-list");let low=true;l.onscroll=()=>{low=l.scrollHeight-l.scrollTop-l.clientHeight<80;};new ResizeObserver(()=>{if(low&&!l.dataset.list)l.scrollTop=l.scrollHeight;}).observe(l);  // a strip above or a longer message must not hide the last answer
+ const i=$("ch-in");i.value=c.txt;i.oninput=()=>{c.txt=i.value;chSize();};i.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.isComposing){e.preventDefault();chSend();}};
+ i.onpaste=e=>{const f=[...(e.clipboardData?e.clipboardData.files:[])].filter(x=>x.type.startsWith("image/"));if(f.length){e.preventDefault();chAdd(f);}};$("ch-file").onchange=e=>{chAdd([...e.target.files]);e.target.value="";};
+ b.ondragover=e=>{if([...e.dataTransfer.items].some(x=>x.kind==="file"))e.preventDefault();};b.ondrop=e=>{const f=[...e.dataTransfer.files].filter(x=>x.type.startsWith("image/"));if(f.length){e.preventDefault();chAdd(f);}};
+ chDraw(pid);chFoot();chImgs();chSize();if(c.on)chLoop(pid);if(!document.querySelector(".modal.on")&&(!document.activeElement||document.activeElement===document.body))i.focus({preventScroll:true});}
+function chSize(){const i=$("ch-in");if(!i)return;i.style.height="auto";i.style.height=i.scrollHeight+2+"px";}
+function chDraw(pid){const c=chGet(pid),l=$("ch-list");if(!l)return;const talk=chTalk(c);l.innerHTML="";if(talk)delete l.dataset.list;else l.dataset.list=1;
+ if(talk){for(const x of [...c.items.values()].sort((a,b)=>a.n-b.n))chPut(x,pid);if(c.wait&&!c.items.size)l.innerHTML=`<div class="nt"><span class="spin"></span>Запускаю ШІ…</div>`;l.scrollTop=l.scrollHeight;return;}
+ const dt=t=>new Date(t*1000).toLocaleString("uk-UA",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+ l.innerHTML=CL.sessions.length?`<div class="sess">${CL.sessions.map(s=>`<div class="srow open"><button class="row" onclick="chRead('${s.id}',this)"><span class="small muted">${dt(s.t)}${s.ctx?` · контекст ${fmt(Math.round(s.ctx/1e3))} тис.`:""}${c.on&&s.id===c.sid?" · відкрита зараз":""}</span><span class="ptx" style="display:block" title="${esc(s.prompt)}">${esc(s.prompt||"Без запиту")}</span></button></div>`).join("")}</div>`
+  :CL.claude?`<div class="card"><div style="margin-bottom:6px">Сесій ШІ для цієї гри ще не було. Перша почнеться із запиту:</div><div class="muted">${esc(DET.claude)}</div><div class="small muted" style="margin:8px 0 10px">ШІ отримає стан проєкту зі Studio: етапи, прогрес, ваші правки, останній реліз.</div><button class="primary" onclick="chStart({})">${I.play}Почати</button></div>`:"";}
+async function chRead(sid,btn){const pid=CUR,c=chGet(pid);if(c.on&&sid===c.sid){c.list=false;chDraw(pid);chFoot();clBar();chLoop(pid);return;}
+ if(chWorks(c)){toast("ШІ ще працює в іншій сесії цієї гри");return;}
+ try{const r=await busy(btn,()=>api(`/api/chat/history?id=${encodeURIComponent(pid)}&session=${sid}`));if(CUR!==pid)return;chLeave(c);Object.assign(c,{items:new Map(r.items.map(x=>[x.n,x])),sid,info:null,list:false});
+  if(!r.items.length)c.items.set(0,{n:0,kind:"note",text:"Розмови цієї сесії вже немає на диску, але її можна продовжити"});chDraw(pid);chFoot();clBar();$("ch-in").focus();}catch(e){toast(e.message);}}
+function chLeave(c){if(c.ctrl){c.ctrl.abort();c.ctrl=null;}Object.assign(c,{on:false,v:0,started:null});}
+async function chAll(){const pid=CUR,c=chGet(pid);try{CL=await api("/api/claude?id="+encodeURIComponent(pid));}catch(e){toast(e.message);return;}if(CUR!==pid||!$("ch-list"))return;c.list=true;if(!c.on){c.items.clear();c.sid="";}chDraw(pid);chFoot();clBar();}
+const chMode=()=>[["","Дозволи: як у Claude Code"],["default","Питати про все нове"],["acceptEdits","Не питати про зміни файлів"],["auto","Авто: питати про ризиковане"]];
+function chFoot(){const pid=CUR,c=chGet(pid),i=c.on&&c.info||null,b=$("ch-btns");if(!b||!CL)return;const works=chWorks(c),ms=i&&i.models.length?i.models:CL.models,m=i&&i.model||CL.model||"default",md=CL.mode;
+ $("ch-in").placeholder=!CL.claude?"Claude Code не встановлено":!chTalk(c)?"Що зробити? Почнеться нова сесія":c.on?"Напишіть ШІ. Enter — надіслати, Shift+Enter — новий рядок":"Напишіть, щоб продовжити цю сесію";$("ch-in").disabled=!CL.claude;
+ keep($("ch-sets"),(ms.length?`<select aria-label="Модель" title="Модель агента. Діє й для наступних сесій" onchange="chSet('model',this)">${ms.map(x=>`<option value="${esc(x.value)}" ${x.value===m||x.id===m?"selected":""}>${esc(x.value==="default"?"Типова модель: "+x.text.split(" · ")[0]:x.name)}</option>`).join("")}</select>`:"")
+  +`<select aria-label="Коли питати дозволу" title="Про що ШІ питає дозволу. Діє й для наступних сесій" onchange="chSet('mode',this)">${chMode().filter(([k])=>k!=="auto"||!ms.length||ms.some(x=>x.auto)).map(([k,t])=>`<option value="${k}" ${k===md?"selected":""}>${t}</option>`).join("")}</select>`);
+ const lm=i&&i.limits.hours?i.limits:CL.limits||{},one=(k,t)=>lm[k]&&lm[k].used!=null?`<span class="${lm[k].used>=.9?"warn":""}" title="Відновиться ${whenAt(lm[k].resets)}">${t} ${Math.round(lm[k].used*100)}%</span>`:"";
+ keep($("ch-lim"),AG&&AG.auth==="key"?"":[one("hours","ліміт 5 год:"),one("week","тиждень:")].filter(Boolean).join(" · "));
+ keep(b,`<button class="ghost iconly" onclick="$('ch-file').click()" title="Додати знімок екрана. Можна й вставити з буфера (Ctrl+V)" aria-label="Додати знімок екрана" ${CL.claude?"":"disabled"}>${I.plus}</button>${works?`<button onclick="chCut(this)">${I.stop}Зупинити</button>`:""}<button class="primary" onclick="chSend()" ${CL.claude&&!c.wait?"":"disabled"}>${I.up}Надіслати</button>`);
+ const hs=works?i.tasks:[];keep($("ch-live"),works&&chTalk(c)?`<div>${i.state==="waiting"?ST("clock"):`<span class="spin"></span>`}<span>${esc(i.text)}</span></div>${hs.map(h=>`<div class="hl"><span>${esc(h.text)}${h.last?` <span class="muted">— ${esc(h.last)}</span>`:""}</span></div>`).join("")}`:"");stgDraw();}
+/* the course of the stage: its steps (the skill's session.py says which one is going on), parts, helpers, «Пауза» / «Продовжити»; after the stage — the next one */
+let STG_OPEN=false;
+function stgFold(b){STG_OPEN=!STG_OPEN;$("ch-stage").classList.toggle("open",STG_OPEN);stgDraw();}
+const stgIdle=()=>{const a=DET&&DET.activity||{};return !a.live&&!(a.claude&&/working|waiting/.test(a.claude.state));};
+const stgStep=()=>{const s=DET&&DET.stage;return s&&s.step?`крок ${s.step} з ${s.steps.length}`:"";};
+async function stgPause(b){try{await busy(b,()=>api("/api/chat/pause",{id:CUR}));toast("ШІ закінчить почате й зупиниться");}catch(e){toast(e.message);}}
+async function stgGo(b){const pid=CUR,c=chGet(pid);if(!PF.chat)return claudeGo(true);try{await busy(b,()=>api("/api/chat/go",{id:pid}));}catch(e){toast(e.message);return;}
+ if(c.ctrl){c.ctrl.abort();c.ctrl=null;}Object.assign(c,{on:true,v:0,started:null,info:null,list:false,wait:false,items:new Map()});if(CUR!==pid)return;if(TAB==="claude")renderClaude();else setTab("claude");poll();}
+function stgDraw(){const b=$("ch-stage");if(!b||!DET||!CL)return;const s=DET.stage,nx=DET.next,a=DET.activity||{},c=chGet(CUR),i=c.on&&c.info||null,works=chWorks(c),fold=`<button class="ghost mini fold" onclick="stgFold(this)" aria-expanded="${STG_OPEN}">${STG_OPEN?"Згорнути":"Усі кроки"}</button>`;
+ if(!s||!s.step){keep(b,!nx||!CL.claude?"":`<h2>${s?esc(s.name):"Етап готовий"}</h2>${nx.done?`<p class="stx" style="margin:8px 0 0">${esc(nx.done)}</p>`:""}${nx.open?`<h3>Лишилося вирішити</h3><div>${esc(nx.open)}</div>`:""}${works?"":`<div class="rowflex"><button class="primary" onclick="clNext(this)" title="Нова сесія дешевша: вона не перечитує всієї попередньої розмови">${I.play}Почати сесію «${esc(nx.name)}»</button></div>`}`);return;}
+ const g=(DET.tasks||[]).find(x=>x.key===(a.stage==="edit"?"review":a.stage)),parts=g&&g.parts.length&&g.parts.some(p=>p.state!=="done")?g.parts:null,hs=(i?i.tasks:a.helpers||[]).filter(x=>x.agent),wait=a.claude&&a.claude.state==="waiting",st=`${s.t?`почато ${whenAt(s.t)}`:""}${i&&i.usd?` · <span title="${AG&&AG.auth==="key"?"Витрачено в цій сесії з рахунку API":"Стільки ця сесія коштувала б за цінами API. З підпискою окремо не платите"}">≈ ${usd(i.usd)}</span>`:""}`;
+ const li=s.steps.map((t,k)=>{const n=k+1,now=n===s.step,done=n<s.step;return `<li class="${now?"now":done?"done":""} ${now?"":"stx"}" ${now?'aria-current="step"':""}><i>${done?I.check:n}</i><span>${esc(t)}${done?'<span class="sr">, готово</span>':""}${now&&(s.note||a.note)?`<span class="small muted">${esc(s.note||a.note)}</span>`:""}</span></li>`;}).join("");
+ const n=parts&&parts.filter(p=>p.state==="done").length;
+ keep(b,`<div class="rowflex stgh" style="margin:0"><h2 style="flex:1">${esc(s.name)}</h2>${fold}</div><div class="small muted stx">${st}</div><ol class="stl">${li}</ol>`
+  +(parts?`<h3>Частини: готово ${n} з ${parts.length}</h3><div class="tkparts stx">${parts.map(p=>`<button class="tk ${p.state}${p.mine?" mine":""}" onclick="tkOpen('${p.id}',this)" title="${esc(tkTitle(p))}" aria-label="${esc(p.id+": "+tkTitle(p))}">${esc(p.id)}</button>`).join("")}</div>`:a.total&&a.live?`<h3>Готово ${a.done||0} з ${a.total}</h3><div class="lbar"><i style="width:${Math.max(3,(a.done||0)/a.total*100)}%"></i></div>`:"")
+  +(hs.length&&works?`<div class="stx"><h3>Помічники: ${hs.length}</h3>${hs.map(h=>`<div class="hlp">${esc(h.text)}<div class="small muted">${[h.last?esc(h.last):"",h.uses?`${h.uses} ${plural(h.uses,"дія","дії","дій")}`:"",ago(h.age)].filter(Boolean).join(" · ")}</div></div>`).join("")}</div>`:"")
+  +(works?i.pausing?`<div class="rowflex small muted"><span class="spin"></span>Закінчує почате й зупиниться</div>`:wait?"":`<div class="rowflex"><button onclick="stgPause(this)" title="ШІ закінчить почате, збереже все й зупиниться. Помічники допрацюють свої частини">${I.pause}Пауза</button></div>`
+   :stgIdle()&&CL.claude?`<div class="rowflex"><button class="primary" onclick="stgGo(this)" title="ШІ піде далі з того самого місця">${I.play}Продовжити етап</button></div>`:""));}
+async function chSet(what,sel){const v=sel.value,pid=CUR;try{await api("/api/chat/model",{id:pid,what,value:v});CL[what]=v;if(what==="mode"&&!v&&chGet(pid).on)toast("Діятиме з наступної сесії");}catch(e){toast(e.message);}chFoot();}
+async function chCut(b){try{await busy(b,()=>api("/api/chat/interrupt",{id:CUR}));}catch(e){toast(e.message);}}
+async function chAdd(files){const c=chGet(CUR);for(const f of files.slice(0,6-c.imgs.length))try{const im=await createImageBitmap(f),k=Math.min(1,1600/Math.max(im.width,im.height)),v=document.createElement("canvas");v.width=Math.round(im.width*k);v.height=Math.round(im.height*k);v.getContext("2d").drawImage(im,0,0,v.width,v.height);
+  c.imgs.push({type:"image/jpeg",data:v.toDataURL("image/jpeg",.88).split(",")[1]});}catch(e){toast("Не вдалося прочитати зображення");}chImgs();if($("ch-in"))$("ch-in").focus();}  // smaller picture, fewer tokens; text in it stays readable
+function chImgs(){const b=$("ch-imgs");if(b)b.innerHTML=chGet(CUR).imgs.map((x,i)=>`<span><img alt="Знімок екрана ${i+1}" src="data:${x.type};base64,${x.data}"><button onclick="chGet(CUR).imgs.splice(${i},1);chImgs()" title="Прибрати" aria-label="Прибрати знімок ${i+1}">${I.x}</button></span>`).join("");}
+async function chSend(){const pid=CUR,c=chGet(pid),i=$("ch-in"),text=i.value.trim(),images=c.imgs;if(!text&&!images.length||c.wait)return;
+ const back=e=>{c.txt=text;c.imgs=images;if($("ch-in")&&CUR===pid){$("ch-in").value=text;chSize();chImgs();}toast(e.message);},fresh=!chTalk(c);
+ i.value="";c.txt="";c.imgs=[];chSize();chImgs();
+ if(c.on&&!fresh)try{await api("/api/chat/say",{id:pid,text,images});return;}catch(e){if(!/завершено|не розпочато/.test(e.message))return back(e);}
+ await chStart({session:fresh?"":c.sid,text,images},back);}
+async function chStart(o,back){const pid=CUR,c=chGet(pid);if(c.wait)return;if(!CL||!CL.claude){toast("Claude Code не встановлено");return;}
+ const was={items:c.items,sid:c.sid,on:c.on,list:c.list};if(c.ctrl){c.ctrl.abort();c.ctrl=null;}c.wait=true;c.list=false;if(!o.session)c.items=new Map();chDraw(pid);chFoot();
+ try{await api("/api/chat/start",{id:pid,...o});Object.assign(c,{on:true,v:0,started:null,info:null,sid:o.session||""});}
+ catch(e){Object.assign(c,was);c.wait=false;if(back)back(e);else toast(e.message);if(CUR===pid&&$("ch-list")){chDraw(pid);chFoot();clBar();if(c.on)chLoop(pid);}return;}
+ c.wait=false;if(TAB==="claude"&&CUR===pid)chLoop(pid);poll();}
+async function chTerm(btn){const pid=CUR,c=chGet(pid),sid=chTalk(c)?c.sid:"";if(chWorks(c)){toast("ШІ ще працює. Дочекайтеся відповіді або натисніть «Зупинити»");return;}chLeave(c);c.items.clear();c.list=false;await clStart(sid);}
+/* ---- the terminal: when it is chosen in the settings, or for one session by the button «У терміналі» */
 let CL=null,CL_AUTO=null,XT=null,TB="";const TERMS={};  // TERMS: project id -> {term, fit, el, pos, ctrl, running}
 function loadXterm(){return XT||(XT=new Promise((ok,bad)=>{const l=document.createElement("link");l.rel="stylesheet";l.href=`/vendor/xterm.css?t=${TOKEN}`;document.head.appendChild(l);
  const s=document.createElement("script");s.src=`/vendor/xterm.js?t=${TOKEN}`;s.onerror=bad;
@@ -1540,21 +1789,28 @@ async function termStream(pid){const t=TERMS[pid];if(t.ctrl)return;const ctrl=t.
  catch(e){}  // tab or project switched (abort) or Studio closed
  finally{if(t.ctrl===ctrl)t.ctrl=null;}}
 async function renderClaude(){const pid=CUR;$("page").innerHTML=`<div class="cl-bar" id="clbar"></div><div id="clbody"><div class="sk" style="height:120px"></div></div>`;
- try{CL=await api("/api/claude?id="+encodeURIComponent(pid));if(CL.running)await loadXterm();}catch(e){$("clbody").innerHTML=`<div class="banner warn">${esc(e.message)}</div>`;return;}
- if(TAB!=="claude"||CUR!==pid)return;
+ try{CL=await api("/api/claude?id="+encodeURIComponent(pid));if(CL.kind==="term")await loadXterm();}catch(e){$("clbody").innerHTML=`<div class="banner warn">${esc(e.message)}</div>`;return;}
+ if(TAB!=="claude"||CUR!==pid)return;const a=CL_AUTO;CL_AUTO=null;
+ if(CL.kind==="chat"||PF.chat&&CL.kind!=="term"){chOpen(pid);clBar();if(!a)return;const c=chGet(pid);
+  if(a==="last"){if(!c.on&&CL.sessions[0])chRead(CL.sessions[0].id);else if(!c.on)chStart({});return;}
+  if(!CL.claude){if(a.prompt)navigator.clipboard.writeText(a.prompt).then(()=>toast("Claude Code не встановлено. Запит скопійовано"));return;}
+  if(!c.on||!CL.busy)return chStart(a.prompt?{prompt:a.prompt}:{});
+  if(a.prompt){c.txt=$("ch-in").value=a.prompt;chSize();$("ch-in").focus();toast("ШІ ще працює. Запит стоїть у полі: надішліть його, коли ШІ закінчить");}return;}
  if(CL.running){const t=termEnsure(pid);t.running=true;}
- clBar();if(TERMS[pid])termAttach(pid);else clSessions();
- const a=CL_AUTO;CL_AUTO=null;if(!a)return;
+ clBar();if(TERMS[pid]&&(CL.running||!PF.chat))termAttach(pid);else clSessions();
+ if(!a)return;
  if(CL.claude&&!CL.running){const s=a==="last"&&CL.sessions[0];clStart(s?s.id:"",a.prompt);}
  else if(a.prompt)navigator.clipboard.writeText(a.prompt).then(()=>toast(CL.claude?"ШІ уже працює в цьому проєкті. Запит скопійовано: вставте його, коли ШІ звільниться":"Claude Code не встановлено. Запит скопійовано"));}
-function clBar(){const b=$("clbar");if(!b||!CL)return;const t=TERMS[CUR],run=!!(t&&t.running),h=DET&&DET.activity&&DET.activity.claude,last=CL.sessions[0];
- const ctx=last&&last.ctx||0,heavy=ctx>2e5,kt=Math.round(ctx/1e3);
- const st=h?`<span class="dotst ${h.state}"></span>${esc(h.text)} · ${ago(h.age)} тому`:run?`<span class="dotst working"></span>ШІ запущено тут`
+function clBar(){const b=$("clbar");if(!b||!CL)return;const t=TERMS[CUR],ch=$("ch-list")?chGet(CUR):null,talk=ch&&chTalk(ch),run=ch?chWorks(ch):!!(t&&t.running),h=DET&&DET.activity&&DET.activity.claude,last=ch?CL.sessions.find(s=>s.id===ch.sid)||null:CL.sessions[0];
+ const ctx=ch&&!talk?0:ch&&ch.on&&ch.info&&ch.info.ctx||last&&last.ctx||0,heavy=ctx>2e5,kt=Math.round(ctx/1e3);
+ const st=ch&&ch.on&&ch.info?`<span class="dotst ${ch.info.state}"></span>${esc(ch.info.text)}`:ch&&talk&&!ch.on?`<span class="dotst"></span>${ch.wait?"Запускаю ШІ":"Сесію закрито. Напишіть, щоб продовжити її"}`:h&&!(ch&&h.state==="ended")?`<span class="dotst ${h.state}"></span>${esc(h.text)} · ${ago(h.age)} тому`:run?`<span class="dotst working"></span>ШІ запущено тут`
   :CL.sessions.length?`Сесій ШІ для цього проєкту: ${CL.sessions.length}`:"Сесій ШІ для цього проєкту ще немає";
  const cx=ctx?` · <span class="${heavy?"warn":"muted"}" title="Стільки ШІ перечитує з кожним запитом — це найбільша частина витрат. Нова сесія починає майже з нуля й отримує від Studio стан проєкту.">контекст ${fmt(kt)} тис.${heavy?" — після завершення етапу дешевше почати нову сесію":""}</span>`:"";
  const nx=DET&&DET.next,busyCl=h&&h.state==="working"||DET&&DET.activity&&DET.activity.agents_active;  // the next stage has its own session; never offered while Claude works
- const nb=nx&&CL.claude&&!(run&&busyCl)?`<button class="primary" onclick="clNext(this)" title="Нова сесія дешевша: вона не перечитує всієї попередньої розмови">${I.play}Почати сесію «${esc(nx.name)}»</button>`:"";
+ const nb=!ch&&nx&&CL.claude&&!(run&&busyCl)?`<button class="primary" onclick="clNext(this)" title="Нова сесія дешевша: вона не перечитує всієї попередньої розмови">${I.play}Почати сесію «${esc(nx.name)}»</button>`:"";
  const pb=`<button class="ghost" id="cl-agent" onclick="agOpen()" title="Через що працює агент. Змінити можна в налаштуваннях Studio">${agentLabel()}</button>`;
+ if(ch){keep(b,`<div class="st">${st}${cx}</div>${nb}${pb}`+(!CL.claude?`<span class="bad small">Claude Code не встановлено</span><button class="primary" onclick="openGlobal(false,'ai')">Встановити…</button>`
+  :`${talk&&(CL.sessions.length||ch.on)?`<button class="ghost" onclick="chAll()" title="Попередні сесії цієї гри й нова">${I.plus}Сесії</button>`:""}<button class="ghost" onclick="chTerm()" title="${talk?"Продовжити цю сесію":"Нова сесія"} у терміналі Claude Code">${I.term}У терміналі</button>`));return;}
  b.innerHTML=`<div class="st">${st}${cx}</div>${nb}${pb}`+(!CL.claude?`<span class="bad small">Claude Code не встановлено</span><button class="primary" onclick="openGlobal(false,'ai')">Встановити…</button>`:run
   ?`<span class="small muted">Ctrl+C перериває ШІ, із виділеним текстом копіює</span><button class="ghost" onclick="clStop(this)">${I.stop}Зупинити</button>`
   :(last?`<button class="${heavy||nb?"ghost":"primary"}" onclick="clStart('${last.id}')">${I.play}Продовжити останню сесію</button>`:"")
@@ -1573,9 +1829,9 @@ async function clStart(sid,prompt){const pid=CUR;try{await loadXterm();}catch(e)
 async function clStop(btn){try{await busy(btn,()=>api("/api/term/stop",{id:CUR}));}catch(e){toast(e.message);}}
 async function clWT(sid,btn){try{await busy(btn,()=>api("/api/claude/wt",{id:CUR,session:sid||null}));toast("Відкрито у Windows Terminal");}catch(e){toast(e.message);}}
 async function clNext(btn){const n=DET&&DET.next,pid=CUR;if(!n)return;  // the finished session is closed first: one terminal per project
- const x=DET.activity||{};if(TERMS[pid]&&TERMS[pid].running&&(x.claude&&x.claude.state==="working"||x.agents_active)){toast("ШІ ще працює. Почніть нову сесію, коли він закінчить");return;}
+ const x=DET.activity||{};if((TERMS[pid]&&TERMS[pid].running||x.chat)&&(x.claude&&x.claude.state==="working"||x.agents_active)){toast("ШІ ще працює. Почніть нову сесію, коли він закінчить");return;}
  const run=async()=>(await api("/api/claude?id="+encodeURIComponent(pid))).running;
- const go=async()=>{if(!await run())return;await api("/api/term/stop",{id:pid});
+ const go=async()=>{if(!await run()||x.chat)return;await api("/api/term/stop",{id:pid});
   for(let i=0;i<40;i++){await new Promise(r=>setTimeout(r,150));if(!await run())return;}
   throw new Error("Попередня сесія ШІ не закрилася. Натисніть «Зупинити» й спробуйте ще раз");};
  try{await (btn?busy(btn,go):go());}catch(e){toast(e.message);return;}if(CUR===pid)claudeTask(n.prompt);}
@@ -1589,7 +1845,7 @@ let NOTES=[],APPI=null;
 async function loadApp(start){try{APPI=await api("/api/app"+(start?"?wait=1":""));}catch(e){return;}const u=APPI.update;
  $("appver").innerHTML=(u?`<button class="primary" onclick="showUpdate()" title="Оновлення v${esc(u.version)}">${I.refresh}<span class="wide">Оновлення v${esc(u.version)}</span></button>`:"")
   +`<div class="verrow">${APPI.version?`<button class="ghost mini" onclick="showMd('Що нового в ${APP}',APPI.changelog)" title="Що нового">${APP} v${esc(APPI.version)}</button>`:""}`
-  +`<button class="ghost mini iconly" id="gear" onclick="openGlobal()" title="Налаштування ${APP} (Ctrl+,)" aria-label="Налаштування ${APP}">${I.gear}</button>`
+  +`<button class="ghost mini iconly" id="gear" onclick="openGlobal()" title="Налаштування ${APP} (Ctrl+,)" aria-label="Налаштування ${APP}">${I.gear}</button><button class="ghost mini iconly" id="heart" onclick="openGlobal(false,'about')" title="Підтримати розвиток ${APP}" aria-label="Підтримати розвиток ${APP}">${I.heart}</button>`
   +(u?"":(t=>`<button class="ghost mini iconly ${APPI.update_error?"warn":""}" onclick="checkUpdate(this)" title="${t}" aria-label="${t}">${APPI.update_error?I.warn:I.refresh}</button>`)(APPI.update_error?"Оновлення не перевірено — натисніть, щоб перевірити ще раз":"Перевірити оновлення"))+`</div>`
   +(!ACRYLIC&&APPI.shell===false?`<button class="ghost mini" onclick="showText('Вікно без прозорості',NOSHELL())">${I.warn}Немає власного вікна</button>`:"");
  if(start&&u&&localStorage.updSeen!==u.version){localStorage.updSeen=u.version;showUpdate();}}  // once per new version, only at start (not mid-edit)
@@ -1611,7 +1867,7 @@ loadApp();loadApp(true);setInterval(loadApp,3600e3);  // version right away, the
 const CID=Math.random().toString(36).slice(2);  // this window; closing it (X) stops Studio unless another window is open
 setInterval(()=>api("/api/ping?cid="+CID).catch(()=>{}),30000);api("/api/ping?cid="+CID);
 addEventListener("pagehide",()=>navigator.sendBeacon(`/api/bye?t=${TOKEN}&cid=${CID}`,"{}"));
-{const h=new URLSearchParams(location.hash.slice(1));if(h.get("tab"))TAB=h.get("tab");if(h.get("p"))CUR=h.get("p");loadProjects(!!CUR).then(()=>{poll();firstRun();});noticeLoop();setInterval(poll,4000);
+{const h=new URLSearchParams(location.hash.slice(1));if(h.get("tab"))TAB=h.get("tab");if(h.get("p"))CUR=h.get("p");loadProjects(!!CUR).then(()=>{poll();firstRun();},e=>{$("main").innerHTML=`<div class="empty"><div>Не вдалося прочитати проєкти: ${esc(e instanceof TypeError?"Studio не відповідає":e.message)}</div><button class="primary" onclick="location.reload()">Спробувати ще</button></div>`;});noticeLoop();setInterval(poll,4000);
  if(h.get("act")==="new")openNew();}
 window.addEventListener("error",e=>console.error("[studio] "+e.message+" @"+e.lineno));
 </script></body></html>

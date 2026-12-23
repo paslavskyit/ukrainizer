@@ -22,6 +22,9 @@ import pipeline as PL  # noqa: E402
 
 # ---- what may leave a project at all: «Передати проєкт» (ЇҐЄ Studio) and the shared folder use the same filter
 EXPORT_MARK = 'studio_export.json'
+CODE_NEW = 'code_new.json'  # scripts that came changed from the shared folder and nobody has looked at yet: Studio does not run them
+BUILT, BUILD_LOG = 'built.json', 'build_log.txt'  # when the mod in the game of this computer was built, and what the script said
+NOTES = 'hotfix_notes.json'  # «Що нового» of the next version while it is being written in ЇҐЄ Studio
 RECEIVED = 'received.json'  # in a received / joined project until Claude has looked it over
 STATE = 'share_state.json'
 MEMBERS = 'members.json'
@@ -30,8 +33,8 @@ EXPORT_EXT = {'.json', '.jsonl', '.md', '.txt', '.csv', '.tsv', '.po', '.xml', '
               '.png', '.jpg', '.jpeg', '.webp', '.avif', '.svg', '.ttf', '.otf', '.ufont', '.fnt', '.locres'}
 EXPORT_SKIP = {'extract', 'venv', 'bin', 'dl', 'build', 'legacy', 'dec', 'verify', 'verify2', 'studio_backup', '__pycache__',
                'node_modules', 'fonts_stage', 'import'}  # game files, programs, copies: the other side makes them anew
-EXPORT_LOCAL = {PL.LOCAL, 'llm_log.txt', 'studio_brief.md', 'studio_hooks.json', 'claude_status.json', 'claude.md', 'claude.local.md', RECEIVED, EXPORT_MARK}
-SHARE_LOCAL = EXPORT_LOCAL | {STATE, 'session.json', 'status.json', 'llm_usage.jsonl', 'qa.json'}  # one person's session, progress, old spending
+EXPORT_LOCAL = {PL.LOCAL, 'llm_log.txt', 'studio_brief.md', 'studio_hooks.json', 'claude_status.json', 'claude.md', 'claude.local.md', RECEIVED, CODE_NEW, BUILT, BUILD_LOG, EXPORT_MARK}
+SHARE_LOCAL = EXPORT_LOCAL | {STATE, NOTES, 'session.json', 'status.json', 'llm_usage.jsonl', 'qa.json'}  # one person's session, progress, old spending
 OUTPUTS = {'out', 'review_out', 'proof_out', 'gender_out'}
 MERGE_IN = OUTPUTS | {PL.EDITS}  # folders whose news make translation_uk.json worth rebuilding
 MERGE_FILES = {'translation_uk.json', 'overrides.json', 'imported_uk.json', 'auto.json', 'mem.json', 'rules.py'}
@@ -106,7 +109,7 @@ def owner(rel, coord, claim_of):
     """Whose file this is: a member id, '*' (anyone), or the coordinator."""
     parts = rel.split('/'); parts = parts[1:] if parts[0] == 'work' and len(parts) > 1 else parts  # older projects keep the pipeline in work/
     top, name = parts[0], parts[-1]
-    if len(parts) == 2 and top in (PL.EDITS, 'usage', PROPOSALS) and name.endswith('.jsonl'): return name[:-6]
+    if len(parts) == 2 and top in (PL.EDITS, 'usage', PROPOSALS) and name.endswith('.jsonl') and rel != 'proposals/ai.jsonl': return name[:-6]  # ai.jsonl: what the coordinator's agent asks (ask.py)
     if len(parts) == 2 and top == 'members' and name.endswith('.json'): return name[:-5]
     if len(parts) == 2 and top == 'claims': return '*'
     if len(parts) == 2 and top in OUTPUTS and name.endswith('.json'): return claim_of(name[:-5]) or coord

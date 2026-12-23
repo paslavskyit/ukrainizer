@@ -120,3 +120,33 @@ begin
     Result := False;
   end;
 end;
+
+function RunOwn(Args: String): Boolean;
+var Code: Integer;
+begin
+  Result := Exec(ExpandConstant('{app}\venv_uk\Scripts\python.exe'), '-I "' + ExpandConstant('{app}\tools\after_install.py') + '" ' + Args,
+    '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+end;
+
+{ translations are never deleted: say where they stay, and ask about the settings. Without windows: only with /FORGET=1 }
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Text, F: String;
+  Lines: TArrayOfString;
+  Forget: Boolean;
+begin
+  if CurUninstallStep <> usUninstall then Exit;
+  Text := '';
+  F := ExpandConstant('{tmp}\home.txt');
+  if RunOwn('home "' + F + '"') and LoadStringsFromFile(F, Lines) and (GetArrayLength(Lines) > 0) and DirExists(Lines[0]) then
+    Text := 'Ваші переклади, глосарії й зібрані моди лишаються тут:' + #13#10 + Lines[0] + #13#10#13#10;
+  Text := Text + 'Видалити ще й налаштування Studio: збережені ключі API, ліміти, вигляд вікна?' + #13#10 +
+    'Перекладів, вашого словника й спільних написів це не зачепить.' + #13#10#13#10 +
+    'Якщо збираєтеся встановити Studio знову, натисніть «Ні».';
+  Log(Text);
+  if UninstallSilent then
+    Forget := ExpandConstant('{param:FORGET|0}') = '1'
+  else
+    Forget := MsgBox(Text, mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+  if Forget then RunOwn('forget');
+end;
