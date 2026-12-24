@@ -368,8 +368,9 @@ const $=id=>document.getElementById(id),fmt=n=>(+n||0).toLocaleString("uk-UA"),p
 const shortEng=e=>String(e||"").split(" (")[0];
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const img=p=>p?`/img?p=${encodeURIComponent(p)}&t=${TOKEN}`:"";
+let WROTE=0;  // changes made by this page, see refreshDetails
 async function api(path,body){const r=await fetch(path+(path.includes("?")?"&":"?")+"t="+TOKEN,body?{method:"POST",headers:{"Content-Type":"application/json","X-Token":TOKEN},body:JSON.stringify(body)}:{headers:{"X-Token":TOKEN}});
- const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);if(j&&j.agent&&j.agent.auth)AG=j.agent;return j;}
+ const j=await r.json();if(body)WROTE++;if(!r.ok)throw new Error(j.error||r.status);if(j&&j.agent&&j.agent.auth)AG=j.agent;return j;}
 // what the page cannot start without: a refused connection is tried again (reading only)
 async function apiSure(path){for(let n=0;;n++)try{return await api(path);}catch(e){if(!(e instanceof TypeError)||n>3)throw e;await new Promise(r=>setTimeout(r,250*2**n));}}
 const gameThumb=(p,title)=>p?fadeImg(p,"thumb"):`<div class="thumb ltr" aria-hidden="true">${esc(title.trim().slice(0,2).toUpperCase())}</div>`;  // no picture: the first letters of the name
@@ -532,7 +533,7 @@ function online(ok){OFF=ok?0:OFF+1;let b=$("offline");if(OFF<3){if(b)b.remove();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll();});  // back from another window: fresh at once
 const RENDER={overview:()=>renderOverview(),strings:()=>renderStrings(),editor:()=>renderEditor(),gloss:()=>renderGloss(),check:()=>renderCheck(),claude:()=>renderClaude(),cost:()=>renderCost(),release:()=>renderRelease(),settings:()=>renderSettings()};
 async function refreshDetails(soft){if(!CUR)return;const id=CUR;REFRESHING=true;
- try{const m=$("main"),y=m.scrollTop,d=await api("/api/project?id="+encodeURIComponent(id));if(id!==CUR)return;DET=d;
+ try{const m=$("main"),y=m.scrollTop,w=WROTE,read=()=>api("/api/project?id="+encodeURIComponent(id));let d=await read();if(w!==WROTE)d=await read();if(id!==CUR)return;DET=d;  // read before a change: it would undo it on the screen
   if(TAB==="claude"){renderLive();clBar();return;}
   if(TAB==="gloss"&&(GL.edit||GL.dictEdit)){renderLive();return;}  // a row is being typed
   if(TAB==="editor"){renderLive();if(edDirty())toast("Незбережені зміни — список оновлю після збереження");else edLoad(true,ED.sel);return;}

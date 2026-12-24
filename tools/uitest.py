@@ -276,7 +276,10 @@ def test(pg, d):
     pg.js("setTab('overview')"); pg.wait("[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Запропонувати термін'))", 'кнопка пропозиції')
     pg.js("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Запропонувати термін')).click()"); pg.wait("$('m-prop').classList.contains('on')&&document.activeElement===$('pr-en')", 'вікно пропозиції')
     bad = json.loads(pg.js(A11Y)); assert not bad, f'пропозиція: {bad}'
-    pg.js("$('pr-en').value='Checkpoint';$('pr-uk').value='контрольна точка';propSend(document.querySelector('#m-prop .primary'))")
+    # the details read before the proposal arrive after it: the new card must stay
+    assert pg.js("(async()=>{const k=api;let got;const read=new Promise(f=>got=f);window.api=(p,b)=>k(p,b).then(async r=>{if(p.startsWith('/api/project?')){window.api=k;got();await new Promise(f=>setTimeout(f,700));}return r;});"
+                 "const old=refreshDetails(true);await read;$('pr-en').value='Checkpoint';$('pr-uk').value='контрольна точка';await propSend(document.querySelector('#m-prop .primary'));await old;"
+                 "return $('page').textContent.includes('Пропозиції учасників (1)')})()"), 'застаріла відповідь не затирає нової пропозиції'
     pg.wait("!$('m-prop').classList.contains('on')&&$('page').textContent.includes('Пропозиції учасників (1)')&&[...document.querySelectorAll('#page button')].some(b=>b.textContent==='Прийняти')", 'пропозиція в картці глосарія'); pg.shot('proposal')
     pg.js("[...document.querySelectorAll('#page button')].find(b=>b.textContent==='Прийняти').click()"); pg.wait("!$('page').textContent.includes('Пропозиції учасників')", 'прийнято')
     t = open(os.path.join(d, 'glossary.md'), encoding='utf-8').read().lower(); assert t.count('| checkpoint |') == 1 and '| checkpoint | контрольна точка |' in t, ('термін у glossary.md один раз', t)
