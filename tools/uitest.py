@@ -787,7 +787,7 @@ def main():
             for k, fn in todo.items():
                 if k in sys.argv: fn()
         except AssertionError:
-            pg.shot('fail'); print('review:', S.REVIEW); print('помилки на сторінці:', pg.errors); raise
+            pg.shot('fail'); print('review:', S.REVIEW); print('помилки на сторінці:', pg.errors); print('на екрані:', pg.js("$('toast').textContent+' | '+($('loccard')||$('page')||document.body).innerText.slice(0,1500)")); raise
         finally:
             try: pg.cmd('Browser.close')
             except (OSError, IndexError, ValueError): pass
