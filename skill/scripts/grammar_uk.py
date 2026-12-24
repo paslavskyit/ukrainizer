@@ -3,7 +3,7 @@
   venv_uk/Scripts/python -I grammar_uk.py <translation_uk.json | qa.json> [units.json]
 
 Few rules on purpose: each fires only when NO reading of the words in VESUM is right, and was measured on finished translations
-(Norse, The Mound, Far Cry 6). «Просякнутий кров'ю», «оповита тінню» are correct, so a case mismatch alone is not reported.
+(Norse, The Mound and one more). «Просякнутий кров'ю», «оповита тінню» are correct, so a case mismatch alone is not reported.
 Meaning, style, case government and most agreement over a distance are not for rules: an editor or «Перевірка з Claude» reads them.
 ЇҐЄ Studio (spell_worker.py) and pipeline.py check use this module.
 """
