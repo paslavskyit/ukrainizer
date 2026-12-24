@@ -162,8 +162,9 @@ class Agent:
         text = str(text or '').strip(); images = [x for x in images or () if x.get('type') in IMAGES and x.get('data')][:6]
         if not text and not images: raise ValueError('Напишіть повідомлення')
         c = [{'type': 'image', 'source': {'type': 'base64', 'media_type': x['type'], 'data': x['data']}} for x in images] + ([{'type': 'text', 'text': text}] if text else [])
-        self.write({'type': 'user', 'message': {'role': 'user', 'content': c if images else text}}); self.cur = None
-        self.add('user', text=shown if shown is not None else text, images=len(images)); self.turn = True; self.pausing = False; self.settle()
+        self.cur = None; x = self.add('user', text=shown if shown is not None else text, images=len(images)); self.turn = True; self.pausing = False; self.settle()  # first: the answer may begin at once
+        try: self.write({'type': 'user', 'message': {'role': 'user', 'content': c if images else text}})
+        except ValueError: self.items.remove(x); self.turn = False; self.settle(); raise
 
     def interrupt(self):
         if self.turn: self.cutting = True; self.control('interrupt')

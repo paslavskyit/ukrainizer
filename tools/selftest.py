@@ -307,12 +307,13 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     ask('план'); c = a.open()[0]; assert c['plan'] and '1. Глосарій' in c['detail'] and not c['always']; a.answer(c['rid'], {'do': 'yes'}); until(lambda: a.state == 'idle', 'план')
     a.say('помічник'); until(lambda: a.text() == 'Працюють помічники' and a.info()['tasks'][0]['uses'] == 3, 'помічник'); assert a.state == 'working' and len(a.tasks) == 1, 'поки працює помічник, ШІ не «відповів»; чужі завдання не рахуються'
     until(lambda: a.state == 'idle', 'помічник закінчив'); assert last()['text'] == 'Помічник закінчив.', 'сесія прокинулася сама'
-    a.say('довго'); until(lambda: last()['text'].startswith('0 1 2'), 'потік'); v = a.v; a.interrupt(); until(lambda: a.state == 'idle', 'зупинка'); assert last('note')['text'] == 'Зупинено' and last()['done'], 'зупинено посеред речення'
+    w = a.write; a.write = lambda o: (w(o), time.sleep(.5)); a.say('довго'); a.write = w  # the answer begins before say() is over
+    until(lambda: last()['text'].startswith('0 1 2'), 'потік'); v = a.v; a.interrupt(); until(lambda: a.state == 'idle', 'зупинка'); assert last('note')['text'] == 'Зупинено' and last()['done'], 'зупинено посеред речення'
     e = a.events(v); assert e['items'] and all(x['v'] > v for x in e['items']) and a.events(e['v'], hold=0)['items'] == [], 'сторінка отримує лише зміни'
     ask('ліміт'); assert last('note')['why'] == 'rate_limit' and not any('hit your limit' in x['text'] for x in a.items if x['kind'] == 'text'), 'помилка — один раз і з причиною'
     ask('впади', 'падіння'); assert a.state == 'ended' and 'Щось зламалося' in last('note')['text'], 'падіння показано'
     try: a.say('є хто?'); raise AssertionError('повідомлення мертвій сесії')
-    except ValueError: pass
+    except ValueError: assert last('user')['text'] != 'є хто?' and a.state == 'ended', 'ненадіслане в розмові не лишається'
     f = os.path.join(tmp, '.claude', 'projects', 'fake', a.session + '.jsonl'); h = AG.history(f, strip='при')
     assert [x['kind'] for x in h[:2]] == ['user', 'text'] and h[0]['text'] == 'віт' and any(x['kind'] == 'work' for x in h) and {'kind': 'note', 'text': 'Зупинено'} in h, 'розмова закритої сесії з її файлу'
     a = AG.Agent(FAKE, tmp, env, a.session, h); assert len(a.items) == len(h); a.say('дозвіл'); until(lambda: a.open(), 'картка'); sid = a.session; a.stop(); until(lambda: a.state == 'ended', 'закриття'); assert last('allow')['state'] == 'gone' and not any(x['kind'] == 'note' and x.get('bad') for x in a.items), 'закриття знімає картку й не є помилкою'
@@ -1041,4 +1042,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
 
 assert R.next_version('1.9') == '1.10' and R.next_major('1.3') == '2.0', 'номери версій'
 assert [v for v, _ in S.changelog_sections('## 0.2.0 — x\n- b\n\n## 0.1.0 — y\n')] == ['0.2.0', '0.1.0'], 'CHANGELOG.md'
+# the download of a model ends while the models are being listed: the page must ask once more, not show «no model» for good
+om = S.OLL.models; S.LOCAL_JOB.update(on=True, text='x', share=.9, error=''); S.OLL.models = lambda u=None: S.LOCAL_JOB.update(on=False) or []
+assert S.local_models()['job']['on'], 'стан завантаження читається до списку моделей'; S.OLL.models = om; S.LOCAL_JOB.clear()
 print('OK')

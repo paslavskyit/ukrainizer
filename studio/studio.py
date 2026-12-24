@@ -2531,7 +2531,7 @@ LOCAL_JOB = {}  # installing Ollama / downloading a model: {on, text, share, err
 
 def local_models():
     """What this computer has for local translation (ollama_setup.py)."""
-    ms = OLL.models(OLLAMA); j = dict(LOCAL_JOB)
+    j = dict(LOCAL_JOB); ms = OLL.models(OLLAMA)  # the job first: a download that ends in between must not look like «finished, no model»
     return {'ok': ms is not None, 'models': ms or [], 'program': bool(OLL.program()), 'gpu': cached('gpu', 0, OLL.graphics), 'job': j or None,
             'gb': OLL.MODEL_GB + (0 if ms is not None or OLL.program() else OLL.APP_GB)}
 
