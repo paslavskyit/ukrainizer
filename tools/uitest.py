@@ -1,6 +1,6 @@
 """Тест сторінки ЇҐЄ Studio в Edge без вікна: редактор (Esc, переноси \\r\\n, чернетка), «Перевірка», усі вкладки.
 
-Запуск:  venv_uk\\Scripts\\python -I tools\\uitest.py [--shots ТЕКА] [--main | --chat]     (--main — усе, крім розмови з ШІ; --chat — лише вона; їх можна пускати поруч)     Код виходу 0 і «OK» — усе гаразд.
+Запуск:  venv_uk\\Scripts\\python -I tools\\uitest.py [--shots ТЕКА] [--main | --build | --chat]     (без вибору — усі три, кожна в окремому процесі; їх можна пускати поруч)     Код виходу 0 і «OK» — усе гаразд.
 Працює з вигаданим проєктом у тимчасовій теці й окремим профілем Edge: ваших проєктів і браузера не зачіпає.
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.join(ROOT, 'studio'))
 import studio as S  # noqa: E402
 
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else None
+PARTS = ('--main', '--build', '--chat')
 
 
 class Page:
@@ -778,7 +779,7 @@ def main():
         try:
             todo = {'--main': lambda: test(pg, d), '--build': lambda: test_build(pg, tmp), '--chat': lambda: test_chat(pg, d)}
             for k, fn in todo.items():
-                if k in sys.argv or not any(x in sys.argv for x in todo): fn()
+                if k in sys.argv: fn()
         except AssertionError:
             pg.shot('fail'); print('review:', S.REVIEW); print('помилки на сторінці:', pg.errors); raise
         finally:
@@ -793,4 +794,6 @@ def main():
         time.sleep(0.5); shutil.rmtree(tmp, ignore_errors=True)
 
 
-if __name__ == '__main__': main()
+if __name__ == '__main__':
+    if any(k in sys.argv for k in PARTS): main()
+    else: sys.exit(max([subprocess.run([sys.executable, '-I', os.path.abspath(__file__), k, *sys.argv[1:]]).returncode for k in PARTS]))  # a part must not see the games and tabs left by another
