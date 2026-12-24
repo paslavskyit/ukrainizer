@@ -20,7 +20,7 @@ def pipe(*args):
     assert r.returncode == 0, f'pipeline.py {args[0]} впав:\n{r.stderr}'
 
 
-with tempfile.TemporaryDirectory() as tmp:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     S.HOME = tmp  # Studio looks for projects (<Name>_UA) here
     d = os.path.join(tmp, 'T_UA'); os.makedirs(os.path.join(d, 'out'))
     tr, ov = os.path.join(d, 'translation_uk.json'), os.path.join(d, 'overrides.json')
@@ -382,7 +382,7 @@ with tempfile.TemporaryDirectory() as tmp:
 # .locres: write -> read gives the same, Legacy (v0) is read too
 sys.path.insert(0, os.path.join(ROOT, 'skill', 'scripts'))
 import struct, ue_locres as L  # noqa: E402
-with tempfile.TemporaryDirectory() as tmp:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     f = os.path.join(tmp, 'Game.locres')
     L.write(f, [[1, 'UI', [[2, 'Ok', 3, 0], [4, 'Back', 5, 1]]], [6, '', [[7, 'T', 8, 0]]]], [['OK', 2], ['Назад', 1]], 3)
     assert L.entries(f) == {'UI|Ok': 'OK', 'UI|Back': 'Назад', '|T': 'OK'} and L.read(f)[2] == 3, 'locres v3'
@@ -401,7 +401,7 @@ assert K.urban('a b', '{"list":[{"word":"A B","definition":"[x] y","example":""}
 
 # .locmeta: Ukrainian as a separate language
 import ue_locmeta as M  # noqa: E402
-with tempfile.TemporaryDirectory() as tmp:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     f = os.path.join(tmp, 'Game.locmeta'); b = M.MAGIC + b'\x02' + L.fsb('pl') + L.fsb('pl/Game.locres') + struct.pack('<i', 2) + L.fsb('en') + L.fsb('pl') + b'\0\0\0\0'
     open(f, 'wb').write(b); m = M.read(f)
     assert M.dump(m) == b and m['cultures'] == ['en', 'pl'], 'locmeta: байт-у-байт'
@@ -421,7 +421,7 @@ class FakeLLM(BaseHTTPRequestHandler):
         uk = {'Open {0}': 'Відкрити {0}' if 'Минула спроба' in text else 'Відкрити', 'One\nTwo': 'Раз\nДва', 'Bad <b>': 'Погано', 'Last': 'Останній'}
         b = json.dumps({'message': {'content': '```json\n' + json.dumps({str(r['n']): {'en': r['en'][:9], 'uk': uk[r['en']]} for r in rows}) + '\n```'}, 'eval_count': 5}).encode()
         self.send_response(200); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
-with tempfile.TemporaryDirectory() as tmp:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     srv = HTTPServer(('127.0.0.1', 0), FakeLLM); threading.Thread(target=srv.serve_forever, daemon=True).start()
     out = os.path.join(tmp, 'out', 'b01.json'); md = os.path.join(tmp, 'glossary.md')
     open(md, 'w', encoding='utf-8').write('# Тон\nпохмурий\n\n| en | uk |\n|---|---|\n| Open | Відкрити |\n| Sword | Меч |\n')
@@ -456,7 +456,7 @@ class FakeAPI(BaseHTTPRequestHandler):
         if FakeAPI.mode == 'half': ans.pop('2')
         u = {'prompt_tokens': 1000, 'completion_tokens': 100, **({'cost': 0.25} if FakeAPI.mode == 'cost' else {})}
         self.out(200, {'choices': [{'message': {'content': json.dumps(ans)}}], 'usage': u}, [('x-ratelimit-remaining-tokens', '5000'), ('x-ratelimit-reset-requests', '2s')])
-with tempfile.TemporaryDirectory() as tmp:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     srv = HTTPServer(('127.0.0.1', 0), FakeAPI); threading.Thread(target=srv.serve_forever, daemon=True).start(); url = f'http://127.0.0.1:{srv.server_port}'
     rows = [{'id': f'r{i}', 'en': f'Word {i}'} for i in range(6)]; gl = TL.Glossary(None, rows, 0); out = os.path.join(tmp, 'out', 'b.json')
     cl = TL.Client('custom', 'm', url=url, key='', price=(1.0, 10.0), budget_usd=0.0035)
@@ -507,7 +507,7 @@ class FakeClaude(BaseHTTPRequestHandler):
 try: import anthropic as _sdk  # noqa: F401  (venv_uk; Studio itself runs without it)
 except ImportError: _sdk = None
 if _sdk:
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         srv = HTTPServer(('127.0.0.1', 0), FakeClaude); threading.Thread(target=srv.serve_forever, daemon=True).start(); url = f'http://127.0.0.1:{srv.server_port}'
         rows = [{'id': f'r{i}', 'en': f'Word {i}'} for i in range(4)]; gl = TL.Glossary(None, rows, 0); out = os.path.join(tmp, 'b.json')
         cl = TL.Client('anthropic', 'claude-sonnet-5-5', url=url, key='sk-ant-test'); assert TL.translate(cl, rows, out, gl, work=tmp) == [] and len(get(out)) == 4, 'Anthropic: переклад'
@@ -576,7 +576,7 @@ real = TL.OS_.load, TL.OS_.free_ram, TL.nap; heat = []; TL.nap = lambda s: None;
 TL.OS_.load = lambda: {'name': 'GPU', 'temp': heat.pop(0) if heat else 60, 'use': 1, 'mem': 1, 'total': 12, 'watt': 0}
 def sick(mode, n=1):
     SickOllama.mode, SickOllama.asked, SickOllama.freed = mode, 0, 0
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         f = os.path.join(tmp, 'o.json'); rs = [{'id': str(i), 'en': 'Line'} for i in range(n)]
         try: TL.translate(TL.Client('ollama', 'x', url=url), rs, f, TL.Glossary(None, rs, 0)); return ''
         except TL.Trouble as e: return str(e)
@@ -596,7 +596,7 @@ import units as UN  # noqa: E402
 assert [UN.spoken({'key': k, 'en': 'x'}) for k in ('Subtitle.01|L1', 'dlg_chr_1', 'ST_DLG_Captain|C1', 'note_text_2', 'Options.Subtitles|Size', 'SubtitleSpeakers|All', 'itm_desc_3', 'Notepad|x')] \
     == [True, True, True, True, False, False, False, False], 'units.spoken'
 assert UN.spoken({'key': 'Options|x', 'en': 'x'}, '^options') and not UN.spoken({'key': 'dlg_1', 'en': 'x'}, '^options'), 'units.spoken: свій regex'
-with tempfile.TemporaryDirectory() as tmp:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     w = os.path.join(tmp, 'L_UA'); os.makedirs(os.path.join(w, 'out')); P_ = lambda n: os.path.join(w, *n.split('/')); ids = lambda n: [x['id'] for x in get(P_(n))]
     put(P_('project.json'), {'title': 'L', 'translator': 'mixed'})
     put(P_('units.json'), [{'key': 'dlg_1', 'en': 'Who goes there tonight?'}, {'key': 'itm_1', 'en': 'Rusty sword blade'}, {'key': 'itm_2', 'en': 'Old wooden shield'}])
@@ -609,7 +609,7 @@ with tempfile.TemporaryDirectory() as tmp:
     os.remove(P_('out/b02.json')); pipe('merge', w); assert get(P_('translation_uk.json'))['itm_2'] == 'Старий щит', 'merge не губить рядка, якого немає в частинах'
 
 # the task board: a translator's part is done only with every line; someone's fresh claim is not taken; an old one is free again
-with tempfile.TemporaryDirectory() as w:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as w:
     TK = S.TK; me = S.PL.me()['id']
     for f in ('batches', 'out', 'review', TK.CLAIMS): os.makedirs(os.path.join(w, f))
     put(os.path.join(w, 'units.json'), [{'key': 'a', 'en': 'A'}])
@@ -639,7 +639,7 @@ with tempfile.TemporaryDirectory() as w:
     finally: S.load_project = keep_lp
 
 # a project just created: nothing is done yet, the analysis is what comes next
-with tempfile.TemporaryDirectory() as w:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as w:
     put(os.path.join(w, 'project.json'), {'title': 'Г', 'game_path': w}); p_ = {'dir': w, 'id': 'N', 'title': 'Г', 'game_path': w}
     states = lambda: [x['state'] for x in S.pipeline(p_, S.stats(p_))]
     assert states() == ['todo'] * 8, states()
@@ -647,7 +647,7 @@ with tempfile.TemporaryDirectory() as w:
 
 # a shared cloud folder: each file travels only by its author; the coordinator's files are not overwritten by a member
 import share as SH  # noqa: E402
-with tempfile.TemporaryDirectory() as w:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as w:
     cloud, A, B = (os.path.join(w, x) for x in ('cloud', 'A/G_UA', 'B/G_UA'))
     for x in (cloud, os.path.join(A, 'batches'), os.path.join(A, 'tools'), os.path.join(A, 'extract'), B): os.makedirs(x)
     def who(name): S.PL.APPDATA = os.path.join(w, 'app_' + name); os.makedirs(S.PL.APPDATA, exist_ok=True); put(os.path.join(S.PL.APPDATA, 'me.json'), {'name': name})
@@ -751,7 +751,7 @@ assert nr['version'] == '0.10.0' and nr['notes'] == '## 0.10.0\n\n## 0.9.0', nr
 assert not S.newer_releases([rel('0.8.0')], '0.8.0') and not S.newer_releases({'message': 'x'}, '0'), 'нічого новішого'
 x = rel('9.0'); x['assets'][0]['digest'] = None; assert not S.newer_releases([x], '0.1'), 'без контрольної суми не оновлюємо'
 x = rel('9.0'); x['assets'][0]['browser_download_url'] = 'https://evil.example/a.exe'; assert not S.newer_releases([x], '0.1'), 'лише з github.com'
-with tempfile.TemporaryDirectory() as w:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as w:
     import hashlib, io
     u = {'version': '9.0', 'url': 'https://github.com/x', 'size': 5, 'sha256': hashlib.sha256(b'hello').hexdigest()}; op = lambda b: lambda req, timeout=0: io.BytesIO(b)
     f = S.download_update(u, w, lambda s: None, op(b'hello')); assert open(f, 'rb').read() == b'hello'
@@ -779,7 +779,7 @@ finally:
     if env_key: os.environ['ANTHROPIC_API_KEY'] = env_key
 assert PC.parse_auth('{"loggedIn": true, "authMethod": "claude.ai", "subscriptionType": "max"}') == (True, 'підписка Max'), 'вхід з підпискою'
 assert PC.parse_auth('{"loggedIn": false}') == (False, '') and PC.parse_auth('error: unknown command') == (None, ''), 'без входу / стара версія'
-with tempfile.TemporaryDirectory() as w:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as w:
     was, lp = os.environ['USERPROFILE'], None; os.environ['USERPROFILE'] = w
     try:
         one, two = os.path.join(w, 'one', 'skill'), os.path.join(w, 'two', 'skill')
@@ -805,7 +805,7 @@ with tempfile.TemporaryDirectory() as w:
 
 # Studio's settings: only known values of the right kind; notifications: once, when the AI stops working, and not for Claude's own reminder
 assert S.pref_clean({'zoom': 999, 'glass': 'x', 'term_font': 3, 'n_ai': False, 'bogus': 1, 'awake': 1}) == {'zoom': 150, 'term_font': 10, 'n_ai': False}
-with tempfile.TemporaryDirectory() as w:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as w:
     keep = WH.APPDATA, S.HOME, S.hook_state, S.NOTICES
     try:
         WH.APPDATA, S.HOME = w, w; os.makedirs(os.path.join(w, 'N_UA')); put(os.path.join(w, 'N_UA', 'project.json'), {'title': 'Гра N', 'game_path': w}); S.NOTICES = {'seq': 0, 'items': [], 'last': {}}
@@ -822,7 +822,7 @@ with tempfile.TemporaryDirectory() as w:
     finally: WH.APPDATA, S.HOME, S.hook_state, S.NOTICES = keep
 
 # the steps of a stage: session.py step -> Studio; the same stage in a fresh session goes on from the same step
-with tempfile.TemporaryDirectory() as w:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as w:
     run = lambda *a: subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'skill', 'scripts', 'session.py'), a[0], w, *a[1:]], capture_output=True, text=True, encoding='utf-8')
     assert S.SESS.current(w) is None and run('step', '2').returncode and set(S.SESS.STEPS) == set(S.SESS.STAGES), 'без сесії кроків немає'
     r = run('start', 'translate'); assert '4. Переклад' in r.stdout and S.SESS.current(w)['step'] == 1, r.stdout + r.stderr
@@ -831,7 +831,7 @@ with tempfile.TemporaryDirectory() as w:
     r = run('start', 'translate'); assert S.SESS.current(w)['step'] == 4 and '← звідси' in r.stdout; put(os.path.join(w, 'session.json'), {'now': {'stage': 'release', 't': 1}}); assert S.SESS.current(w)['step'] == 0, 'давній session.json'
 
 # long lists for the user: terms and doubtful lines go from the agent (ask.py) to their tabs; labels all games share; texts of a release
-with tempfile.TemporaryDirectory() as w:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as w:
     keep = WH.APPDATA, S.HOME, S.MEM.FILE; WH.APPDATA = S.HOME = w; S.MEM.FILE = os.path.join(w, 'ui_memory.json')
     try:
         import make_game as MG
@@ -864,7 +864,7 @@ with tempfile.TemporaryDirectory() as w:
     finally: WH.APPDATA, S.HOME, S.MEM.FILE = keep
 
 # the mod without an agent: only a script of the project is run, --install / --test when it knows them; then the archive of the next version from the last one
-with tempfile.TemporaryDirectory() as w:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as w:
     keep = WH.APPDATA, S.HOME, S.claude_busy, S.ClaudeOnce; WH.APPDATA = S.HOME = w
     try:
         import make_game as MG
@@ -935,7 +935,7 @@ with tempfile.TemporaryDirectory() as w:
     finally: WH.APPDATA, S.HOME, S.claude_busy, S.ClaudeOnce = keep
 
 # the subscription's limits come from Studio (limits.json), nobody types them
-with tempfile.TemporaryDirectory() as w:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as w:
     import cost_estimate as CE
     keep = WH.APPDATA, CE.QUOTA_FILE, CE.spend_between, sys.argv; WH.APPDATA, CE.QUOTA_FILE, CE.spend_between = w, os.path.join(w, 'q.json'), lambda a, b: 50.0
     try:
@@ -946,7 +946,7 @@ with tempfile.TemporaryDirectory() as w:
     finally: WH.APPDATA, CE.QUOTA_FILE, CE.spend_between, sys.argv = keep
 
 # the shared folder: nothing of yours is lost to a colleague with the same name, a tidied folder, an unreadable one or a closed Studio
-with tempfile.TemporaryDirectory() as w:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as w:
     SH = S.SH; keep = S.HOME, S.PL.APPDATA; S.PL.APPDATA = os.path.join(w, 'app'); cloud = os.path.join(w, 'cloud'); sc = os.path.join(cloud, 'Z_UA'); A, B = os.path.join(w, 'A', 'Z_UA'), os.path.join(w, 'B', 'Z_UA')
     try:
         for x in (cloud, B, os.path.join(A, 'out')): os.makedirs(x)
@@ -992,7 +992,7 @@ with tempfile.TemporaryDirectory() as w:
     finally: S.HOME, S.PL.APPDATA = keep
 
 # one bad file or two clicks at once
-with tempfile.TemporaryDirectory() as w:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as w:
     import http.client, zipfile
     import make_game as MG
     keep = S.HOME, WH.APPDATA, S.claude_busy; S.HOME = WH.APPDATA = w; S.claude_busy = lambda p: False; d, g = MG.make(w); pj = os.path.join(d, 'project.json'); txt = open(pj, encoding='utf-8').read()
@@ -1030,7 +1030,7 @@ rows = [{'en': e, 'uk': u} for e, u in (('The Iron Sword', 'Залізний м�
 assert S.term_use(rows, *S.one_text(rows), ['Sword', 'меч'], False) == {'n': 3, 'miss': 1}, 'рядки з терміном'
 
 # pipeline.py: an older project's list, number ids, a second division
-with tempfile.TemporaryDirectory() as d:
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     J = lambda *x: os.path.join(d, *x); put(J('units.json'), [{'key': k, 'en': f'He is number {k}'} for k in '1234']); put(J('translation_uk.json'), [{'id': '4', 'uk': 'чотири'}]); os.makedirs(J('out')); put(J('out', 'b01.json'), [{'id': 1, 'uk': 'один'}])
     pipe('batches', d, '1', '--missing', '--no-memory', '--by', 'claude'); assert [x['id'] for x in get(J('batches', 'b02.json'))] == ['2', '3'], 'перекладене в списку не перекладати знову'
     pipe('merge', d); assert get(J('translation_uk.json')) == {'1': 'один', '4': 'чотири'}, get(J('translation_uk.json'))
