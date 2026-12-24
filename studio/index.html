@@ -1039,11 +1039,12 @@ function edInfo(){const r=ED.info,a=DET&&DET.activity,box=$("edinfo");if(!r||!bo
  if(r.unbuilt)out.push(`<div class="banner blue">${I.info}<span>${r.unbuilt} ${plural(r.unbuilt,"ваша правка ще не в грі: її","ваші правки ще не в грі: їх","ваших правок ще не в грі: їх")} записано в ${esc(r.file)} і ваш журнал правок, лишилося перезібрати мод.</span>${modBtn()}</div>`);
  const ai=aiRunHTML(r.counts&&r.counts.todo);if(ai)out.push(ai);
  const html=out.join("");if(box.innerHTML!==html)box.innerHTML=html;}
+function edMark(k){ED.sel=k;document.querySelectorAll(".er.on").forEach(e=>{e.classList.remove("on");e.setAttribute("aria-selected","false");});const el=document.querySelector(`.er[data-k="${CSS.escape(k)}"]`);if(el){el.classList.add("on");el.setAttribute("aria-selected","true");$("edlist").setAttribute("aria-activedescendant",el.id);}}
 async function edOpen(k,auto){if(!auto&&ED.sel===k&&ED.row)return;
  if(edDirty()){if(!auto)toast("Спершу збережіть (Ctrl+Enter) або скасуйте (Esc) зміни");return;}
- ED.sel=k;document.querySelectorAll(".er.on").forEach(e=>{e.classList.remove("on");e.setAttribute("aria-selected","false");});const el=document.querySelector(`.er[data-k="${CSS.escape(k)}"]`);if(el){el.classList.add("on");el.setAttribute("aria-selected","true");$("edlist").setAttribute("aria-activedescendant",el.id);}
+ edMark(k);
  if(!ED.row)$("edpane").innerHTML=`<div class="muted small" style="padding:16px"><span class="spin"></span></div>`;
- try{const r=await api(`/api/row?id=${encodeURIComponent(CUR)}&k=${encodeURIComponent(k)}`);if(ED.sel!==k||!$("edpane"))return;ED.row=r;ED.base=r.uk;ED.conflict=null;edRenderPane();edRestore();}
+ try{const r=await api(`/api/row?id=${encodeURIComponent(CUR)}&k=${encodeURIComponent(k)}`);if(ED.sel!==k||!$("edpane"))return;if(edDirty())return edMark(ED.row.id);ED.row=r;ED.base=r.uk;ED.conflict=null;edRenderPane();edRestore();}
  catch(e){if(DRAFT&&DRAFT.k===k){DRAFT=null;localStorage.removeItem("draft:"+CUR);}if($("edpane"))$("edpane").innerHTML=`<div class="bad" style="padding:16px">${esc(e.message)}</div>`;}}
 const vis=s=>esc(s).replace(/(\{[^}]*\}|&lt;[^&]*?&gt;|%(?:\d+\$)?[sdifuvx](?![A-Za-zА-Яа-яІіЇїЄєҐґ])|\[\[[^\]]*\]\]|\\n)/g,'<span class="ph">$1</span>').replace(/\n/g,'<span class="nl">↵</span>\n');
 function edRenderPane(){const r=ED.row;

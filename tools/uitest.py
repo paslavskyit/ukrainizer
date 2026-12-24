@@ -143,6 +143,9 @@ def test(pg, d):
     pg.js("rpStale();$('rp-f').value='значення';$('rp-r').value='';rpFind()"); pg.wait('RP.length===1', 'порожній рядок')
     assert pg.js('RP[0].bad.length>0&&!RP[0].on&&$("rp-do").disabled'), 'рядок, що зламається, не позначено'
     pg.js("closeM('m-rep');ED.q='';edOpen('b',true)"); pg.wait("ED.row.id==='b'&&ED.row.history.some(h=>h.old==='Убити усіх')", 'історія')
+    # typing while another row is still being read: the late answer must not take the text away
+    assert pg.js("(async()=>{const k=api;window.api=(p,b)=>k(p,b).then(async r=>{if(p.startsWith('/api/row?')){window.api=k;await new Promise(f=>setTimeout(f,400));}return r;});"
+                 "const late=edOpen('c',true);edPut('Убити усіх');await late;return edDirty()&&ED.sel==='b'&&ED.row.id==='b'&&$('eduk').value==='Убити усіх'&&document.querySelector('.er.on').dataset.k==='b'})()"), 'набране лишається, коли інший рядок довантажився'
     pg.js("edPut('Убити усіх')"); assert pg.js('edDirty()'), 'варіант з історії в полі'
     pg.key('Escape', 27); assert pg.js('!edDirty()'), 'Esc'
 
