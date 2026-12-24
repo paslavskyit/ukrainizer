@@ -13,7 +13,7 @@ gender_out/ (a translator's output must have every line). A claim is claims/<par
 so two people never write the same file. A claim that has seen no change of its output for STALE hours is free again.
 In a shared game a translator (pipeline.py role) takes only translation parts; editing, proofreading and gender are for
 editors and the coordinator.
-WORK = the folder with units.json. Studio reads board() for «Прогрес» → «Завдання».
+WORK = the folder with units.json. Studio reads board() for «Прогрес» → «Частини».
 """
 import glob, os, re, sys, time
 
@@ -28,10 +28,15 @@ STAGES = (  # key, title, input folder, output folder, part names, the stage it 
     ('gender', 'Рід', 'gender', 'gender_out', r'gender\d+', 'proof'),
 )
 TAKE = ('translate', 'review', 'proof', 'gender')  # the model's parts are not taken by people
+CHECKED = ('review', 'proof', 'gender')  # their outputs hold only the lines they corrected
 CLAIMS = 'claims'
 STALE = 12 * 3600
 
 
+def part_rows(work, pid):
+    """The input lines of one part; [] for a name that is not a part."""
+    inp = next((s[2] for s in STAGES if re.fullmatch(s[4], pid)), None)
+    return rows(os.path.join(work, inp, pid + '.json')) if inp else []
 
 
 def rows(p):
@@ -40,9 +45,10 @@ def rows(p):
 
 
 def board(work, now=None):
-    """[{key, title, wait, parts: [{id, stage, lines, words, state, who, by, t, mine}]}] — state: done | taken | partial | free | model.
-    taken = someone's fresh claim (mine says whose); partial = an output without every line and nobody holds it."""
-    now = now or time.time(); me = PL.me()['id']; out = []
+    """[{key, title, wait, parts: [{id, stage, lines, words, state, who, by, t, mine, fixed, at}]}] — state: done | taken | partial | free | model.
+    taken = someone's fresh claim (mine says whose); partial = an output without every line and nobody holds it;
+    fixed = lines corrected: by this part of a check, or in a translation part by all the checks; at = when its output last changed."""
+    now = now or time.time(); me = PL.me()['id']; out = []; ids_of, changed = {}, set()
     for key, title, inp, outp, pat, after in STAGES:
         parts = []
         for f in sorted(glob.glob(os.path.join(work, inp, '*.json')), key=PL.nat):
@@ -52,14 +58,19 @@ def board(work, now=None):
             ids = {str(r.get('id', r.get('key'))) for r in src}
             done_ids = {str(r.get('id')) for r in rows(o) if str(r.get('uk') or '').strip()} if os.path.exists(o) else set()
             done = os.path.exists(o) and (key not in ('translate', 'local') or ids <= done_ids)  # reviewers hand in only what they changed
+            ids_of[pid] = ids
             c = PL.soft(os.path.join(work, CLAIMS, pid + '.json')); t = float(c['t']) if isinstance(c.get('t'), (int, float)) else 0.0
             beat = max(t, os.path.getmtime(o) if os.path.exists(o) else 0)
             held = bool(c.get('who')) and now - beat < STALE
             state = 'done' if done else 'model' if key == 'local' else 'taken' if held else 'partial' if os.path.exists(o) else 'free'
             parts.append({'id': pid, 'stage': key, 'lines': len(src), 'words': sum(len(str(r.get('en') or '').split()) for r in src),
                           'done_lines': len(ids & done_ids), 'state': state, 'who': str(c.get('who') or ''), 'by': str(c.get('by') or c.get('who') or ''),
-                          't': t, 'mine': held and c.get('who') == me, 'stale': bool(c.get('who')) and not held and not done})
+                          't': t, 'mine': held and c.get('who') == me, 'stale': bool(c.get('who')) and not held and not done,
+                          'fixed': len(ids & done_ids) if key in CHECKED else 0, 'at': os.path.getmtime(o) if os.path.exists(o) else 0})
+        if key in CHECKED:  # every output, also the coordinator's own (review9_coord.json) that is nobody's part
+            for f in glob.glob(os.path.join(work, outp, '*.json')): changed |= {str(r.get('id', r.get('key'))) for r in rows(f) if str(r.get('uk') or '').strip()}
         out.append({'key': key, 'title': title, 'parts': parts, 'after': after})
+    for p in (p for s in out if s['key'] not in CHECKED for p in s['parts']): p['fixed'] = len(ids_of[p['id']] & changed)
     for s in out:  # a stage waits while the one before it has unfinished parts (or none yet, when it has no parts itself)
         prev = next((x for x in out if x['key'] == s['after']), None)
         s['wait'] = prev['title'] if prev and not s['parts'] and (not prev['parts'] or any(p['state'] != 'done' for p in prev['parts'])) else ''

@@ -625,6 +625,25 @@ with tempfile.TemporaryDirectory() as w:
     got, _ = TK.take_next(w, 'translate'); assert got == ['b02', 'b04'] and TK.part_map(w)['b04']['mine'], got
     assert [p['id'] for p in TK.mine(w)] == ['b02', 'b04'] and TK.drop(w, ['b03'])[1] and TK.drop(w, ['b02'])[0] == ['b02'], 'віддати можна лише своє'
     assert TK.take(w, ['b03'], force=True)[0] == ['b03'] and S.PL.soft(os.path.join(w, TK.CLAIMS, 'b03.json'))['who'] == me, '--force забирає чуже'
+    # how much of a part the checks corrected; the editor shows the lines of one part, «Перевірка» reads one part again
+    put(os.path.join(w, 'units.json'), [{'key': f'{x}{n}', 'en': 'Two words'} for n in (1, 2) for x in 'kx'])
+    put(os.path.join(w, 'translation_uk.json'), {'k1': 'Два слова', 'x1': 'Одне', 'k2': 'Два', 'x2': 'Одне'}); put(os.path.join(w, 'project.json'), {'title': 'Г'})
+    os.makedirs(os.path.join(w, 'review_out')); put(os.path.join(w, 'review', 'review1.json'), [{'id': k, 'en': 'E'} for k in ('k1', 'x1', 'k2')]); put(os.path.join(w, 'review_out', 'review1.json'), [{'id': 'k1', 'uk': 'Два слова', 'why': ''}])
+    m = TK.part_map(w); assert (m['b01']['fixed'], m['b02']['fixed'], m['review1']['fixed'], m['review1']['state']) == (1, 0, 1, 'done'), m
+    extra = os.path.join(w, 'review_out', 'review9_coord.json'); put(extra, [{'id': 'x2', 'uk': 'Один'}]); assert TK.part_map(w)['b02']['fixed'] == 1, 'правка координатора поза частинами теж рахується'; os.remove(extra)
+    keep_lp = S.load_project; S.load_project = lambda pid: {'dir': w, 'id': 'G', 'title': 'Г'}
+    try:
+        q = lambda **k: [x['id'] for x in S.rows_query('G', **k)['rows']]
+        assert (q(part='b01'), q(part='b01', flt='reviewed'), q(part='review1'), q(part='review', flt='reviewed'), q(part='proof', flt='reviewed'), q(part='../units')) == (['k1', 'x1'], ['k1'], ['k1', 'x1', 'k2'], ['k1'], [], []), 'рядки частини'
+        assert S.review_info(S.load_project('G'), 'b01')['part'] == [2, 4] and S.review_info(S.load_project('G'))['part'] is None, 'ШІ перечитує одну частину'
+    finally: S.load_project = keep_lp
+
+# a project just created: nothing is done yet, the analysis is what comes next
+with tempfile.TemporaryDirectory() as w:
+    put(os.path.join(w, 'project.json'), {'title': 'Г', 'game_path': w}); p_ = {'dir': w, 'id': 'N', 'title': 'Г', 'game_path': w}
+    states = lambda: [x['state'] for x in S.pipeline(p_, S.stats(p_))]
+    assert states() == ['todo'] * 8, states()
+    put(os.path.join(w, 'units.json'), [{'key': 'a', 'en': 'Text'}]); assert states() == ['done'] + ['todo'] * 7, states()
 
 # a shared cloud folder: each file travels only by its author; the coordinator's files are not overwritten by a member
 import share as SH  # noqa: E402
@@ -698,6 +717,18 @@ with tempfile.TemporaryDirectory() as w:
     S.share_leave({'id': 'G_UA'}); sc2 = S.SH.folder(A) or os.path.join(cloud2, 'G_UA-' + uid[:4]); S._picked.add(os.path.normcase(os.path.abspath(sc2)))
     j = S.share_join({'path': sc2}); assert (j['id'], j['attached']) == ('G_UA', True) and S.SH.folder(A) == sc2, ('той самий переклад приєднано, а не скопійовано', j)
     assert any(f.startswith('G_UA_') for f in os.listdir(os.path.join(S.HOME, S.EXPORT_DIR))), 'перед приєднанням — архів колишнього стану'
+    # the cloud folders of this computer: OneDrive and Dropbox say where they are, Google Drive has a disk with a hidden folder of what others opened
+    disk, app, one = (os.path.join(w, x) for x in ('disk', 'appdata', 'one')); gd = os.path.join(disk, '.shortcut-targets-by-id', '1aB', 'Norse_UA')
+    for x in (gd, os.path.join(disk, 'Мій диск', 'Ігри', 'Far_UA'), os.path.join(disk, 'Мій диск', 'Порожня_UA'), os.path.join(app, 'Dropbox'), os.path.join(one, 'Dead_UA-7KQ2')): os.makedirs(x)
+    put(os.path.join(app, 'Dropbox', 'info.json'), {'personal': {'path': one}, 'broken': 1}); put(os.path.join(gd, 'project.json'), {'title': 'NORSE'})
+    for x in (gd, os.path.join(disk, 'Мій диск', 'Ігри', 'Far_UA'), os.path.join(one, 'Dead_UA-7KQ2')): put(os.path.join(x, 'members.json'), {'coordinator': 'o', 'coordinator_name': 'Олена'})
+    env_was = {k: os.environ.get(k) for k in ('LOCALAPPDATA', 'APPDATA', 'OneDrive', 'OneDriveConsumer', 'OneDriveCommercial')}; ld = os.listdrives
+    try:
+        for k in env_was: os.environ.pop(k, None)
+        os.environ['LOCALAPPDATA'] = app; os.listdrives = lambda: [disk]; S._picked.clear(); found = S.share_found()
+        assert [(x['title'], x['coordinator']) for x in found if x['path'].startswith((disk, one))] == [('Dead_UA-7KQ2', 'Олена'), ('Far_UA', 'Олена'), ('NORSE', 'Олена')], found
+        assert os.path.normcase(gd) in S._picked, 'знайдену теку можна приєднати'
+    finally: os.listdrives = ld; [os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v) for k, v in env_was.items()]
     # a backup in a cloud folder and a project made of it again: the same id, a copy next to the original
     bk = os.path.join(w, 'bk'); os.makedirs(bk); S._picked.add(os.path.normcase(os.path.abspath(bk))); S.PL.save(os.path.join(S.PL.APPDATA, 'backup.json'), {'root': bk})
     S.backup_run(); bd = os.path.join(bk, f'G_UA.{uid}')

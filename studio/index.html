@@ -78,14 +78,17 @@ html.still *,html.still *:before,html.still *:after{animation:none!important;tra
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .card h2{margin:0 0 7px;font-size:12.5px;line-height:1.4;color:var(--muted);font-weight:600}
 .big{font-size:22px;font-weight:600;line-height:1.25}.muted{color:var(--muted)}.small{font-size:12px}
-.steps{display:flex;gap:0;margin:0;list-style:none;overflow-x:auto;padding:15px 0 2px}
+.steps{display:flex;gap:0;margin:0;list-style:none;overflow-x:auto;padding:15px 0 3px}
 .step{flex:1;min-width:64px;text-align:center;position:relative;font-size:12px;color:var(--muted);line-height:1.3}
 .step:before{content:"";position:absolute;top:12px;left:calc(-50% + 13px);width:calc(100% - 26px);height:2px;background:var(--line);z-index:0}
 .step:first-child:before{display:none}.step.done:before,.step.active:before{background:var(--green)}
 .dot{position:relative;z-index:1;width:26px;height:26px;border-radius:50%;margin:0 auto 5px;display:flex;align-items:center;justify-content:center;
  background:var(--panel2);border:2px solid var(--line2);font-weight:700;font-size:11px}
 .step.done .dot{background:var(--green);border-color:var(--green);color:var(--on-green)}.step.done{color:var(--text)}
-.step.active{color:var(--text)}
+.step.active{color:var(--text)}.step.next .dot{border-color:var(--blue);color:var(--blue-text)}.step.next .dot .ic{margin:0}.step.next{color:var(--text)}
+button.stepb{display:block;width:100%;height:auto;padding:0 2px 5px;border:0;border-radius:8px;background:none;color:inherit;font-size:12px;line-height:1.3;white-space:normal;text-align:center}button.stepb:hover{background:none;color:var(--text)}button.stepb:focus-visible{outline-offset:-2px}
+button.stepb:hover .dot{box-shadow:0 0 0 4px var(--hover)}button.stepb[aria-expanded=true]{color:var(--text);font-weight:600}button.stepb[aria-expanded=true] .dot{box-shadow:0 0 0 3px var(--blue-line)}.stepb .sub{display:block;font-weight:400}
+.stp{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;margin:6px 0 4px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.stp .t{flex:1 1 320px;min-width:0}.stp .banner{flex:1 1 100%;margin:0}
 .bar{height:6px;background:var(--track);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--blue);border-radius:4px}
 .bar i.full{background:var(--green)}
 .bar i.near{background:var(--orange)}.bar i.over{background:var(--red)}
@@ -230,12 +233,15 @@ button.mini{height:24px;font-size:12px;padding:0 7px}
 .tkrow{padding:9px 0;border-top:1px solid var(--line)}.tkrow:first-of-type{border-top:none;padding-top:2px}
 .tkh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}.tkh button{margin-left:auto}
 .tkparts{display:flex;flex-wrap:wrap;gap:5px}
-button.tk{height:24px;min-width:0;padding:0 8px;font-size:12px;border-radius:6px;background:var(--panel2);border:1px solid var(--line2);color:var(--text2);font-variant-numeric:tabular-nums}
-button.tk.done{background:var(--green-bg);border-color:transparent;color:var(--green-text)}
-button.tk.taken{background:var(--blue-bg);border-color:var(--blue-line);color:var(--blue-text)}
-button.tk.taken.mine{background:var(--blue);border-color:var(--blue);color:var(--text)}
-button.tk.partial{background:var(--amber-bg);border-color:var(--amber-line);color:var(--amber-text)}
-button.tk.model{background:transparent;border-style:dashed;color:var(--muted)}
+button.tk{height:auto;min-width:58px;padding:3px 6px;display:flex;flex-direction:column;gap:0;align-items:center;font-size:12px;line-height:1.35;border-radius:6px;background:var(--panel2);border:1px solid var(--line2);color:var(--text2);font-variant-numeric:tabular-nums}
+button.tk span{font-size:11px;color:var(--text2)}button.tk[aria-expanded=true]{outline:2px solid var(--blue);outline-offset:1px}
+.tk.done{border-color:transparent;color:var(--text);background:color-mix(in srgb,var(--orange) var(--q,0%),var(--panel2))}
+.tk.q1{--q:16%}.tk.q2{--q:30%}.tk.q3{--q:46%}button.tk:is(.q2,.q3) span{color:var(--text)}
+.tk.taken{background:var(--blue-bg);border-color:var(--blue-line);color:var(--blue-text)}
+.tk.taken.mine{background:var(--brand);border-color:var(--brand);color:#fff}button.tk.taken.mine span{color:#fff}
+.tk.partial{background:var(--amber-bg);border-color:var(--amber-line);color:var(--amber-text)}
+.tk.model{background:transparent;border-style:dashed;color:var(--muted)}
+.tkd{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}.tkd p{margin:3px 0 0}.tkd .rowflex{margin-top:8px}
 .tklegend{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}.tklegend span{display:inline-flex;align-items:center;gap:5px}.tklegend i{width:10px;height:10px;border-radius:3px;display:inline-block;border:1px solid var(--line2)}
 tr.grp{cursor:pointer}tr.grp:hover td{background:var(--hover)}
 aside{display:flex;flex-direction:column}#side{flex:1 0 auto}
@@ -306,15 +312,13 @@ button.imgbtn{display:block;width:100%;height:auto;padding:0;border:0;background
 #imp-list .check{padding:5px 0}#imp-list{max-height:200px;overflow:auto}
 </style></head><body>
 <div class="wrap"><aside aria-label="Проєкти"><div class="side-top"><button class="primary" onclick="openNew()" title="Новий проєкт"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span class="wide">Новий проєкт</span></button><button class="ghost iconly sidehide" onclick="sideToggle()" title="Згорнути панель проєктів (Ctrl+B)" aria-label="Згорнути панель проєктів"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14M16 9.5L13.5 12l2.5 2.5"/></svg></button><button class="ghost iconly sideshow" onclick="sideToggle()" title="Розгорнути панель проєктів (Ctrl+B)" aria-label="Розгорнути панель проєктів"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14M13.5 9.5L16 12l-2.5 2.5"/></svg></button></div><div id="side"></div><div id="aistat" class="aistat"></div><div id="appver" class="appver"></div></aside><main id="main"><div class="empty"><div class="spin"></div></div></main></div>
-
 <div class="modal" id="m-new" role="dialog" aria-modal="true" aria-labelledby="m-new-h"><div class="dlg"><div class="hd"><h2 id="m-new-h">Новий проєкт</h2><input id="g-q" aria-label="Пошук гри" placeholder="Пошук гри…" oninput="renderGames()" style="width:240px"><button class="ghost iconly" onclick="closeM('m-new')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-<div class="bd"><div id="games" class="games"></div></div>
+<div class="bd"><div id="g-found"></div><div id="games" class="games"></div></div>
 <div class="ft small" style="justify-content:flex-start;flex-wrap:wrap;gap:8px"><label for="g-mode">Перекладає</label><select id="g-mode" onchange="newTr()"><option value="claude">Агент</option><option value="mixed">Агент + модель</option><option value="local">Модель</option></select>
 <span id="g-provw" class="rowflex" style="gap:8px"><label for="g-prov">модель від</label><select id="g-prov" onchange="newTr()"></select></span><span style="margin-left:auto;display:flex;gap:4px;flex-wrap:wrap"><button class="ghost" onclick="closeM('m-new');openImport()">Отримали проєкт чи готовий переклад?</button><button class="ghost" onclick="shareJoin(this)">Приєднатися до спільного…</button><button class="ghost" onclick="backupRestore(this)">Відновити з резервної копії…</button></span><span id="g-hint" class="muted" style="flex-basis:100%;min-height:3.1em;line-height:1.55"></span></div>
 <div class="ft"><span class="muted small" id="g-sel" style="margin-right:auto;overflow-wrap:anywhere"></span><button onclick="pickFolder(this)">Гри немає в списку? Обрати теку…</button></div>
 <div class="ft newg"><label class="small">Назва гри<input id="g-title" maxlength="120" autocomplete="off" oninput="newTitle()"></label><label class="small">Тека проєкту (латиницею)<input id="g-name" autocomplete="off" oninput="NAMED=true"></label>
 <span id="g-cov" class="rowflex" style="gap:8px"></span><button class="primary" id="g-create" onclick="createProject()" disabled>Створити</button></div></div></div>
-
 <div class="modal" id="m-text" role="dialog" aria-modal="true" aria-labelledby="t-title"><div class="dlg"><div class="hd"><h2 id="t-title"></h2><button onclick="copy(T_RAW)"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>Скопіювати</button><button class="ghost iconly" onclick="closeM('m-text')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="bd"><div id="t-body"></div></div></div></div>
 <div class="modal" id="m-prop" role="dialog" aria-modal="true" aria-labelledby="m-prop-h"><div class="dlg" style="width:min(520px,94vw)"><div class="hd"><h2 id="m-prop-h">Запропонувати термін</h2><button class="ghost iconly" onclick="closeM('m-prop')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -323,7 +327,6 @@ button.imgbtn{display:block;width:100%;height:auto;padding:0;border:0;background
 <div class="modal" id="m-gltext" role="dialog" aria-modal="true" aria-labelledby="m-gltext-h"><div class="dlg" style="width:min(980px,96vw)"><div class="hd"><h2 id="m-gltext-h"></h2><button class="ghost iconly" onclick="closeM('m-gltext')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="bd"><textarea id="gl-text" aria-label="Текст файлу" spellcheck="false" style="width:100%;height:min(62vh,640px);font-family:Consolas,monospace;font-size:13px"></textarea></div>
 <div class="ft"><span class="small muted" style="margin-right:auto" id="gl-note"></span><button onclick="closeM('m-gltext')">Скасувати</button><button class="primary" onclick="txtSave(this)">Зберегти</button></div></div></div>
-<div class="modal" id="m-task" role="dialog" aria-modal="true" aria-labelledby="m-task-h"><div class="dlg" style="width:min(480px,94vw)"><div class="hd"><h2 id="m-task-h"></h2><button class="ghost iconly" onclick="closeM('m-task')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="bd" id="tk-body"></div><div class="ft" id="tk-ft"></div></div></div>
 <div class="modal" id="m-close" role="dialog" aria-modal="true" aria-labelledby="m-close-h"><div class="dlg" style="width:min(460px,94vw)"><div class="hd"><h2 id="m-close-h">Закрити ЇҐЄ Studio?</h2></div><div class="bd" id="c-body"></div><div class="ft"><button id="c-stay" onclick="closeM('m-close')">Залишитися</button><button class="danger" onclick="studioClose()">Закрити Studio</button></div></div></div>
 <div class="modal" id="m-imp" role="dialog" aria-modal="true" aria-labelledby="m-imp-h"><div class="dlg" style="width:min(660px,94vw)"><div class="hd"><h2 id="m-imp-h">Готовий переклад або проєкт</h2><button class="ghost iconly" onclick="closeM('m-imp')" title="Закрити" aria-label="Закрити"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="bd"><p style="margin:0 0 6px"><b>Проєкт Studio</b> від іншого перекладача (архів <span style="font-family:Consolas,monospace">…_UA_дата.zip</span>) відкриється як новий проєкт, і ви продовжите роботу своїм ШІ.</p>
@@ -389,10 +392,41 @@ function pillHTML(p){const a=ACT[p.id];
  if(a&&a.live)return `<span class="pill work"><span class="pulse"></span>${esc(a.label||"У роботі")}${a.total?` ${a.done}/${a.total}`:""}</span>`;
  if(a&&a.stage&&a.total&&a.done<a.total)return `<span class="pill new">Пауза · ${esc(a.label)} ${a.done}/${a.total}</span>`;
  return `<span class="pill ${p.status.startsWith("Реліз")?"rel":p.status==="Новий"?"new":""}">${esc(p.status)}</span>`;}
-function stepsHTML(pl){return `<ol class="steps" aria-label="Етапи проєкту">${pl.map((s,i)=>{
-  const sub=s.total?`${s.done}/${s.total}`:s.state==="active"?"зараз":s.state==="partial"?"призупинено":s.pct&&s.pct<.999?pct(s.pct):"";
-  const ic=s.state==="done"?I.check:s.state==="active"?(s.total?Math.round(100*s.done/s.total)+"%":"…"):s.state==="partial"?I.pause:i+1;
-  return `<li class="step ${s.state}" ${s.state==="active"?'aria-current="step"':""}><div class="dot" aria-hidden="true">${ic}</div>${esc(s.name)}${s.state==="done"?'<span class="vh"> — готово</span>':""}<div class="sub">${esc(sub)}</div></li>`;}).join("")}</ol>`;}
+/* the stages: each is a button that opens a panel right below — what is there, one main action, the page about it. A click on a stage never starts the AI: that costs, so it is a button of its own */
+let STP=null;  // the open stage
+const SESS_OF={recon:"analysis",test_mod:"analysis",glossary:"translate",translate:"translate",edit:"review",proof:"review",gender:"review",release:"release"},TK_OF={edit:"review",proof:"proof",gender:"gender"};
+function stpNext(pl){const i=pl.findIndex(s=>s.state!=="done");return i>=0&&!pl.slice(i).some(s=>s.state==="done")?pl[i].key:null;}  // a stage skipped long ago (a later one is done) is not what comes next
+function stepsHTML(pl){const nx=stpNext(pl);return `<ol class="steps" aria-label="Етапи проєкту. Стрілки — перехід між ними" onkeydown="stpKey(event)">${pl.map((s,i)=>{const go=s.key===nx&&s.state==="todo";
+  const sub=s.total?`${s.done}/${s.total}`:s.state==="active"?"зараз":s.state==="partial"?"призупинено":s.pct&&s.pct<.999?pct(s.pct):go?"почати":"";
+  const ic=s.state==="done"?I.check:s.state==="active"?(s.total?Math.round(100*s.done/s.total)+"%":"…"):s.state==="partial"?I.pause:go?I.play:i+1;
+  return `<li class="step ${s.state}${go?" next":""}" ${s.state==="active"?'aria-current="step"':""}><button class="stepb" data-k="${s.key}" aria-expanded="${STP===s.key}" aria-controls="stp" onclick="stpOpen('${s.key}')"><span class="dot" aria-hidden="true">${ic}</span>${esc(s.name)}${s.state==="done"?'<span class="vh"> — готово</span>':""}<span class="sub">${esc(sub)}</span></button></li>`;}).join("")}</ol>${stpHTML(pl)}`;}
+function stpDraw(){keep($("stepsbox"),stepsHTML(DET.pipeline));}
+function stpOpen(k){STP=STP===k?null:k;stpDraw();if(STP&&DET.source_words)trPrices();}
+function stpKey(e){const bs=[...document.querySelectorAll(".stepb")],i=bs.indexOf(document.activeElement),d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(d&&bs[i+d]){e.preventDefault();bs[i+d].focus();}}
+function stpClose(){const b=document.querySelector(".stepb[aria-expanded=true]");if(!b)return false;STP=null;b.focus();stpDraw();return true;}
+/* what the session of this stage costs: the same forecast as in «Витрати», only its stages that are not done yet */
+function stpCost(k,pl){const v=TRP&&TRP.k===trKey()&&TRP.v,x=v&&v[DET.local.mode];if(!x||!x.stages)return"";const sum=pl.filter(s=>SESS_OF[s.key]===SESS_OF[k]&&s.state!=="done").reduce((a,s)=>a+(x.stages[s.key]||0),0);
+ return sum?`<span class="small muted" title="Прогноз, як у «Витратах»: ${esc(agentCost())}">≈ $${Math.round(sum)||"1"}</span>`:"";}
+function stpStart(k,pl){const d=DET,id=SESS_OF[k],b=(js,t)=>`<button class="primary" onclick="${js}">${I.term}${t}</button>`;
+ if(!stgIdle())return `<span class="small muted">ШІ зараз працює</span><button onclick="setTab('claude')">${I.term}До ШІ</button>`;
+ if(d.received)return b("claudeTask(DET.received)","Спершу перевірити отриманий проєкт");
+ if(d.role==="translator"&&k!=="translate")return `<span class="small muted">Цей етап роблять редактори або координатор</span>`;
+ return stpCost(k,pl)+(d.next&&d.next.stage===id?b("clNext(this)",`Почати сесію «${esc(d.next.name)}»`):d.stage&&d.stage.step&&d.stage.stage===id?b("stgGo(this)","Продовжити етап"):b(`claudeTask(DET.starts.${id}.prompt)`,`Почати сесію «${esc(d.starts[id].name)}»`));}
+function stpHTML(pl){const i=pl.findIndex(s=>s.key===STP),s=pl[i];if(!s||!DET)return"";const d=DET,st=d.stats,k=s.key,m=d.mod||{},ov=d.overview&&!d.overview.error?d.overview:{},todo=(ov.counts||{}).todo||0;
+ const done=s.state==="done",before=s.state==="todo"&&pl.slice(0,i).find(x=>x.state!=="done"),later=pl.slice(i+1).some(x=>x.state==="done"),b=(js,t,cls="")=>`<button class="${cls}" onclick="${js}">${t}</button>`;
+ let t="",go="",page="";const fixed=TK_OF[k]&&st.stages[k],asks=askedTerms(d).length;
+ if(k==="recon"){t=d.source_words?`Тексти гри знайдено: ${fmt(d.source_words)} ${plural(d.source_words,"слово","слова","слів")}.`:"Готово.";page=["overview","Огляд"];}
+ else if(k==="test_mod"){t="Гра показує український текст із нашого мода.";page=["overview","Огляд"];if(m.can&&m.test)go=b("modGo('test',this)",I.eye+"Зібрати тестовий мод");}
+ else if(k==="glossary"){t=`Термінів: ${fmt(ov.terms||0)}, персонажів: ${fmt(ov.chars||0)}.`;page=["gloss","Глосарій"];if(asks)go=b("glOpen('glossary')",`${I.book}ШІ питає про терміни: ${asks}`,"primary");}
+ else if(k==="translate"){t=`Перекладено ${fmt(st.tr_lines)} з ${fmt(st.lines)} рядків.`;page=["strings","Прогрес"];if(todo&&ov.editable)go=b("edGoFilter('todo')",I.edit+"Показати неперекладені");}
+ else if(k==="release"){const pk=d.release.packages[0];t=pk?`Останній реліз — v${esc(pk.version||"?")}.`:"Релізу ще немає.";page=["release","Реліз"];if(ov.editable)go=modBtn("");}
+ else{t=fixed!=null?`Виправлено ${revText(fixed)}${st.lines?` (${Math.round(100*fixed/st.lines)} %)`:""}.`:"Готово.";page=["strings","Прогрес"];if(fixed)go=b(`edPart('${TK_OF[k]}','reviewed')`,I.eye+"Показати виправлені");}
+ if(before){t=`Чекає, поки закінчиться «${esc(before.name)}».`;go="";}
+ else if(!done){const n=s.total?` Готово частин: ${s.done} з ${s.total}.`:"";
+  t=s.state==="active"?`Триває зараз.${n}`:s.state==="partial"?`Призупинено.${n}`:later?"Цього етапу не було, або його файлів немає в проєкті.":k==="release"&&ov.editable?t:"Можна починати.";
+  const run=k==="translate"&&todo&&ov.editable&&stgIdle()&&!(d.next&&d.next.stage==="translate")?aiRunHTML(todo):"";
+  go+=run||(k==="glossary"&&asks?"":stpStart(k,pl));}
+ return `<div class="stp" id="stp" role="group" aria-label="${esc(s.name)}"><div class="t"><b>${esc(s.name)}.</b> ${t}</div>${page[0]===TAB&&!TK_OF[k]&&k!=="translate"?"":b(TK_OF[k]||k==="translate"?`tkShow('${TK_OF[k]||k}')`:`setTab('${page[0]}')`,`${page[1]} →`,"ghost")}${go}</div>`;}
 const whenAt=t=>{const d=new Date(t*1000),h=d.toLocaleTimeString("uk-UA",{hour:"2-digit",minute:"2-digit"}),n=Math.round((new Date(d).setHours(0,0,0,0)-new Date().setHours(0,0,0,0))/864e5);return (n===0?"сьогодні":n===1?"завтра":d.toLocaleDateString("uk-UA",{day:"numeric",month:"long"}))+" о "+h;};
 const fullHTML=a=>a&&a.full&&(a.chat||TAB==="claude")?`<div class="banner warn">${I.warn}<span>Ліміт підписки Claude вичерпано. Відновиться ${whenAt(a.full)}. Тоді напишіть ШІ «продовжуй»: сесія пам'ятає, де зупинилася.</span><button onclick="agOpen()" title="Працювати далі через ключ Anthropic API">Агент…</button></div>`:"";
 const liveHTML=a=>fullHTML(a)+modHTML()+workHTML(a);
@@ -454,7 +488,7 @@ function focusMode(on){if(on===FOCUS||on&&(!CUR||!DET))return;FOCUS=on;document.
 document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement)focusMode(false);});  // Esc in Edge
 function focusAi(){const b=$("focusai");if(!b)return;const a=DET&&DET.activity||{},w=a.claude&&a.claude.state==="waiting",h=TAB==="claude"?"":w?`<button onclick="setTab('claude')">${esc(a.claude.text)}</button>`:a.live?`<span class="spin"></span> ШІ працює${a.total?`: ${a.done} з ${a.total}`:""}`:"";
  if(b._h!==h){b._h=h;b.innerHTML=h;}}
-function renderLive(){if(!DET)return;focusAi();askBox();stgDraw();const l=$("livebox"),s=$("stepsbox"),c=$("cltab");keep(l,liveHTML(DET.activity));if(s)s.innerHTML=stepsHTML(DET.pipeline);
+function renderLive(){if(!DET)return;focusAi();askBox();stgDraw();const l=$("livebox"),s=$("stepsbox"),c=$("cltab");keep(l,liveHTML(DET.activity));keep(s,stepsHTML(DET.pipeline));
  if(c){const n=clTabHTML();if(c.dataset.sig!==/data-sig="([^"]*)"/.exec(n)[1]){const f=document.activeElement===c;c.outerHTML=n;if(f)$("cltab").focus();}}  // only when the state changed: keeps hover and the glow animation
  winTitle();}
 /* window title (StudioShell shows it in its title bar and on the taskbar): game first, then its stage and progress.
@@ -520,7 +554,7 @@ async function loadProjects(keep,only){PROJECTS=await apiSure("/api/projects");r
 function renderSide(){$("side").innerHTML=PROJECTS.map(p=>`<div class="pcard ${p.id===CUR?"on":""}" role="button" tabindex="0" title="${esc(p.title)}" ${p.id===CUR?'aria-current="true"':""} onclick="select('${p.id}')">
  ${gameThumb(p.img,p.title)}<div><div class="pname">${esc(p.title)}</div>
  <div class="pmeta">${esc(shortEng(p.engine))}${p.twins&&p.twins.length?` · <span title="Той самий переклад, що й ${esc(p.twins.join(", "))}: копія з тим самим ідентифікатором">копія</span>`:""}</div>${pillHTML(p).replace('<span class="pill','<span id="pill-'+p.id+'" class="pill')}</div></div>`).join("");}
-const gameNew=()=>{ED=edNew();GL.data={};GL.edit=GL.dictEdit=null;};  // another game: nothing of the last one stays in the editor and the glossary
+const gameNew=()=>{ED=edNew();STP=TKP=null;TKO={};GL.data={};GL.edit=GL.dictEdit=null;};  // another game: nothing of the last one stays in the editor and the glossary
 async function select(id){if(CUR!==id&&tabHeld())return;
  if(CUR!==id)termDetach();
  const same=CUR===id;if(!same)gameNew();CUR=id;LAST_SIG="";try{localStorage.lastProject=id;}catch(e){}document.querySelectorAll(".pcard").forEach(c=>{const on=c.getAttribute("onclick")===`select('${id}')`;c.classList.toggle("on",on);if(on)c.setAttribute("aria-current","true");else c.removeAttribute("aria-current");});
@@ -697,25 +731,26 @@ async function rpDo(btn){const undo=RPUNDO.length>0,items=undo?RPUNDO:RP.filter(
 /* ---------------------------------------------------------------- «Перевірка»: what looks wrong in the whole translation */
 let CK=null,CKK="";  // CK: last answer of /api/quality, CKK: the kind shown
 async function renderCheck(kind){const id=CUR;if(!CK||CK.id!==id){CK=null;$("page").innerHTML=`<div class="card"><span class="spin"></span> Перевіряю весь переклад…</div>`;}else ckDraw();
- try{const r=await api("/api/quality?id="+encodeURIComponent(id));if(CUR!==id||TAB!=="check")return;CK={...r,id};if(kind)CKK=kind;ckDraw();revWatch();}
+ try{const r=await api(`/api/quality?id=${encodeURIComponent(id)}&part=${rvPart()}`);if(CUR!==id||TAB!=="check")return;CK={...r,id};if(kind)CKK=kind;ckDraw();revWatch();}
  catch(e){if(CUR===id&&TAB==="check")$("page").innerHTML=`<div class="banner warn">${I.warn}<span>${esc(e.message)}</span></div>`;}}
 const revText=n=>`${fmt(n)} ${plural(n,"рядок","рядки","рядків")}`;
 /* Claude as a proofreader: started by the user, who sees the price first; watches itself while it runs */
-let REVT=null,RVS="all",RVN="200";
+let REVT=null,RVS="all",RVN="200",RVP=null;  // RVP {id, part}: the part chosen in «Прогрес»
+const rvPart=()=>RVP&&RVP.id===CUR?RVP.part:"";
 function revHTML(){const a=CK.ai;if(!a)return"";const r=a.run,usd=x=>"$"+(x<1?x.toFixed(2):x.toFixed(1));
  if(r&&r.on)return `<div class="card" id="rev" style="margin-bottom:12px"><div class="rowflex"><span class="spin"></span><span>ШІ читає переклад: ${fmt(r.done)} з ${fmt(r.total)} · зауважень: ${fmt(r.found)} · ≈ ${usd(r.usd)}</span><button class="ghost" style="margin-left:auto" ${r.stop?"disabled":""} onclick="revDo('stop',this)">${I.pause}${r.stop?"Закінчую розпочате…":"Зупинити"}</button></div>${bar(r.total?r.done/r.total:0)}</div>`;
- if(RVS==="local"&&!a.local[0])RVS="all";const[n,w]=a[RVS],lim=+RVN||n,m=Math.min(lim,n),cost=n?a.usd*w*m/n:0;
- const last=r?`<div class="small ${r.error||r.failed?"warn":"muted"}" style="margin-top:6px">${r.error?esc(r.error):`Прочитано ${revText(r.done)}, зауважень: ${fmt(r.found)}, ≈ ${usd(r.usd)}.${r.failed?` Не вдалося прочитати ${revText(r.failed)} — запустіть ще раз.`:""}`}</div>`:"";
+ const pt=a.part&&rvPart()&&tkFind(rvPart()),pn=pt?`${DET.tasks.find(s=>s.key===pt.stage).title}, частина ${tkNum(pt)}`:"",read=pt&&!a.part[0];if(RVS==="part"&&(!pt||read)){RVS="all";RVN="200";}if(RVS==="local"&&!a.local[0])RVS="all";const[n,w]=a[RVS],lim=+RVN||n,m=Math.min(lim,n),cost=n?a.usd*w*m/n:0;
+ const last=(read?`<div class="small muted" style="margin-top:6px">«${esc(pn)}»: ШІ вже прочитав усі її рядки в теперішньому вигляді.</div>`:"")+(r?`<div class="small ${r.error||r.failed?"warn":"muted"}" style="margin-top:6px">${r.error?esc(r.error):`Прочитано ${revText(r.done)}, зауважень: ${fmt(r.found)}, ≈ ${usd(r.usd)}.${r.failed?` Не вдалося прочитати ${revText(r.failed)} — запустіть ще раз.`:""}`}</div>`:"");
  if(!n)return `<div class="card" id="rev" style="margin-bottom:12px"><span class="ok">${ST("check")} ШІ прочитав увесь переклад у його теперішньому вигляді.</span>${last}</div>`;
  const op=(v,c,t)=>`<option value="${v}" ${v===c?"selected":""}>${t}</option>`;
  return `<div class="card" id="rev" style="margin-bottom:12px"><div class="rowflex"><b style="font-weight:600">Прочитати з ШІ</b>
-  <select aria-label="Які рядки" onchange="RVS=this.value;ckDraw()">${op("all",RVS,`Усе, чого ще не читав (${fmt(a.all[0])})`)}${a.local[0]?op("local",RVS,`Лише після локальної моделі (${fmt(a.local[0])})`):""}</select>
+  <select aria-label="Які рядки" onchange="RVS=this.value;ckDraw()">${op("all",RVS,`Усе, чого ще не читав (${fmt(a.all[0])})`)}${pt&&!read?op("part",RVS,`${esc(pn)} (${fmt(a.part[0])})`):""}${a.local[0]?op("local",RVS,`Лише після локальної моделі (${fmt(a.local[0])})`):""}</select>
   <select aria-label="Скільки" onchange="RVN=this.value;ckDraw()">${op("200",RVN,"перші 200")}${op("1000",RVN,"перші 1000")}${op("0",RVN,"усі")}</select>
   <button class="primary" onclick="revDo('start',this)">${I.search}Почати · ≈ ${usd(cost)}</button></div>
   <div class="small muted" style="margin-top:6px">ШІ звіряє переклад з оригіналом і глосарієм: зміст, відмінки й рід, русизми, терміни. Сам нічого не змінює. Ціна: ${agentCost()}.</div>${last}</div>`;}
-async function revDo(what,btn){const id=CUR;try{const a=await busy(btn,()=>api("/api/review/"+what,{id,scope:RVS,limit:+RVN}));if(CK&&CK.id===id)CK.ai=a;}catch(e){toast(e.message);return;}if(TAB==="check"&&CUR===id){if(what==="start"&&!(CK.ai.run&&CK.ai.run.on))return renderCheck("ai");ckDraw();}revWatch();}
+async function revDo(what,btn){const id=CUR;try{const a=await busy(btn,()=>api("/api/review/"+what,{id,scope:RVS==="part"?rvPart():RVS,limit:+RVN}));if(CK&&CK.id===id)CK.ai=a;}catch(e){toast(e.message);return;}if(TAB==="check"&&CUR===id){if(what==="start"&&!(CK.ai.run&&CK.ai.run.on))return renderCheck("ai");ckDraw();}revWatch();}
 function revWatch(){clearTimeout(REVT);if(!CK||!CK.ai||!CK.ai.run||!CK.ai.run.on)return;const id=CK.id;
- REVT=setTimeout(async()=>{let a;try{a=await api("/api/review?id="+encodeURIComponent(id));}catch(e){return revWatch();}if(!CK||CK.id!==id)return;CK.ai=a;
+ REVT=setTimeout(async()=>{let a;try{a=await api(`/api/review?id=${encodeURIComponent(id)}&part=${rvPart()}`);}catch(e){return revWatch();}if(!CK||CK.id!==id)return;CK.ai=a;
   if(TAB==="check"&&CUR===id){if(a.run&&a.run.on){const b=$("rev");if(b)b.outerHTML=revHTML();}else renderCheck("ai");}revWatch();},2500);}
 async function ckFix(i,btn){const x=CK.items[i];try{await busy(btn,()=>api("/api/save",{id:CK.id,k:x.key,uk:x.fix,base:x.base}));}catch(e){toast(e.message);return;}
  x.ok=true;CK.kinds.find(k=>k.key===x.kind).count--;toast("Виправлено");if(TAB!=="check")return;const m=$("main"),y=m.scrollTop;ckDraw();m.scrollTop=y;}
@@ -739,12 +774,12 @@ function ckDraw(){const K=CK.kinds;if(!K.some(k=>k.key===CKK)||CKK==="ai"&&!K.fi
  ${!tot&&CK.dict?`<div class="banner">${I.check}<span>Усе переглянуто, нових зауважень немає.</span></div>`:""}${CKK==="spell"&&!CK.dict?`<div class="banner warn">${I.warn}<span>Словник недоступний — ${FIX()}.</span></div>`:""}
  <div class="card"><div class="muted small" style="margin-bottom:8px">${L.length&&CKK!=="ai"?`<button class="ghost mini" style="float:right" onclick="ckClaude(this)" title="ШІ перечитає лише ці рядки й запропонує, що справді варто виправити">${I.term}Розібрати з ШІ</button>`:""}${CKH[CKK]}${hid?` Залишено як є: ${fmt(hid)} <button class="rowlink" style="text-decoration:underline" onclick="ckBack()">повернути</button>.`:""}${n>L.length?` Показано перші ${fmt(L.length)} з ${fmt(n)}.`:""}</div>
   ${L.length?`<table>${L.map(row).join("")}</table>`:n?"":`<span class="ok">${ST("check")} Тут усе гаразд</span>`}</div>`;}
-function ckOpen(i,k){const x=CK.items[i],r=k&&x.forms?x.forms.flatMap(f=>f.places).find(p=>p.id===k):k?{id:k}:x.rows[0];ED.g="";ED.f="all";ED.q=k&&!x.forms?k:x.kind==="spell"||x.kind==="rus"?x.label:x.kind==="same"?r.en:r.id;ED.sel=r.id;TAB="editor";renderMain(true);}
+function ckOpen(i,k){const x=CK.items[i],r=k&&x.forms?x.forms.flatMap(f=>f.places).find(p=>p.id===k):k?{id:k}:x.rows[0];ED.p="";ED.g="";ED.f="all";ED.q=k&&!x.forms?k:x.kind==="spell"||x.kind==="rus"?x.label:x.kind==="same"?r.en:r.id;ED.sel=r.id;TAB="editor";renderMain(true);}
 async function ckOk(i,btn){const x=CK.items[i];try{await busy(btn,()=>api("/api/quality/ok",{id:CK.id,kind:x.kind,key:x.key,sum:x.sum}));}catch(e){toast(e.message);return;}
  x.ok=true;CK.kinds.find(k=>k.key===x.kind).count--;if(TAB!=="check")return;const m=$("main"),y=m.scrollTop;ckDraw();m.scrollTop=y;}
 async function ckClaude(btn){const id=CK.id;try{const r=await busy(btn,()=>api("/api/quality/claude",{id,kind:CKK}));claudeTask(r.prompt,id);}catch(e){toast(e.message);}}
 async function ckBack(){try{for(const x of CK.items.filter(x=>x.ok&&x.kind===CKK))await api("/api/quality/ok",{id:CK.id,kind:x.kind,key:x.key,on:false});}catch(e){toast(e.message);}renderCheck();}
-function edGoFilter(f){ED.g="";ED.q="";ED.f=f;ED.sel=null;TAB="editor";renderMain(true);}
+function edGoFilter(f){ED.p="";ED.g="";ED.q="";ED.f=f;ED.sel=null;TAB="editor";renderMain(true);}
 /* the task «translate all that is still untranslated» for the agent: a new session with this request (claudeTask) */
 function todoPrompt(n){const p=DET.project,l=DET.local||{};
  return `Використай скіл ukrainizer для гри «${p.title}» (проєкт ${p.dir}): у перекладі лишилося ${n?fmt(n)+" ":""}рядків без українського тексту. Переклади їх усі: частини лише з відсутніх рядків (pipeline.py batches … --missing), помічники-перекладачі за глосарієм, потім merge і перевірки (QA, словник, русизми).`
@@ -757,7 +792,7 @@ let sTimer;function renderStrings(){const st=DET.stats,stg=st.stages,trp=st.word
  const sline=(name,n,k)=>{const s=stp(k),part=s.total?` ${s.done}/${s.total} частин`:"";
   if(s.state==="active")return `<div class="check"><span class="spin"></span><span class="lbl">${name}<span class="note" style="color:var(--yellow)">триває зараз${part}</span></span></div>`;
   if(s.state==="partial")return `<div class="check"><span class="warn">${ST("pause")}</span><span class="lbl">${name}<span class="note warn">призупинено${part}</span></span></div>`;
-  return `<div class="check"><span class="${n===null?"muted":"ok"}">${ST(n===null?"ring":"check")}</span><span class="lbl">${name}<span class="note">${n===null?"ще не було":"змінено "+fmt(n)+" рядків"+(st.lines?" ("+Math.round(100*n/st.lines)+"%)":"")}</span></span></div>`;};
+  return `<div class="check"><span class="${n===null?"muted":"ok"}">${ST(n===null?"ring":"check")}</span><span class="lbl">${name}<span class="note">${n===null?"ще не було":"змінено "+revText(n)+(st.lines?" ("+Math.round(100*n/st.lines)+"%)":"")}</span></span></div>`;};
  const todo=((DET.overview&&!DET.overview.error&&DET.overview.counts)||{}).todo;
  setPage(`${aiRunHTML(todo)}<div class="grid" style="margin-bottom:14px">
   <div class="card"><h2>Рядків</h2><div class="big">${fmt(st.lines)}</div><div class="muted small">з текстом для перекладу</div></div>
@@ -878,37 +913,52 @@ async function dictToGloss(i,b){const x=GL.dict.rows[i],id=CUR;
   const body=t?{op:"add",line:t.line,base:g.text.split("\n")[t.line],cells:[x.en,x.uk[0],"зі словника ігрових термінів"]}:{op:"new",cells:[x.en,x.uk[0],"зі словника ігрових термінів"]};
   const r=await busy(b,()=>api("/api/glossary/set",{id,kind:"glossary",...body}));if(CUR===id)GL.data.glossary=r;toast(`«${x.en}» додано в глосарій${sec?` (розділ «${sec.title}»)`:""}`);}catch(e){toast(e.message);}}
 
-/* «Завдання»: every part of every stage — done, someone's, free. Parts you take are yours: your agent does only them,
-   the rest stays for the others (skill/scripts/tasks.py, claims/<part>.json) */
+/* «Частини»: every part of every stage. A finished part shows how much of it the checks corrected — a map of the weak places;
+   one that is not done is somebody's or free (skill/scripts/tasks.py, claims/<part>.json). A finished stage is folded to one line */
 const TKS={done:"готово",taken:"у роботі",partial:"почато й покинуто — вільна",free:"вільна",model:"перекладає модель (картка в «Огляді»)"};
+let TKO={},TKP=null,TKSORT="game";  // stages unfolded or folded by hand; the part whose details are open; the order of finished parts
 const tkFind=id=>(DET.tasks||[]).flatMap(s=>s.parts).find(p=>p.id===id);
-const tkTitle=p=>`${fmt(p.lines)} ${plural(p.lines,"рядок","рядки","рядків")} · ${fmt(p.words)} ${plural(p.words,"слово","слова","слів")} · `+(p.state==="taken"?(p.mine?"у роботі у вас":`у роботі: ${p.by}`):TKS[p.state])+(p.stale?` (брав(-ла) ${p.by})`:"");
-function tasksCard(){const b=DET.tasks;if(!b||!b.some(s=>s.parts.length))return"";
+const tkNum=p=>p.id.replace(/^\D+0*(?=\d)/,""),tkShare=p=>p.lines?p.fixed/p.lines:0,tkCheck=p=>!!{review:1,proof:1,gender:1}[p.stage];
+const tkRead=()=>(DET.tasks||[]).some(s=>s.parts.some(p=>tkCheck(p)&&p.state==="done"));  // the checks have begun: a translation part has something to show
+const tkFixed=p=>p.state==="done"&&(tkCheck(p)||tkRead())?`виправлено${tkCheck(p)?"":" на перевірках"} ${revText(p.fixed)} (${Math.round(100*tkShare(p))} %)`:"";
+const tkTitle=p=>`${revText(p.lines)} · ${fmt(p.words)} ${plural(p.words,"слово","слова","слів")} · `+(p.state==="taken"?(p.mine?"у роботі у вас":`у роботі: ${p.by}`):TKS[p.state])+(p.stale?` (брав(-ла) ${p.by})`:"")+(tkFixed(p)?` · ${tkFixed(p)}`:"");
+const tkTeam=()=>!!DET.share||(DET.tasks||[]).some(s=>s.parts.some(p=>p.state==="taken"&&!p.mine));  // someone else works on this game
+function tkCell(p,js,open){const sh=tkShare(p),done=p.state==="done",q=done&&tkFixed(p)?sh<.03?0:sh<.08?1:sh<.15?2:3:0;
+ const n=done?tkCheck(p)?fmt(p.fixed):tkRead()?Math.round(100*sh)+" %":"✓":tkCheck(p)?"—":Math.round(p.lines?100*p.done_lines/p.lines:0)+" %";
+ return `<button class="tk ${p.state} q${q}${p.mine&&!done?" mine":""}" ${open==null?"":`aria-expanded="${open}"`} onclick="${js}('${p.id}')" title="${esc(tkTitle(p))}" aria-label="${esc(`Частина ${tkNum(p)}: ${tkTitle(p)}`)}"><b>${tkNum(p)}</b><span>${n}</span></button>`;}
+function tasksCard(){const b=DET.tasks;if(!b||!b.some(s=>s.parts.length))return"";const team=tkTeam();let cells=false,rated=false;
  const w1=b.find(s=>!s.parts.length&&s.wait);  // only the nearest stage that waits: the ones after it wait for it anyway
- const rows=b.filter(s=>s.parts.length||s===w1).map(s=>{const n=k=>s.parts.filter(p=>p.state===k).length,free=n("free")+n("partial"),mine=s.parts.filter(p=>p.mine&&p.state!=="done").length;
-  if(!s.parts.length)return `<div class="tkrow"><div class="tkh"><b>${s.title}</b><span class="muted small">чекає, поки закінчиться «${esc(s.wait)}»</span></div></div>`;
-  const forMe=DET.role!=="translator"||s.key==="translate";
-  const go=s.key!=="local"&&forMe&&(free||mine)?`<button class="ghost mini" onclick="tkDo({next:'${s.key}',ai:true},this)">${I.term}${free?"Взяти вільні й зробити з ШІ":"Продовжити мої з ШІ"}</button>`:"";
-  return `<div class="tkrow"><div class="tkh"><b>${s.title}</b><span class="muted small">готово ${n("done")} з ${s.parts.length}${n("taken")?` · у роботі ${n("taken")}${mine?`, з них ваших ${mine}`:""}`:""}${free?` · вільних ${free}`:""}</span>${go}</div>
-   <div class="tkparts">${s.parts.map(p=>`<button class="tk ${p.state}${p.mine?" mine":""}" onclick="tkOpen('${p.id}',this)" title="${esc(tkTitle(p))}" aria-label="${esc(p.id+": "+tkTitle(p))}">${esc(p.id)}</button>`).join("")}</div></div>`;}).join("");
- const lg=[["done","готово"],["taken mine","ваша"],["taken","у роботі в іншого"],["free","вільна"],["partial","почата й покинута"]];
- return `<div class="card" id="tkcard" style="margin-bottom:14px"><h2>Завдання</h2><div class="small muted" style="margin:-4px 0 10px">Частини кожного етапу. Візьміть частини собі — ваш ШІ робитиме лише їх, а решту можуть узяти інші люди, що перекладають цю гру. Ви тут — ${esc(DET.me||"")}.</div>${rows}
-  <div class="tklegend small muted">${lg.map(([c,t])=>`<span><i class="tk ${c}" style="background:var(${c==="done"?"--green-bg":c==="taken mine"?"--blue":c==="taken"?"--blue-bg":c==="partial"?"--amber-bg":"--panel2"})"></i>${t}</span>`).join("")}</div></div>`;}
-function tkOpen(id,el){const p=tkFind(id);if(!p)return;
- $("m-task-h").textContent=`Частина ${p.id}`;
- $("tk-body").innerHTML=`<p style="margin:0 0 8px">${esc(tkTitle(p))}</p>`+(p.state==="partial"||p.state==="taken"&&p.done_lines?`<p class="muted small" style="margin:0 0 8px">Уже готово рядків: ${fmt(p.done_lines)} з ${fmt(p.lines)}.</p>`:"")
-  +(p.state==="taken"&&!p.mine?`<p class="small warn" style="margin:0">Забирайте її, лише якщо домовилися з ${esc(p.by)}: інакше ви зробите ту саму роботу двічі.</p>`:"")
-  +(p.mine?`<p class="muted small" style="margin:0">Частина ваша: інші її не візьмуть, поки вона змінюється. Без змін ${TK_STALE} годин вона знову стане вільною.</p>`:"");
- const b=(t,js,cls="ghost")=>`<button class="${cls}" onclick="${js}">${t}</button>`,q=`'${p.id}'`;let f="";
- if(p.state==="done"||p.state==="model")f=b("Закрити","closeM('m-task')");
- else if(p.mine)f=b("Віддати назад",`tkDo({parts:[${q}],drop:true},this)`)+b(I.term+"Зробити з ШІ",`tkDo({parts:[${q}],ai:true},this)`,"primary");
- else if(DET.role==="translator"&&p.stage!=="translate"){f=b("Закрити","closeM('m-task')");$("tk-body").innerHTML+=`<p class="small muted" style="margin:0">Редактуру, коректуру й рід роблять редактори. Ви в цій грі перекладач.</p>`;}
- else if(p.state==="taken")f=b("Скасувати","closeM('m-task')")+b("Забрати собі",`tkDo({parts:[${q}],force:true},this)`,"danger");
- else f=b("Взяти собі",`tkDo({parts:[${q}]},this)`)+b(I.term+"Взяти й зробити з ШІ",`tkDo({parts:[${q}],ai:true},this)`,"primary");
- $("tk-ft").innerHTML=f;openM("m-task",$("tk-ft").querySelector("button:last-child"));}
+ const rows=b.filter(s=>s.parts.length||s===w1).map(s=>{const n=k=>s.parts.filter(p=>p.state===k).length,free=n("free")+n("partial"),mine=s.parts.filter(p=>p.mine&&p.state!=="done").length,all=s.parts.length;
+  if(!all)return `<div class="tkrow"><div class="tkh"><b>${s.title}</b><span class="muted small">чекає, поки закінчиться «${esc(s.wait)}»</span></div></div>`;
+  const ready=n("done")===all,open=TKO[s.key]??!ready,forMe=DET.role!=="translator"||s.key==="translate",fx=s.parts.reduce((a,p)=>a+p.fixed,0),shown=open&&s.parts.find(p=>p.id===TKP);
+  if(open){cells=true;rated=rated||s.parts.some(p=>tkFixed(p));}
+  const go=s.key!=="local"&&forMe&&(free||mine)?`<button class="ghost mini" onclick="tkDo({next:'${s.key}',ai:true},this)">${I.term}${!free?"Продовжити мої з ШІ":team?"Взяти вільні й зробити з ШІ":"Зробити решту з ШІ"}</button>`:"";
+  const sum=ready?`${all} ${plural(all,"частина","частини","частин")}${s.parts.some(p=>tkFixed(p))?` · виправлено${{translate:1,local:1}[s.key]?" на перевірках":""} ${revText(fx)}`:""}`:`готово ${n("done")} з ${all}${n("taken")?` · у роботі ${n("taken")}${mine&&team?`, з них ваших ${mine}`:""}`:""}${free?` · ${team?"вільних":"лишилося"} ${free}`:""}`;
+  const ps=TKSORT==="fix"?[...s.parts].sort((x,y)=>tkShare(y)-tkShare(x)):s.parts;
+  return `<div class="tkrow"><div class="tkh"><b>${s.title}</b><span class="muted small">${sum}</span><span style="margin-left:auto"></span>${go}<button class="ghost mini" aria-expanded="${open}" aria-label="${open?"Згорнути":"Показати"}: ${esc(s.title)}" onclick="tkFold('${s.key}',${!open})">${open?"Згорнути":"Показати"}</button></div>
+   ${open?`<div class="tkparts">${ps.map(p=>tkCell(p,"tkOpen",p.id===TKP)).join("")}</div>${shown?tkMore(shown,team):""}`:""}</div>`;}).join("");
+ const lg=(rated?[["done q0","до 3 % рядків виправлено"],["done q1","3–8 %"],["done q2","8–15 %"],["done q3","понад 15 %"]]:[]).concat(team?[["taken mine","ваша"],["taken","у роботі в іншого"],["free","вільна"],["partial","почата й покинута"]]:[]);
+ return `<div class="card" id="tkcard" style="margin-bottom:14px"><div class="rowflex" style="margin-bottom:8px"><h2 style="margin:0;margin-right:auto">Частини</h2>${rated?`<div class="seg" role="group" aria-label="Порядок частин">${[["game","Як у грі"],["fix","Спершу найбільше правок"]].map(([k,t])=>`<button class="${TKSORT===k?"on":""}" aria-pressed="${TKSORT===k}" onclick="TKSORT='${k}';renderStrings()">${t}</button>`).join("")}</div>`:""}</div>
+  ${team?`<div class="small muted" style="margin:6px 0 10px">Візьміть частини собі — ваш ШІ робитиме лише їх, а решту можуть узяти інші люди, що перекладають цю гру. Ви тут — ${esc(DET.me||"")}.</div>`:""}${rows}
+  ${cells&&lg.length?`<div class="tklegend small muted">${lg.map(([c,t])=>`<span><i class="tk ${c}"></i>${t}</span>`).join("")}</div>`:""}</div>`;}
+function tkMore(p,team){const s=(DET.tasks||[]).find(x=>x.key===p.stage),q=`'${p.id}'`,done=p.state==="done",b=(t,js,cls="")=>`<button class="${cls}" onclick="${js}">${t}</button>`,ed=DET.overview&&DET.overview.editable;let f="",note="";
+ if(ed||DET.overview&&DET.overview.draft)f+=b(I.edit+"Відкрити в редакторі",`edPart(${q},'all')`);
+ if(done){if(p.fixed)f+=b(`${I.eye}Показати виправлені: ${fmt(p.fixed)}`,`edPart(${q},'reviewed')`);if(ed)f+=b(I.search+"Перечитати з ШІ…",`tkReread(${q})`,"ghost");}
+ else if(p.state==="model")note="Її перекладає модель: запуск і хід — у картці «ШІ-перекладач» в «Огляді».";
+ else if(DET.role==="translator"&&tkCheck(p))note="Редактуру, коректуру й рід роблять редактори. Ви в цій грі перекладач.";
+ else if(p.mine){if(team)note=`Частина ваша: інші її не візьмуть, поки вона змінюється. Без змін ${TK_STALE} годин вона знову стане вільною.`;f+=b(I.term+"Зробити з ШІ",`tkDo({parts:[${q}],ai:true},this)`,"primary")+(team?b("Віддати назад",`tkDo({parts:[${q}],drop:true},this)`,"ghost"):"");}
+ else if(p.state==="taken"){note=`Забирайте її, лише якщо домовилися з ${p.by}: інакше ви зробите ту саму роботу двічі.`;f+=b("Забрати собі",`tkDo({parts:[${q}],force:true},this)`,"danger");}
+ else f+=b(I.term+(team?"Взяти й зробити з ШІ":"Зробити з ШІ"),`tkDo({parts:[${q}],ai:true},this)`,"primary")+(team?b("Взяти собі",`tkDo({parts:[${q}]},this)`):"");
+ const at=[done?`готово ${new Date(p.at*1000).toLocaleDateString("uk-UA",{day:"numeric",month:"long",year:"numeric"})}`:"",done&&team&&p.by?`зробив(-ла) ${p.by}`:"",!done&&p.done_lines&&!tkCheck(p)?`уже перекладено ${fmt(p.done_lines)} з ${fmt(p.lines)}`:""].filter(Boolean).join(" · ");
+ return `<div class="tkd" id="tkd" role="group" aria-label="Частина ${tkNum(p)}"><b>${esc(s.title)}, частина ${tkNum(p)}</b><p>${esc(tkTitle(p))}</p>${at?`<p class="small muted">${esc(at)}</p>`:""}${note?`<p class="small ${p.state==="taken"&&!p.mine?"warn":"muted"}">${esc(note)}</p>`:""}${f?`<div class="rowflex">${f}</div>`:""}</div>`;}
+function tkOpen(id){TKP=TKP===id?null:id;renderStrings();}
+function tkFold(k,on){TKO[k]=on;renderStrings();}
+function tkShow(k,id){if(TAB!=="strings"&&tabHeld())return;TKO[k]=true;if(id)TKP=id;if(TAB==="strings")renderStrings();else setTab("strings");const e=$(id?"tkd":"tkcard");if(e)e.scrollIntoView({block:"center"});}
+const tkGo=id=>{const p=tkFind(id);if(p)tkShow(p.stage,id);};  // from the talk with the AI
+function tkReread(id){RVP={id:CUR,part:id};RVS="part";RVN="0";CK=null;setTab("check");}  // «Перевірка» shows the price first
 const TK_STALE=12;
 async function tkDo(body,btn){const id=CUR;if(btn)btn.disabled=true;
- try{const r=await api("/api/tasks",{id,...body});if(CUR===id)DET.tasks=r.tasks;closeM("m-task");if(TAB==="strings")renderStrings();
+ try{const r=await api("/api/tasks",{id,...body});if(CUR===id)DET.tasks=r.tasks;if(TAB==="strings")renderStrings();
   const bad=Object.entries(r.bad||{});if(bad.length)toast("Не взято: "+bad.map(([k,v])=>`${k} — ${v}`).join("; "));
   else if(!r.prompt)toast(body.drop?"Частину віддано":`Ваші частини: ${r.got.join(", ")}`);
   if(r.prompt)claudeTask(r.prompt,id);}
@@ -916,7 +966,7 @@ async function tkDo(body,btn){const id=CUR;if(btn)btn.disabled=true;
 
 /* ---------------------------------------------------------------- string editor (Crowdin-like) */
 const FL=[["all","Усі"],["todo","Неперекладені"],["done","Перекладені"],["warn","З попередженнями"],["reviewed","Змінені на перевірках"],["overrides","Ручні виправлення"],["mine","Мої правки"],["imp","Змінені після імпорту"],["clash","Різні правки людей"],["sugg","Чекають рішення"]];
-const edNew=()=>({q:"",f:"all",g:"",rows:[],total:0,off:0,loading:false,sel:null,row:null,base:"",info:null,chkT:null,conflict:null,seq:0});
+const edNew=()=>({q:"",f:"all",g:"",p:"",rows:[],total:0,off:0,loading:false,sel:null,row:null,base:"",info:null,chkT:null,conflict:null,seq:0});
 let ED=edNew();
 /* A textarea turns every \r\n into \n, so its .value never equals a line stored with \r\n. edVal() is the text
  with the line's own line breaks back (the original's, if the translation has none): compare and save only this. */
@@ -925,20 +975,22 @@ function edVal(){const t=$("eduk").value,nl=ED.base.match(NL)||(ED.row.en||"").m
  return t.replace(/\n/g,()=>nl[i++]||nl[0]||"\n");}
 const edDirty=()=>!!($("eduk")&&ED.row&&ED.row.editable&&edVal()!==ED.base);
 function plural(n,one,few,many){const a=n%10,b=n%100;return a===1&&b!==11?one:a>=2&&a<=4&&(b<12||b>14)?few:many;}
-function edGo(g){if(TAB==="editor"&&edDirty())return toast("Спершу збережіть або скасуйте зміни");ED.g=g;ED.f="all";ED.q="";ED.sel=null;TAB="editor";renderMain(true);}
+function edGo(g){if(TAB==="editor"&&edDirty())return toast("Спершу збережіть або скасуйте зміни");ED=edNew();ED.g=g;TAB="editor";renderMain(true);}
+function edPart(p,f){if(tabHeld())return;ED=edNew();ED.p=p;ED.f=f;TAB="editor";renderMain(true);}  // p: a part (b07) or a whole check (review)
+const edPartName=()=>{const p=tkFind(ED.p),s=(DET.tasks||[]).find(x=>x.key===(p?p.stage:ED.p));return p?`${s.title}, частина ${tkNum(p)}`:s?s.title:ED.p;};
 function renderEditor(){
  $("page").innerHTML=`<div class="ed">
   <div class="edbar"><div class="srch"><input id="edq" aria-label="Пошук рядків" placeholder="Пошук англійською, українською або за ключем…" autocomplete="off" spellcheck="false" value="${esc(ED.q)}" oninput="edQ()" onkeydown="edQKey(event)">
    <button class="ghost iconly srbtn" title="Шукати" onmousedown="event.preventDefault()" onclick="$('edq').focus();edSearch()">${I.search}</button></div>
    <select id="edf" aria-label="Які рядки показати" onchange="ED.f=this.value;ED.q=$('edq').value;edLoad(true,ED.sel)"></select><select id="edg" aria-label="Розділ гри" onchange="ED.g=this.value;ED.q=$('edq').value;edLoad(true,ED.sel)" style="max-width:240px"></select>
-   <span class="muted small" id="edcount"></span><button class="ghost" style="margin-left:auto" onclick="rpOpen()" title="Знайти й замінити в усьому перекладі (Ctrl+H)">${I.edit}Замінити…</button></div>
+   ${ED.p?`<button class="ghost" id="edp" style="border-color:var(--blue-line);background:var(--blue-bg);color:var(--blue-text)" title="Показати рядки всієї гри" onclick="ED.p='';ED.f='all';this.remove();edLoad(true,ED.sel)">${esc(edPartName())}<span style="margin-left:6px;display:inline-flex">${I.x.replace('class="ic"','class="ic" style="margin:0"')}</span></button>`:""}<span class="muted small" id="edcount"></span><button class="ghost" style="margin-left:auto" onclick="rpOpen()" title="Знайти й замінити в усьому перекладі (Ctrl+H)">${I.edit}Замінити…</button></div>
   <div id="edinfo"></div>
   <div class="edbody" id="edbody"><div class="edlist" id="edlist" role="listbox" aria-label="Рядки: стрілки — вибір, Enter — до перекладу" tabindex="0" onkeydown="edListKey(event)" onscroll="edScroll(this)"></div><div class="edpane" id="edpane"><div class="empty muted">Оберіть рядок зліва</div></div></div></div>`;
  DRAFT=edDraft();if(DRAFT){ED.sel=DRAFT.k;ED.q="";$("edq").value="";}
  edLoad(true,ED.sel);}
 async function edLoad(reset,keep,quiet){if(!reset&&(ED.loading||ED.rows.length>=ED.total))return;const seq=++ED.seq;ED.loading=true;
  if(reset){ED.off=0;if(!quiet)$("edlist").innerHTML=`<div class="muted small" style="padding:12px"><span class="spin"></span> Завантажую рядки…</div>`;}
- try{const r=await api(`/api/rows?id=${encodeURIComponent(CUR)}&q=${encodeURIComponent(ED.q)}&f=${ED.f}&g=${encodeURIComponent(ED.g)}&o=${reset?0:ED.rows.length}&n=100`);
+ try{const r=await api(`/api/rows?id=${encodeURIComponent(CUR)}&q=${encodeURIComponent(ED.q)}&f=${ED.f}&g=${encodeURIComponent(ED.g)}&p=${encodeURIComponent(ED.p)}&o=${reset?0:ED.rows.length}&n=100`);
   if(seq!==ED.seq||TAB!=="editor"||!$("edlist"))return;
   ED.total=r.total;ED.info=r;ED.rows=reset?r.rows:ED.rows.concat(r.rows);
   $("edf").innerHTML=FL.filter(([k])=>(k!=="imp"||r.imported)&&(k!=="clash"||r.counts.clash||ED.f==="clash")&&(k!=="sugg"||r.counts.sugg||ED.f==="sugg")).map(([k,t])=>`<option value="${k}" ${ED.f===k?"selected":""}>${t} (${fmt(r.counts[k])})</option>`).join("");
@@ -1315,12 +1367,17 @@ async function backupRestore(b){toast("Оберіть теку проєкту в
 
 /* «Спільна робота»: the project in a shared cloud folder; Studio syncs it every minute (skill/scripts/share.py) */
 function shareCard(){const sh=DET&&DET.share;
- if(!sh)return `<h2>Спільна робота</h2><div class="rowflex"><span class="small muted" style="flex:1">Перекладайте гру разом. Проєкт ляже у спільну теку Google Drive, OneDrive чи Dropbox, і Studio щохвилини надсилатиме туди ваші зміни й забиратиме чужі. Ви будете координатором: аналіз, глосарій, поділ на частини, збірка й реліз — ваші, а інші беруть частини в «Прогрес» → «Завдання». Відкрийте цю теку людям у своїй хмарі — і вони приєднаються через «Новий проєкт».</span><button class="ghost" onclick="shareCreate(this)">${I.folder}Зробити спільним…</button></div>`;
+ if(!sh)return `<h2>Спільна робота</h2><div class="rowflex"><span class="small muted" style="flex:1">Перекладайте гру разом. Проєкт ляже у спільну теку Google Drive, OneDrive чи Dropbox, і Studio щохвилини надсилатиме туди ваші зміни й забиратиме чужі. Ви будете координатором: аналіз, глосарій, поділ на частини, збірка й реліз — ваші, а інші беруть частини в «Прогрес» → «Частини». Далі Studio підкаже, як запросити людей.</span><button class="ghost" onclick="shareCreate(this)">${I.folder}Зробити спільним…</button></div>`;
  const list=(k,t,cls="")=>sh[k].length?`<div class="small ${cls}" style="margin-top:6px">${t} (${sh[k].length}): <span class="muted">${esc(sh[k].slice(0,8).join(", "))}${sh[k].length>8?" …":""}</span></div>`:"";
  const when=sh.t?`синхронізовано ${ago(Date.now()/1000-sh.t)} тому`+(sh.pulled.length||sh.pushed.length?` · отримано ${sh.pulled.length}, надіслано ${sh.pushed.length}`:" · без змін"):"ще не синхронізовано";
  return `${cardHead("Спільна робота",`<button class="ghost" onclick="shareSync(this)">${I.refresh}Синхронізувати зараз</button>`)}
   <div class="small" style="overflow-wrap:anywhere">Спільна тека: <span class="muted">${esc(sh.path)}</span></div>
   <div class="small" style="margin-top:4px">Координатор: <b>${esc(sh.coord?"ви":sh.coordinator)}</b>${sh.coord?"":` · ваша роль: <b>${esc(sh.role_name)}</b>`} · учасники: ${esc(sh.members.join(", ")||sh.me)}</div>
+  ${sh.coord?`<details style="margin-top:10px" ${sh.others.length?"":"open"}><summary>Запросити людину</summary><ol class="small" style="margin:8px 0;padding-left:20px;line-height:1.7">
+    <li>Відкрийте їй цю теку у своїй хмарі з правом редагувати й скопіюйте посилання. <button class="ghost mini" onclick="openDir('share',this)">${I.folder}Показати теку</button></li>
+    <li><label for="sh-link">Вставте посилання:</label> <input id="sh-link" type="url" placeholder="https://…" autocomplete="off" spellcheck="false" style="width:min(340px,100%)"></li>
+    <li><button onclick="copy(inviteText($('sh-link').value.trim()))">${I.copy}Скопіювати запрошення</button> і надішліть його людині.</li></ol>
+   <div class="small muted">Новий учасник — перекладач. Роль зможете змінити тут, коли людина приєднається. У теці лежить текст гри, тож відкривайте її лише тим, кому довіряєте.</div></details>`:""}
   ${sh.coord&&sh.others.length?`<div style="margin-top:10px"><div class="ep-lbl">Ролі</div>${sh.others.map(o=>`<div class="rowflex small" style="margin-top:4px"><label for="rl-${esc(o.id)}" style="flex:1">${esc(o.name)}</label><select id="rl-${esc(o.id)}" onchange="shareRole(${esc(JSON.stringify(o.id))},this)"><option value="translator" ${o.role==="translator"?"selected":""}>Перекладач</option><option value="editor" ${o.role==="editor"?"selected":""}>Редактор</option></select></div>`).join("")}
    <div class="small muted" style="margin-top:6px">Перекладач бере частини перекладу, а його правки в «Редакторі» стають пропозиціями. Редактор бере будь-які частини, править одразу й приймає пропозиції. Глосарій, поділ на частини й реліз — ваші.</div></div>`:""}
   <div class="small muted" style="margin-top:4px">${when}. Studio синхронізує сама щохвилини, поки відкрита.</div>
@@ -1333,15 +1390,31 @@ function shareCard(){const sh=DET&&DET.share;
   ${list("errors","Не вдалося синхронізувати","warn")}
   ${sh.coord&&sh.others.length?`<div class="rowflex" style="margin-top:10px"><label class="small" for="sh-to" style="flex:1">Передати координацію: глосарій, частини, збірка й реліз перейдуть цій людині</label><select id="sh-to">${sh.others.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join("")}</select><button class="ghost" onclick="shareHand(this)">Передати</button></div>`:""}
   <div class="rowflex" style="margin-top:10px"><span class="small muted" style="flex:1">Відключення лише зупиняє синхронізацію на цьому комп'ютері: файли лишаються і тут, і в спільній теці.</span><button class="ghost" onclick="shareLeave(this)">Відключити</button></div>`;}
+const inviteText=link=>`Запрошую перекладати разом українською гру «${DET.project.title}».
+
+1. Відкрийте теку проєкту в хмарі: ${link||"(посилання на теку)"}
+   Google Drive: додайте ярлик на неї до «Мого диска». OneDrive: «Додати ярлик до моїх файлів». Dropbox: «Додати до Dropbox».
+2. На комп'ютері має працювати програма цієї хмари (Google Drive, OneDrive чи Dropbox), щоб тека з'явилася на диску.
+3. Відкрийте ${APP}, впишіть своє ім'я в налаштуваннях (шестерня внизу ліворуч).
+4. Натисніть «Новий проєкт»: угорі буде «${DET.project.title}» і кнопка «Приєднатися».
+   Якщо її немає, зачекайте, поки тека завантажиться, або оберіть її самі: «Приєднатися до спільного…» → ${DET.share.path.split(/[\\/]/).pop()}.
+
+Далі: «Прогрес» → «Частини» → візьміть вільну частину. Оригінальний текст гри нікому не передавайте.`;
 async function shareCreate(b){toast("Оберіть теку у своїй хмарі — проєкт стане її підтекою");
  try{const r=await busy(b,()=>api("/api/share/pick",{title:"Куди покласти спільний проєкт (Google Drive, OneDrive, Dropbox…)"}));if(!r.path)return;
-  DET.share=await busy(b,()=>api("/api/share/create",{id:CUR,path:r.path}));$("sharecard").innerHTML=shareCard();toast("Проєкт спільний. Відкрийте теку людям у своїй хмарі");}
+  DET.share=await busy(b,()=>api("/api/share/create",{id:CUR,path:r.path}));$("sharecard").innerHTML=shareCard();toast("Проєкт спільний. Тепер запросіть людей");}
  catch(e){toast(e.message);}}
 async function shareSync(b){try{DET.share=await busy(b,()=>api("/api/share/sync",{id:CUR}));if($("sharecard"))$("sharecard").innerHTML=shareCard();}catch(e){toast(e.message);}}
 async function shareLeave(b){try{await busy(b,()=>api("/api/share/leave",{id:CUR}));DET.share=null;$("sharecard").innerHTML=shareCard();toast("Синхронізацію вимкнено");}catch(e){toast(e.message);}}
 async function shareJoin(b){toast("Оберіть теку гри, яку вам відкрили у хмарі, — наприклад «Norse_UA»");
  try{const r=await busy(b,()=>api("/api/share/pick",{title:"Тека спільного проєкту (наприклад, Norse_UA у Google Drive)"}));if(!r.path)return;
-  const j=await busy(b,()=>api("/api/share/join",{path:r.path}));closeM("m-new");await loadProjects();select(j.id);toast(j.same?`Учасник «${j.same}» тут уже є. Якщо це не ви, змініть своє ім'я в налаштуваннях Studio`:j.attached?"Цей переклад у вас уже був — його приєднано до спільної теки, а архів колишнього стану лежить у теці exports":j.game?"Приєдналися. Спершу ШІ перегляне проєкт — кнопка в «Огляді»":"Приєдналися. Гру на цьому комп'ютері не знайдено — ШІ спитає, де вона");}
+  await shareJoinAt(r.path,b);}catch(e){toast(e.message);}}
+/* shared projects Studio itself found in the cloud folders of this computer: one click instead of looking for the folder */
+let FOUND=[];
+async function foundLoad(){FOUND=[];$("g-found").innerHTML="";try{FOUND=await api("/api/share/found");}catch(e){}
+ $("g-found").innerHTML=FOUND.map((x,i)=>`<div class="banner blue">${I.info}<span style="flex:1"><b>${esc(x.title)}</b> — спільний переклад у вашій хмарі${x.coordinator?`. Координатор: ${esc(x.coordinator)}`:""}, учасників: ${x.members}</span><button class="primary" onclick="shareJoinAt(FOUND[${i}].path,this)">Приєднатися</button></div>`).join("");}
+async function shareJoinAt(path,b){
+ try{const j=await busy(b,()=>api("/api/share/join",{path}));closeM("m-new");await loadProjects();select(j.id);toast(j.same?`Учасник «${j.same}» тут уже є. Якщо це не ви, змініть своє ім'я в налаштуваннях Studio`:j.attached?"Цей переклад у вас уже був — його приєднано до спільної теки, а архів колишнього стану лежить у теці exports":j.game?"Приєдналися. Спершу ШІ перегляне проєкт — кнопка в «Огляді»":"Приєдналися. Гру на цьому комп'ютері не знайдено — ШІ спитає, де вона");}
  catch(e){toast(e.message);}}
 /* glossary proposals: a member suggests a term, the coordinator accepts it into glossary.md (its own table) or leaves it */
 function propList(d){const ps=(d.proposals||[]).filter(x=>x.state==="open"&&!x.ai),coord=!d.share||d.share.coord;if(!ps.length)return"";
@@ -1391,9 +1464,10 @@ function trSet(){const box=$("trset"),l=DET&&DET.local;if(!box)return;
  trPrices();}
 /* a small price tag beside each choice: the forecast of the whole project, as in «Витрати» (asked once per provider and model) */
 let TRP=null;
-async function trPrices(){const id=CUR,l=DET&&DET.local;if(!l)return;const k=id+"|"+l.provider+"|"+l.model;
+const trKey=()=>{const l=DET&&DET.local;return l&&CUR+"|"+l.provider+"|"+l.model;};
+async function trPrices(){const id=CUR,k=trKey();if(!k)return;
  if(!TRP||TRP.k!==k){TRP={k,v:undefined};trChips();try{TRP.v=await api("/api/mode_prices?id="+encodeURIComponent(id));}catch(e){TRP.v=false;}if(TRP.k!==k)return;}
- trChips();}
+ trChips();if(STP&&id===CUR&&$("stepsbox"))stpDraw();}
 function trChips(){const v=TRP&&TRP.v,tip="Прогноз усього проєкту, як у «Витратах»: агент (аналіз, глосарій, редактура, збірка) за цінами API ("+agentCost()+"); після «+» — час відеокарти або гроші провайдера.";
  document.querySelectorAll("#trset .trchip").forEach(c=>{const x=v&&v[c.dataset.mode];
   c.textContent=v===undefined?"…":v===false?"":v===null?"ціна — після аналізу":!x||x.usd==null?"":"≈ $"+Math.round(x.usd)+(x.gpu?" + "+x.gpu:x.other!=null?" + "+usd(x.other):"");
@@ -1550,7 +1624,7 @@ function diffHL(a,b){/* highlight the changed middle part (expanded to whole wor
  const w=(s,c)=>esc(s.slice(0,i))+(s.length-j>i?`<span class="${c}">${esc(s.slice(i,s.length-j))}</span>`:"")+esc(s.slice(s.length-j));
  return[w(a,"dold"),w(b,"dnew")];}
 async function hfGo(btn,major){const id=CUR;try{const r=await busy(btn,()=>api("/api/hotfix",{id,major:!!major}));claudeTask(r.prompt,id);}catch(e){toast(e.message);}}
-function edGoKey(k){ED.q=k;ED.f="all";ED.g="";ED.sel=k;TAB="editor";renderMain(true);}
+function edGoKey(k){ED.p="";ED.q=k;ED.f="all";ED.g="";ED.sel=k;TAB="editor";renderMain(true);}
 async function viewText(f,label,btn){const r=await busy(btn,()=>api(`/api/text?id=${encodeURIComponent(CUR)}&file=${f}`));$("t-title").textContent=label;setText(r.text);openM("m-text");}
 function big(p){$("img-box").innerHTML=`<img src="${img(p)}" alt="Обкладинка">`;openM("m-img");}
 async function trashProject(btn){const t=DET.project.title;
@@ -1589,7 +1663,7 @@ function newTr(){const m=$("g-mode").value,sel=$("g-prov"),ps=PROV?PROV.provider
  $("g-hint").textContent=m==="claude"?"Найкраща якість. Змінити можна будь-коли у вкладці «Налаштування».":p.ready?"Змінити можна будь-коли у вкладці «Налаштування».":`${cap(p.why||"немає ключа")}: після створення відкриються налаштування Studio, щоб його додати.`;}
 let NAMED=false,COV=null;  // the project folder was named by hand; the chosen picture {path,name}
 async function openNew(){pickGame(null);$("g-mode").value="claude";newTr();provLoad().then(newTr);openM("m-new",$("g-q"));
- $("games").innerHTML=`<span class="spin"></span>`;GAMES=await api("/api/games");renderGames();$("g-q").focus();}
+ foundLoad();$("games").innerHTML=`<span class="spin"></span>`;GAMES=await api("/api/games");renderGames();$("g-q").focus();}
 function renderGames(){const q=$("g-q").value.toLowerCase();
  $("games").innerHTML=GAMES.filter(g=>g.title.toLowerCase().includes(q)).map((g,i)=>`<div class="game ${SEL===g?"on":""}" role="button" tabindex="0" onclick="pickGame(GAMES[${GAMES.indexOf(g)}])">
   ${g.img?`<img src="${img(g.img)}" alt="" loading="lazy" decoding="async">`:`<div class="ph">${esc(g.title.slice(0,2).toUpperCase())}</div>`}${g.has_project?'<span class="has">є проєкт</span>':""}
@@ -1625,6 +1699,7 @@ document.addEventListener("keydown",e=>{const modal=document.querySelector(".mod
   if((e.ctrlKey||e.metaKey)&&e.code==="KeyS"){e.preventDefault();edSave(false,false);return;}
   if(e.altKey&&(e.key==="ArrowDown"||e.key==="ArrowUp")){e.preventDefault();edStep(e.key==="ArrowDown"?1:-1);return;}
   if(e.key==="Escape"&&edDirty()){e.preventDefault();edCancel();return;}}
+ if(e.key==="Escape"&&!modal&&e.target.closest&&e.target.closest(".stepsbox")&&stpClose())return;
  if(e.key==="Escape")document.querySelectorAll(".modal.on:not([inert])").forEach(m=>closeM(m.id));});
 document.addEventListener("contextmenu",e=>{if(!e.target.closest("input,textarea")&&!String(getSelection()))e.preventDefault();});
 let CLOSING=false;  // the user already confirmed in Studio's own dialog
@@ -1746,7 +1821,7 @@ function stgDraw(){const b=$("ch-stage");if(!b||!DET||!CL)return;const s=DET.sta
  const li=s.steps.map((t,k)=>{const n=k+1,now=n===s.step,done=n<s.step;return `<li class="${now?"now":done?"done":""} ${now?"":"stx"}" ${now?'aria-current="step"':""}><i>${done?I.check:n}</i><span>${esc(t)}${done?'<span class="sr">, готово</span>':""}${now&&(s.note||a.note)?`<span class="small muted">${esc(s.note||a.note)}</span>`:""}</span></li>`;}).join("");
  const n=parts&&parts.filter(p=>p.state==="done").length;
  keep(b,`<div class="rowflex stgh" style="margin:0"><h2 style="flex:1">${esc(s.name)}</h2>${fold}</div><div class="small muted stx">${st}</div><ol class="stl">${li}</ol>`
-  +(parts?`<h3>Частини: готово ${n} з ${parts.length}</h3><div class="tkparts stx">${parts.map(p=>`<button class="tk ${p.state}${p.mine?" mine":""}" onclick="tkOpen('${p.id}',this)" title="${esc(tkTitle(p))}" aria-label="${esc(p.id+": "+tkTitle(p))}">${esc(p.id)}</button>`).join("")}</div>`:a.total&&a.live?`<h3>Готово ${a.done||0} з ${a.total}</h3><div class="lbar"><i style="width:${Math.max(3,(a.done||0)/a.total*100)}%"></i></div>`:"")
+  +(parts?`<h3>Частини: готово ${n} з ${parts.length}</h3><div class="tkparts stx">${parts.map(p=>tkCell(p,"tkGo")).join("")}</div>`:a.total&&a.live?`<h3>Готово ${a.done||0} з ${a.total}</h3><div class="lbar"><i style="width:${Math.max(3,(a.done||0)/a.total*100)}%"></i></div>`:"")
   +(hs.length&&works?`<div class="stx"><h3>Помічники: ${hs.length}</h3>${hs.map(h=>`<div class="hlp">${esc(h.text)}<div class="small muted">${[h.last?esc(h.last):"",h.uses?`${h.uses} ${plural(h.uses,"дія","дії","дій")}`:"",ago(h.age)].filter(Boolean).join(" · ")}</div></div>`).join("")}</div>`:"")
   +(works?i.pausing?`<div class="rowflex small muted"><span class="spin"></span>Закінчує почате й зупиниться</div>`:wait?"":`<div class="rowflex"><button onclick="stgPause(this)" title="ШІ закінчить почате, збереже все й зупиниться. Помічники допрацюють свої частини">${I.pause}Пауза</button></div>`
    :stgIdle()&&CL.claude?`<div class="rowflex"><button class="primary" onclick="stgGo(this)" title="ШІ піде далі з того самого місця">${I.play}Продовжити етап</button></div>`:""));}

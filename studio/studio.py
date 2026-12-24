@@ -1137,14 +1137,25 @@ def row_flags(r, ov, notes, mine, base, seen, cl=None, sg=None):
             'warn': bool(warned(r, seen)), 'imp': k in base and base[k] != r['uk'], 'clash': k in (cl or {}), 'sugg': k in (sg or {})}
 
 
-def rows_query(pid, q='', flt='all', grp='', off=0, n=100):
+def part_ids(d, part):
+    """Keys of the lines of one part («Частини»)."""
+    w = local_work(d); return {str(x.get('id', x.get('key'))) for x in TK.part_rows(w, part)} if w else set()
+
+
+def rows_query(pid, q='', flt='all', grp='', off=0, n=100, part=''):
+    """part: only the lines of this part (b07, review2) or, for a check's key (review, proof, gender), all lines;
+    «Змінені на перевірках» then means changed by that very check."""
     p = load_project(pid); d = p['dir']; pd = project_data(d)
+    check = next((s[1] for s in TK.STAGES if s[0] in TK.CHECKED and (part == s[0] or re.fullmatch(s[4], part))), '')
+    only = part_ids(d, part) if part and part not in TK.CHECKED else None
     ov, notes, mine, base, seen, cl, sg = overrides_map(d), stage_notes(d), edits_log(d), imported_map(d), check_seen(d), clashes(d), suggestions(d)
     norm = lambda s: s.lower().replace('’', "'").replace('ʼ', "'")
     ql = norm(q.strip()); qw = ql.split(); flt = flt if flt in FILTERS else 'all'
+    if part: notes = {k: v for k, v in notes.items() if any(str(x['uk']).strip() and check in ('', x['stage']) for x in v)}  # corrected, not just remarked on
     groups, counts, out, total = {}, dict.fromkeys(FILTERS, 0), [], 0
     for r in pd['rows']:
         if pd['has_en'] and not has_letters(r['en']): continue  # empty / numbers / symbols: nothing to translate (as in stats)
+        if only is not None and r['id'] not in only: continue
         g = row_group(r); groups[g] = groups.get(g, 0) + 1
         if grp and g != grp: continue
         if ql and not any(all(w in s for w in qw) for s in (norm(r['en']), norm(r['uk']), r['id'].lower())): continue  # every word, any order
@@ -1398,12 +1409,13 @@ def ai_items(d):
 
 
 def review_rows(d, scope):
-    """Lines Claude has not read yet in their present form: all, or only those the local model translated."""
+    """Lines Claude has not read yet in their present form: all, only those the local model translated, or of one part (b07)."""
+    part = part_ids(d, scope) if scope and scope not in ('all', 'local') else None
     seen = ai_notes(d).get('seen', {}); w = local_work(d); own = None
     if scope == 'local':
         files = glob.glob(os.path.join(w, 'out', 'bl*.json')) if w else []
         own = {str(x.get('id')): x.get('uk') for f in files for x in jload(f, []) or []}
-    return [r for r in project_data(d)['rows'] if r['uk'].strip() and has_letters(r['en']) and seen.get(r['id']) != crc(r['uk']) and (own is None or own.get(r['id']) == r['uk'])]
+    return [r for r in project_data(d)['rows'] if r['uk'].strip() and has_letters(r['en']) and seen.get(r['id']) != crc(r['uk']) and (own is None or own.get(r['id']) == r['uk']) and (part is None or r['id'] in part)]
 
 
 def usage_logs(d, mine=False):
@@ -1415,10 +1427,10 @@ def usage_logs(d, mine=False):
     return [f for f in out if not mine or os.path.basename(os.path.dirname(f)) != TL.USAGE or f.endswith(os.sep + PL.me()['id'] + '.jsonl')]
 
 
-def review_info(p):
+def review_info(p, part=''):
     d = p['dir']; al, lo = review_rows(d, 'all'), review_rows(d, 'local'); n = lambda rs: [len(rs), sum(words(r['en']) for r in rs)]
     fs = usage_logs(d); mine = [x for x in cached('rev:' + d, (tuple(fs),) + mtime(*fs), lambda: review_log(fs))]; w = sum(x['words'] for x in mine)
-    return {'all': n(al), 'local': n(lo), 'usd': sum(x['usd'] for x in mine) / w if w > 1000 else REVIEW_USD, 'run': {k: v for k, v in REVIEW.get(p['id'], {}).items()} or None}
+    return {'all': n(al), 'local': n(lo), 'part': n(review_rows(d, part)) if part else None, 'usd': sum(x['usd'] for x in mine) / w if w > 1000 else REVIEW_USD, 'run': {k: v for k, v in REVIEW.get(p['id'], {}).items()} or None}
 
 
 def review_log(fs):
@@ -1455,7 +1467,7 @@ def review_part(d, rows, gl, many):
 @one_start
 def review_start(body):
     """Claude reads the translation next to the original, a part after a part; every part is saved, so it can be stopped any time."""
-    p = load_project(body.get('id', '')); d, pid = p['dir'], p['id']; rows = review_rows(d, body.get('scope')); lim = int(body.get('limit') or 0)
+    p = load_project(body.get('id', '')); d, pid = p['dir'], p['id']; rows = review_rows(d, str(body.get('scope') or 'all')); lim = int(body.get('limit') or 0)
     if REVIEW.get(pid, {}).get('on'): return review_info(p)
     if lim: rows = rows[:lim]
     if not rows: raise ValueError('ШІ вже прочитав ці рядки')
@@ -1548,7 +1560,7 @@ def variants(pd, forms, limit=8):
     return out
 
 
-def quality(pid):
+def quality(pid, part=''):
     d = load_project(pid)['dir']; pd = project_data(d)
     items, dict_ok = quality_items(d); items = ai_items(d) + items; seen = jload(os.path.join(d, CHECK_OK), {}) or {}
     res, counts = [], {k: 0 for k, _ in CHECKS}; shown = dict(counts)
@@ -1563,7 +1575,7 @@ def quality(pid):
                              'rows': [{'id': r['id'], 'group': row_group(r), **dict(zip(('en', 'uk'), around(r['en'], r['uk'], word) if word else (r['en'][:300], r['uk'][:300])))} for r in rows],
                              **({'fix': x['fix'], 'base': x['base']} if 'fix' in x else {}),
                              **({'forms': variants(pd, x['forms'])} if x.get('forms') and not ok else {})})
-    return {'kinds': [{'key': k, 'name': n, 'count': counts[k]} for k, n in CHECKS], 'items': res, 'dict': dict_ok, 'ai': review_info(load_project(pid))}
+    return {'kinds': [{'key': k, 'name': n, 'count': counts[k]} for k, n in CHECKS], 'items': res, 'dict': dict_ok, 'ai': review_info(load_project(pid), part)}
 
 
 def tags_left(d):
@@ -1646,7 +1658,7 @@ def dir_mtime(d, *names):
     return best
 
 
-# ---- «Завдання» in «Прогрес»: every part of every stage, who has taken it, what is free (skill/scripts/tasks.py)
+# ---- «Частини» in «Прогрес»: every part of every stage, who has taken it, what is free (skill/scripts/tasks.py)
 TASK_DIRS = ('batches', 'out', 'review', 'review_out', 'proof', 'proof_out', 'gender', 'gender_out', TK.CLAIMS)
 TASK_FILE = {'translate': 'stages/2-translate.md', 'review': 'stages/3-review.md', 'proof': 'stages/3-review.md', 'gender': 'stages/3-review.md'}
 TASK_DO = {'translate': 'переклади', 'review': 'зроби редактуру', 'proof': 'зроби коректуру', 'gender': 'перевір рід у'}
@@ -1686,11 +1698,12 @@ def pipeline(p, st, pr=None, act=None):
     def has(*names): return any(first(d, n) for n in names)
     tr_pct = st['tr_words'] / st['words'] if st['words'] else (1.0 if st['tr_lines'] else 0)
     order = [k for k, _ in STAGES]; later_started = {}
-    started = {'recon': bool(p.get('game_path')), 'test_mod': has('mod_test', 'build', 'test_legacy'),
+    started = {'recon': st['lines'] > 0 or bool(p.get('words_en')), 'test_mod': has('mod_test', 'build', 'test_legacy'),
                'glossary': has('glossary.md', 'work/glossary.md'), 'release': bool(rel['packages']),
                'translate': pr['translate']['total'] > 0 or st['tr_lines'] > 0}
     for k in ('edit', 'proof', 'gender'): started[k] = pr[k]['total'] > 0
     for i, k in enumerate(order): later_started[k] = any(started.get(x) for x in order[i + 1:])
+    if started['test_mod'] or started['glossary']: started['recon'] = True
     # translation begins only after these stages (the skill's order), but their files are not always where we look
     if any(v['total'] for v in pr.values()) or started['release']:
         started.update(recon=True, test_mod=True, glossary=True)
@@ -2379,7 +2392,7 @@ def details(pid):
     return {'project': {k: v for k, v in p.items()}, 'stats': st, 'scan': scan, 'pipeline': pipeline(p, st, pr, act), 'images': images(p),
             'release': rel, 'build': build, 'mod': mod_info(p), 'source_words': src_words, 'activity': act, 'hotfix': hf, 'versions': vers, 'overview': ovw,
             'tags_left': tags_left(p['dir']), 'import': imp, 'health': {'bad': bad, 'prompt': health_prompt(p, bad)} if bad else None, 'received': received_prompt(p) if os.path.exists(os.path.join(p['dir'], RECEIVED)) else None,
-            'claude': start_prompt(p), 'next': next_session(p), 'stage': SESS.current(p['dir']), 'local': local_info(p), 'tasks': tasks_board(p['dir']), 'me': PL.me()['name'], 'share': share_info(p),
+            'claude': start_prompt(p), 'next': next_session(p), 'starts': {k: {'name': v[0], 'prompt': session_prompt(p, k)} for k, v in SESS.STAGES.items()}, 'stage': SESS.current(p['dir']), 'local': local_info(p), 'tasks': tasks_board(p['dir']), 'me': PL.me()['name'], 'share': share_info(p),
             'proposals': proposals(p['dir']), 'clashes': len(clashes(p['dir'])), 'kin': kin(p), 'game_key': PROJ.game_key(p), 'role': my_role(p['dir']),
             'suggestions': sum(map(len, suggestions(p['dir']).values())), 'credits': TK.credits_md(local_work(p['dir'])) if local_work(p['dir']) else '', 'ver': ver}
 
@@ -2389,11 +2402,14 @@ def start_prompt(p):
             f'Робоча тека проєкту: {p["dir"]}.')
 
 
+def session_prompt(p, stage):
+    name, file, _ = SESS.STAGES[stage]; return start_prompt(p) + f' Почни сесію «{name}» (етап {stage}): інструкція {file} скіла.'
+
+
 def next_session(p):
     """The next stage waits for its own Claude session (the skill's session.py wrote session.json): its name and request, or None."""
     n = SESS.following(p['dir'])
-    return n and {'stage': n['stage'], 'name': n['name'], 'done': n['done'], 'open': n['open'],
-                  'prompt': start_prompt(p) + f' Почни сесію «{n["name"]}» (етап {n["stage"]}): інструкція {n["file"]} скіла.'}
+    return n and {'stage': n['stage'], 'name': n['name'], 'done': n['done'], 'open': n['open'], 'prompt': session_prompt(p, n['stage'])}
 
 
 def create(body):
@@ -2898,11 +2914,50 @@ def share_create(body):
     SH.create(p['dir'], root, p.get('uid') or ''); SHARE.pop(p['id'], None); share_run(p['id']); return share_info(load_project(p['id']))
 
 
+SHARED_NAME = r'([A-Za-z0-9]+)_UA(-[A-Z0-9]{4})?'
+
+
+def subdirs(d):
+    try: return [e.path for e in os.scandir(d) if e.is_dir() and e.name[0] not in '.$']
+    except OSError: return []
+
+
+def cloud_roots():
+    """Folders of the cloud programs of this computer, and the ones where this user's shared projects already lie.
+    Google Drive has its own disk; what others opened to you lies in its hidden .shortcut-targets-by-id/<id>/."""
+    out = [os.environ.get(k) for k in ('OneDrive', 'OneDriveConsumer', 'OneDriveCommercial')]
+    for k in ('LOCALAPPDATA', 'APPDATA'):
+        x = jload(os.path.join(os.environ.get(k) or '', 'Dropbox', 'info.json'), {})
+        out += [v.get('path') for v in x.values() if isinstance(v, dict)] if isinstance(x, dict) else []
+    for disk in os.listdrives():
+        if os.path.isdir(links := os.path.join(disk, '.shortcut-targets-by-id')): out += subdirs(disk) + subdirs(links)
+    out += [os.path.dirname(f) for d in project_dirs() if (f := SH.folder(d))]
+    return list({os.path.normcase(x): x for x in out if isinstance(x, str) and x}.values())
+
+
+def share_found():
+    """Shared projects in the cloud folders of this computer that are not joined yet: the invited person does not look for the
+    folder. A big or slow cloud is searched for a few seconds; «Обрати теку…» stays for the rest."""
+    have = {os.path.normcase(SH.folder(d)) for d in project_dirs() if SH.folder(d)}; end = time.time() + 6; found = {}
+    def look(d, deep):
+        for x in subdirs(d):
+            if time.time() > end: return
+            if re.fullmatch(SHARED_NAME, os.path.basename(x)):
+                if os.path.isfile(os.path.join(x, SH.MEMBERS)) and os.path.normcase(x) not in have: found[os.path.normcase(x)] = x
+            elif deep: look(x, deep - 1)
+    for r in cloud_roots(): look(r, 1)
+    out = []
+    for x in found.values():
+        _picked.add(os.path.normcase(os.path.abspath(x))); t = SH.team(x)  # found by Studio itself: may be joined
+        out.append({'path': x, 'title': str(PL.soft(os.path.join(x, 'project.json')).get('title') or os.path.basename(x)), 'coordinator': t['names'].get(t['coordinator'], ''), 'members': len(t['names'])})
+    return sorted(out, key=lambda x: x['title'].lower())
+
+
 def share_join(body):
     """A new local project from someone's shared folder; it is checked by Claude first, like a received archive."""
     path = picked(str(body.get('path') or '')); name = os.path.basename(os.path.normpath(path))
     if not os.path.isfile(os.path.join(path, SH.MEMBERS)): raise ValueError('У цій теці немає спільного проєкту (members.json). Оберіть теку гри, яку вам відкрили, — наприклад «Norse_UA»')
-    if not (m := re.fullmatch(r'([A-Za-z0-9]+)_UA(-[A-Z0-9]{4})?', name)): raise ValueError('Тека спільного проєкту має зватися як проєкт: «Назва_UA»')
+    if not (m := re.fullmatch(SHARED_NAME, name)): raise ValueError('Тека спільного проєкту має зватися як проєкт: «Назва_UA»')
     if other := next((x for x in project_dirs() if os.path.normcase(SH.folder(x)) == os.path.normcase(path)), None):
         raise ValueError(f'Ви вже приєдналися до цього проєкту: «{os.path.basename(other)}»')
     me = me_info(); same = SH.team(path)['names'].get(me['id'], '')
@@ -3161,8 +3216,12 @@ def cx_guess(p):
     return 'complex' if 'gamemaker' in eng else 'medium' if 'unreal' in eng or 'unity' in eng else 'simple'
 
 
+ROLE_STAGE = {'glossary': 'Аудит глосарія', 'translate': 'Переклад', 'edit': 'Літературна редактура', 'proof': 'Коректура', 'gender': 'Перевірка роду персонажів'}  # rows of cost_estimate.py
+
+
 def mode_prices(pid):
-    """The forecast of the whole project for each choice of «Хто перекладає цю гру»: {mode: {usd, gpu, other}}, None before analysis.
+    """The forecast of the whole project for each choice of «Хто перекладає цю гру»: {mode: {usd, gpu, other, stages}}, None before analysis.
+    stages — the main AI's part by stage; the coordinator's work (analysis, test mod, build, release) is not split by them.
     usd — the main AI (API equivalent); gpu — time of the graphics card (Ollama); other — real money of a cloud provider."""
     p = load_project(pid); d = details(pid); w = d['source_words']
     if not w: return None
@@ -3172,7 +3231,8 @@ def mode_prices(pid):
         for mode in MODES:
             txt = run_script(estimate_args(p, d, cx_guess(p), mode)[0])
             tot = re.search(r'^РАЗОМ.*?([\d.]+)\s*$', txt, re.M); gpu = re.search(r'≈ ([\d,]+ год|\d+ хв) роботи відеокарти', txt); oth = re.search(r': ≈ \$([\d.]+) справжніх грошей', txt)
-            out[mode] = {'usd': float(tot.group(1)) if tot else None, 'gpu': gpu.group(1) if gpu else '', 'other': float(oth.group(1)) if oth else None}
+            out[mode] = {'usd': float(tot.group(1)) if tot else None, 'gpu': gpu.group(1) if gpu else '', 'other': float(oth.group(1)) if oth else None,
+                         'stages': {k: float(m.group(1)) for k, t in ROLE_STAGE.items() if (m := re.search(rf'^{t} {{2,}}.*?([\d.]+)\s*$', txt, re.M))}}
         return out
     return cached(key, 0, run)
 
@@ -3868,10 +3928,11 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, ps)
             if u.path == '/api/project': return self.send(200, details(a('id')))
             if u.path == '/api/rows':
-                return self.send(200, rows_query(a('id'), a('q'), a('f', 'all'), a('g'), int(a('o', '0') or 0), min(int(a('n', '100') or 100), 500)))
-            if u.path == '/api/quality': return self.send(200, quality(a('id')))
-            if u.path == '/api/review': return self.send(200, review_info(load_project(a('id'))))
+                return self.send(200, rows_query(a('id'), a('q'), a('f', 'all'), a('g'), int(a('o', '0') or 0), min(int(a('n', '100') or 100), 500), a('p')))
+            if u.path == '/api/quality': return self.send(200, quality(a('id'), a('part')))
+            if u.path == '/api/review': return self.send(200, review_info(load_project(a('id')), a('part')))
             if u.path == '/api/row': return self.send(200, row_details(a('id'), a('k')))
+            if u.path == '/api/share/found': return self.send(200, share_found())
             if u.path == '/api/games':
                 have = {os.path.normcase(load_project(os.path.basename(d)).get('game_path', '')) for d in project_dirs()}
                 gs = []
@@ -3984,7 +4045,7 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/api/import/add': return self.send(200, add_import(body))
             if u.path == '/api/open':
                 p = load_project(body['id']); d = p['dir']
-                target = {'game': p.get('game_path'), 'project': d, 'release': os.path.join(d, 'release'),
+                target = {'game': p.get('game_path'), 'project': d, 'share': SH.folder(d), 'release': os.path.join(d, 'release'),
                           'glossary': first(d, 'glossary.md', 'work/glossary.md'),
                           'characters': first(d, 'characters.md', 'work/characters.md')}.get(body.get('what'))
                 if target and os.path.exists(target): os.startfile(target); return self.send(200, {'ok': True})

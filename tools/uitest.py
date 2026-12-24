@@ -166,20 +166,53 @@ def test(pg, d):
     put(os.path.join(d, 'batches', 'b03.json'), [{'id': 'c', 'en': 'Two'}]); put(os.path.join(d, 'out', 'b01.json'), [{'id': 'a', 'uk': 'Один'}])
     put(os.path.join(d, S.TK.CLAIMS, 'b03.json'), {'who': 'olena', 'by': 'Олена', 't': time.time()})
     pg.js("setTab('overview');setTab('strings');refreshDetails()"); pg.wait("$('tkcard')&&document.querySelectorAll('#tkcard button.tk').length===3", 'картка «Завдання»')
-    assert pg.js("$('tkcard').textContent.includes('Редактура')&&document.querySelector('#tkcard button.tk.done').textContent==='b01'&&document.querySelector('#tkcard button.tk.taken').title.includes('Олена')"), 'стани частин'
+    assert pg.js("$('tkcard').textContent.includes('Редактура')&&document.querySelector('#tkcard button.tk.done b').textContent==='1'&&document.querySelector('#tkcard button.tk.taken').title.includes('Олена')"), 'стани частин'
     for w in (1024, 1440):
         pg.size(w); time.sleep(0.2); pg.shot(f'tasks_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: «Завдання» без горизонтальної прокрутки'
     bad = json.loads(pg.js(A11Y)); assert not bad, f'завдання: {bad}'
-    pg.js("tkOpen('b03')"); pg.wait("$('m-task').classList.contains('on')&&$('tk-body').textContent.includes('домовилися')", 'чужа частина: попередження'); pg.js("closeM('m-task')")
-    pg.js("tkOpen('b02')"); pg.wait("$('m-task').classList.contains('on')", 'вікно частини'); pg.shot('task_dialog')
-    bad = json.loads(pg.js(A11Y)); assert not bad, f'вікно частини: {bad}'
-    pg.js("[...$('tk-ft').querySelectorAll('button')].find(b=>b.textContent==='Взяти собі').click()")
-    pg.wait("!$('m-task').classList.contains('on')&&document.querySelector('#tkcard button.tk.mine')&&document.querySelector('#tkcard button.tk.mine').textContent==='b02'", 'частину взято')
+    pg.js("tkOpen('b03')"); pg.wait("$('tkd')&&$('tkd').textContent.includes('домовилися')&&!document.querySelector('.modal.on')", 'чужа частина: попередження під сіткою, без вікна')
+    pg.js("document.querySelector('#tkcard button.tk.free').click()"); pg.wait("$('tkd').textContent.includes('частина 2')&&document.querySelector('#tkcard button.tk[aria-expanded=true] b').textContent==='2'", 'подробиці частини'); pg.shot('task_part')
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'подробиці частини: {bad}'
+    pg.js("[...$('tkd').querySelectorAll('button')].find(b=>b.textContent==='Взяти собі').click()")
+    pg.wait("document.querySelector('#tkcard button.tk.mine')&&document.querySelector('#tkcard button.tk.mine b').textContent==='2'", 'частину взято')
     assert S.jload(os.path.join(d, S.TK.CLAIMS, 'b02.json'))['who'] == S.PL.me()['id'], 'захоплення записано на цього учасника'
     pg.js("window.keepTask=claudeTask;claudeTask=p=>{window.task=p}")
     pg.js("[...document.querySelectorAll('#tkcard button')].find(b=>b.textContent.includes('Продовжити мої з ШІ')).click()")
     pg.wait("window.task&&task.includes('лише частини: b02')&&!task.includes('b03')", 'агент отримує лише ваші частини'); pg.js('claudeTask=keepTask;delete window.task')
-    for f in ('batches', 'out', S.TK.CLAIMS): shutil.rmtree(os.path.join(d, f))
+    # all translated and edited: one line a stage; unfolded, the cells show how much the checks corrected; a part opens in the editor and in «Перевірка»
+    shutil.rmtree(os.path.join(d, S.TK.CLAIMS)); put(os.path.join(d, 'out', 'b02.json'), [{'id': 'b', 'uk': 'Убити їх'}]); put(os.path.join(d, 'out', 'b03.json'), [{'id': 'c', 'uk': 'Убийте їх'}])
+    for f in ('review', 'review_out'): os.makedirs(os.path.join(d, f))
+    put(os.path.join(d, 'review', 'review1.json'), [{'id': 'a', 'en': 'One'}, {'id': 'b', 'en': 'Kill them all'}, {'id': 'c', 'en': 'Two'}]); put(os.path.join(d, 'review_out', 'review1.json'), [{'id': 'b', 'uk': 'Убити їх', 'why': 'звучання'}])
+    pg.js("TKP=null;refreshDetails()"); pg.wait("$('tkcard')&&$('tkcard').textContent.includes('3 частини · виправлено на перевірках 1 рядок')&&$('tkcard').textContent.includes('1 частина · виправлено 1 рядок')&&!document.querySelector('#tkcard .tk')", 'готові етапи згорнуто в рядок')
+    assert not pg.js("/Взяти|Ви тут/.test($('tkcard').textContent)"), 'про інших людей — лише коли вони є'
+    pg.js("document.querySelector('#tkcard button[aria-label^=\"Показати: Переклад\"]').click()"); pg.wait("document.querySelectorAll('#tkcard .tkparts .tk').length===3", 'етап розгорнуто')
+    assert pg.js("[...document.querySelectorAll('#tkcard .tkparts .tk')].map(x=>x.innerText.replace(/\\s+/g,' ')).join('|')") == '1 0 %|2 100 %|3 0 %', 'частка виправлених рядків'
+    pg.js("[...document.querySelectorAll('#tkcard .seg button')][1].click()"); assert pg.js("document.querySelector('#tkcard .tk b').textContent") == '2', 'спершу найбільше правок'
+    pg.js("tkOpen('b02')"); pg.wait("$('tkd')&&$('tkd').textContent.includes('Перечитати з ШІ')", 'готова частина')
+    for w in (1024, 1440):
+        pg.size(w); time.sleep(0.2); pg.shot(f'parts_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: частини без горизонтальної прокрутки'
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'частини: {bad}'
+    pg.js("[...$('tkd').querySelectorAll('button')].find(b=>b.textContent.includes('Показати виправлені')).click()"); pg.wait("TAB==='editor'&&ED.info&&ED.total===1&&ED.rows[0].id==='b'&&$('edp').textContent.includes('частина 2')", 'рядки частини в редакторі')
+    pg.shot('part_editor'); pg.js("$('edp').click()"); pg.wait("!$('edp')&&ED.total>1", 'фільтр частини знято')
+    pg.js("tkReread('b02')"); pg.wait("TAB==='check'&&$('rev')&&$('rev').textContent.includes('частина 2»: ШІ вже прочитав')", 'частину вже прочитано')
+    ai = S.jload(os.path.join(d, S.AI_FILE)); ai['seen'].pop('b'); put(os.path.join(d, S.AI_FILE), ai); pg.js("setTab('strings');tkReread('b02')")
+    pg.wait("TAB==='check'&&$('rev')&&$('rev').textContent.includes('Переклад, частина 2 (1)')&&/Почати · ≈/.test($('rev').textContent)", '«Перевірка» питає про частину'); assert not S.REVIEW.get('T_UA', {}).get('on'), 'клік сам не запускає ШІ'; pg.shot('part_check')
+    # the stages are buttons: a panel under the strip, the keyboard, no AI by a mere click
+    pg.js("window.keepTask=claudeTask;delete window.task;claudeTask=p=>{window.task=p};setTab('overview')"); pg.wait("document.querySelectorAll('.stepb').length===8", 'етапи — кнопки')
+    pg.js("document.querySelector('.stepb[data-k=edit]').focus();document.activeElement.click()"); pg.wait("$('stp')&&$('stp').textContent.includes('Виправлено 1 рядок')&&document.activeElement.dataset.k==='edit'", 'панель етапу')
+    for w in (1024, 1440):
+        pg.size(w); time.sleep(0.2); pg.shot(f'stage_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: панель етапу вміщується'
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'панель етапу: {bad}'
+    pg.key('ArrowRight', 39); assert pg.js("document.activeElement.dataset.k") == 'proof', 'стрілка — наступний етап'
+    quiet = "DET.activity={};DET.pipeline[0].state='done';"  # the files were written a second ago: to Studio the AI seems to be at work
+    assert pg.js("DET.activity={live:true};document.activeElement.click();$('stp').textContent.includes('Почати')") is False, 'поки ШІ працює, запуску немає'
+    assert pg.js(quiet + "stpDraw();document.querySelector('.stepb[data-k=proof]').parentElement.classList.contains('next')"), 'наступний етап виділено'
+    assert pg.js(quiet + "stpDraw();$('stp').textContent.includes('Почати сесію')&&typeof task==='undefined'"), 'сам клік не запускає ШІ'
+    pg.js("window.keepNext=clNext;clNext=()=>claudeTask(DET.next.prompt);" + quiet + "stpDraw();[...$('stp').querySelectorAll('button')].find(b=>b.textContent.includes('Почати сесію')).click()"); pg.wait("window.task&&task.includes('stages/3-review.md')", 'запуск — окрема кнопка')
+    pg.key('Escape', 27); assert pg.js("!$('stp')&&document.activeElement.dataset.k==='proof'"), 'Esc закриває панель'
+    pg.js("stpOpen('release')"); assert pg.js("$('stp').textContent.includes('Чекає, поки закінчиться')&&!$('stp').textContent.includes('Почати')"), 'етап, що чекає, не запускається'
+    pg.js("STP=null;stpDraw();clNext=keepNext;claudeTask=keepTask;delete window.task;setTab('strings')")
+    for f in ('batches', 'out', 'review', 'review_out'): shutil.rmtree(os.path.join(d, f))
     pg.js("refreshDetails()"); pg.wait("!$('tkcard')", 'без частин картки немає')
     # «Глосарій»: glossary.md as tables to edit in place; how often a term occurs; the dictionary with own additions
     gp = os.path.join(d, 'glossary.md'); S.GTERMS.EXTRA = os.path.join(tempfile.mkdtemp(), 'extra.csv')
@@ -225,6 +258,12 @@ def test(pg, d):
     uid = S.load_project('T_UA')['uid']; assert pg.js(f"$('page').textContent.includes('Ідентифікатор перекладу: {uid}')"), 'ідентифікатор у «Налаштуваннях»'
     pg.js(f"api('/api/share/create',{{id:CUR,path:{json.dumps(cloud)}}}).then(r=>{{DET.share=r;$('sharecard').innerHTML=shareCard()}})")
     pg.wait("DET.share&&$('sharecard').textContent.includes('Координатор: ви')&&$('sharecard').textContent.includes('надіслано')", 'проєкт спільний, ви — координатор')
+    # the invitation: ready to send, with the link and the name of the folder; the invited person's Studio finds the project itself
+    x = pg.js("$('sh-link').value='https://drive.example/abc';inviteText($('sh-link').value.trim())"); assert all(s in x for s in ('«Тестова гра»', 'https://drive.example/abc', '→ T_UA.')) and pg.js("inviteText('')").count('(посилання на теку)') == 1, x
+    for w in (1024, 1440):
+        pg.size(w); time.sleep(0.2); pg.js("$('sharecard').scrollIntoView()"); pg.shot(f'invite_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: запрошення вміщується'
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'запрошення: {bad}'
+    S.cloud_roots = lambda: [cloud]; assert not S.share_found(), 'власний спільний проєкт не пропонується'
     sc = os.path.join(cloud, 'T_UA'); assert os.path.isfile(os.path.join(sc, 'members.json')) and os.path.isfile(os.path.join(sc, 'units.json')) and not os.path.exists(os.path.join(sc, S.PL.LOCAL)), 'файли в спільній теці, local.json — ні'
     for w in (1024, 1440):
         pg.size(w); time.sleep(0.2); pg.shot(f'share_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: «Спільна робота» без горизонтальної прокрутки'
@@ -261,7 +300,9 @@ def test(pg, d):
     pg.js("api('/api/share/leave',{id:CUR}).then(()=>{DET.share=null;$('sharecard').innerHTML=shareCard()})"); pg.wait("$('sharecard').textContent.includes('Зробити спільним')", 'відключено')
     app_was = S.PL.APPDATA; S.PL.APPDATA = tempfile.mkdtemp(); put(os.path.join(S.PL.APPDATA, 'me.json'), {'name': 'Олена'})  # someone else joins
     lbu = S.local_by_uid; S.local_by_uid = lambda uid: []  # another computer: this translation is not there yet
-    S._picked.add(os.path.normcase(os.path.abspath(sc))); j = S.share_join({'path': sc}); jd = S.project_path(j['id'])
+    pg.js("openNew()"); pg.wait("$('g-found').textContent.includes('Тестова гра')&&$('g-found').querySelector('button').textContent==='Приєднатися'", 'спільний проєкт знайдено сам'); pg.shot('found')
+    bad = json.loads(pg.js(A11Y)); assert not bad, f'знайдений проєкт: {bad}'
+    pg.js("closeM('m-new')"); j = S.share_join({'path': sc}); jd = S.project_path(j['id'])
     assert j['id'] != 'T_UA' and os.path.isfile(os.path.join(jd, 'units.json')) and 'спільного проєкту' in S.received_prompt(S.load_project(j['id'])), 'приєднання: новий проєкт, ШІ спершу перегляне'
     S.local_by_uid = lbu
     try: S.share_join({'path': sc}); assert False, 'двічі приєдналися'
@@ -712,6 +753,7 @@ def main():
         put(os.path.join(d, 'units.json'), [{'key': 'a', 'en': 'One\r\nTwo'}, {'key': 'b', 'en': 'Kill them'},
                                             {'key': 'c', 'en': 'Kill them'}, {'key': 'v', 'en': 'Value {0}'}])
         put(os.path.join(d, 'translation_uk.json'), {'a': 'Один\r\nДва', 'b': 'Убити їх', 'c': 'Убийте їх', 'v': 'Значення'})
+        S.cloud_roots = lambda: [os.path.join(tmp, 'cloud')]  # never the clouds of this computer
         S.client_bye = lambda cid: None  # a reload must not stop the test's own server
         fake = ThreadingHTTPServer(('127.0.0.1', 0), Ollama); threading.Thread(target=fake.serve_forever, daemon=True).start(); S.OLL.obstacles = lambda m, u=None: Ollama.trouble; S.OLL.load = lambda: {'name': 'NVIDIA GeForce RTX 4070 SUPER', 'temp': 41, 'use': 97, 'mem': 10.3, 'total': 12}; S.OLLAMA = f'http://127.0.0.1:{fake.server_port}'
         srv = S.Server(('127.0.0.1', 0), S.H); threading.Thread(target=srv.serve_forever, daemon=True).start()
