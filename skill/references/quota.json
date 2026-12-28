@@ -97,6 +97,61 @@
    "other_pct": 0.0,
    "usd": 86.35,
    "budget_usd": 1079.4
+  },
+  {
+   "date": "2026-12-21T14:26+02:00",
+   "plan": "max",
+   "kind": "session",
+   "pct": 98.0,
+   "other_pct": 0.0,
+   "usd": 90.91,
+   "budget_usd": 92.8,
+   "note": null
+  },
+  {
+   "date": "2026-12-21T14:26+02:00",
+   "plan": "max",
+   "kind": "week",
+   "pct": 52.0,
+   "other_pct": 0.0,
+   "usd": 246.89,
+   "budget_usd": 474.8
+  },
+  {
+   "date": "2026-12-25T23:50+02:00",
+   "plan": "max",
+   "kind": "week",
+   "pct": 5.0,
+   "other_pct": 0.0,
+   "usd": 97.37,
+   "budget_usd": 1947.3
+  },
+  {
+   "date": "2026-12-28T15:08+02:00",
+   "plan": "max",
+   "kind": "week",
+   "pct": 23.0,
+   "other_pct": 0.0,
+   "usd": 342.01,
+   "budget_usd": 1487.0
+  },
+  {
+   "date": "2026-12-28T16:50+02:00",
+   "plan": "max",
+   "kind": "session",
+   "pct": 69.0,
+   "other_pct": 0.0,
+   "usd": 54.45,
+   "budget_usd": 78.9
+  },
+  {
+   "date": "2026-12-28T16:50+02:00",
+   "plan": "max",
+   "kind": "week",
+   "pct": 27.0,
+   "other_pct": 0.0,
+   "usd": 395.5,
+   "budget_usd": 1464.8
   }
  ]
 }

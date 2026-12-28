@@ -114,7 +114,7 @@ def missing(work, stage):
         ip, op = find(work, inp), find(work, out)
         todo = [os.path.basename(x) for x in glob.glob(os.path.join(ip, '*.json')) if not (op and os.path.exists(os.path.join(op, os.path.basename(x)))) and not os.path.basename(x).startswith('bl')] if ip else []
         if todo: bad.append(f'{inp}: не готові частини {", ".join(sorted(todo)[:6])}')
-    if stage in ('translate', 'import') and (n := local_left(work))[0] < n[1]: bad.append(f'локальна модель переклала {n[0]} з {n[1]} рядків (кнопка в ЇҐЄ Studio, «Огляд»); решту — pipeline.py batches --missing --by claude')
+    if stage in ('translate', 'import') and (n := local_left(work))[0] < n[1]: bad.append(f'локальна модель переклала {n[0]} з {n[1]} рядків (кнопка в ЇҐЄ Studio, вкладка «ШІ»); решту — pipeline.py batches --missing --by claude')
     if stage == 'analysis' and not find(work, 'units.json', 'units_en.json'): bad.append('немає units.json — рядки гри не витягнуто')
     if stage in ('translate', 'import', 'review'):
         left = untranslated(work)

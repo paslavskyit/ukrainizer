@@ -9,10 +9,8 @@ usage: python -I qa_check.py translation_uk.json
 import collections, difflib, json, os, re, sys
 
 sys.stdout.reconfigure(encoding="utf-8")
-# printf-style placeholders only when not followed by a letter, so "49,7%vol." is not a tag
-TAG = re.compile(r'<[^>]*>|\{[^}]*\}|%(?:\d+\$)?[sdifuvx](?![A-Za-zА-Яа-яІіЇїЄєҐґ])|\[\[[^\]]*\]\]')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pipeline import form_problems, modifiers  # noqa: E402
+from pipeline import PH as TAG, form_problems, modifiers  # noqa: E402
 
 data = json.load(open(sys.argv[1], encoding="utf-8"))
 problems = []

@@ -61,7 +61,7 @@ class Page:
         with open(os.path.join(SHOTS, name + '.png'), 'wb') as f: f.write(base64.b64decode(self.cmd('Page.captureScreenshot')['data']))
 
 
-A11Y = """(()=>{const F='button,a[href],select,input,textarea,summary,[tabindex]',out=[],seen=e=>e.getClientRects().length;
+A11Y = """(()=>{const F='button,a[href],select,input,textarea,summary,[tabindex]',out=[],seen=e=>e.getClientRects().length&&e.checkVisibility();
 for(const e of document.querySelectorAll('.wrap *')){if(!seen(e)||e.closest('svg,.xterm'))continue;const n=e.tagName+'.'+e.className;
  if(e.hasAttribute('onclick')&&!e.matches(F)&&!e.querySelector(F)&&!e.closest('[role=listbox]'))out.push('лише миша: '+n);
  if(e.matches('button,select,input,textarea')&&!(e.innerText.trim()||e.getAttribute('aria-label')||e.title||e.labels&&e.labels.length||e.querySelector('img[alt]:not([alt=""])')))out.push('без назви: '+n);
@@ -443,7 +443,7 @@ def test(pg, d):
     pg.js("setTab('overview')"); pg.wait("DET.local&&DET.local.provider==='groq'", 'проєкт перекладає Groq')
     pg.js("$('page').insertAdjacentHTML('afterbegin',localCard(DET,0.5))")  # the test game is translated: the card shows only while there is work
     pg.wait("$('loccard')&&$('loccard').textContent.includes('вичерпано')&&$('lprov').value==='groq'&&$('lmodel').value==='llama-x'", 'картка перекладача: Groq, ліміт')
-    pg.shot('translator_card'); bad = json.loads(pg.js(A11Y)); assert not bad, f'картка перекладача: {bad}'
+    pg.js("$('loccard').querySelector('details').open=true"); pg.shot('translator_card'); bad = json.loads(pg.js(A11Y)); assert not bad, f'картка перекладача: {bad}'
     pg.js("setTab('settings')"); pg.wait("$('sprov')&&$('sprov').value==='groq'&&$('smodel').value==='llama-x'&&$('trset').textContent.includes('вичерпано')", '«Налаштування»: Groq, модель, ліміт')
     pg.shot('settings_groq'); bad = json.loads(pg.js(A11Y)); assert not bad, f'налаштування: {bad}'
     assert pg.js("document.querySelectorAll('#trset input[name=trmode]').length===3&&document.querySelector('#trset input[value=local]').checked&&!document.querySelector('#trset table')"), 'три варіанти списком, без таблиці'
@@ -514,7 +514,8 @@ def test(pg, d):
     pg.key('Enter', 13); assert pg.js("document.activeElement===$('eduk')"), 'Enter — до перекладу'
 
     # everything is translated: the choice is still there, without a start button
-    pg.js("setTab('overview')"); pg.wait("$('lmode')&&!$('loccard')", 'у перекладеній грі є вибір, а картки немає'); pg.shot('local_fin')
+    pg.js("setTab('overview')"); pg.wait("$('lmode')&&!$('locgo')", 'у перекладеній грі є вибір, а запуску немає'); pg.shot('local_fin')
+    pg.js("setTab('claude')"); pg.wait("$('clloc')&&CL", 'вкладка «ШІ»'); assert pg.js("!$('loccard')"), 'моделі нема що робити — смужки немає'
 
     # a local model: choose it, prepare the parts, translate, stop-safe progress, add to the translation (a made-up Ollama)
     tr_was = open(tr, encoding='utf-8').read(); ov = os.path.join(d, S.PL.EDITS); os.replace(ov, ov + '.off'); put(tr, {'a': 'Один\r\nДва'})  # the editor's edits would win over the model's lines
@@ -523,22 +524,24 @@ def test(pg, d):
     t = pg.js("[...$('lmode').options].map(o=>o.text).join('|')")
     assert 'Ollama' in t.split('|') and 'Агент + Ollama' in t and 'Налаштувати…' in t and 'Локально' not in t, f'«Перекладає» називає провайдерів: {t}'
     pg.js("$('lmode').value='local:ollama';$('lmode').dispatchEvent(new Event('change'))")
-    pg.wait("$('loccard')&&$('loccard').textContent.includes('Завантажити модель')&&$('lmode').value==='local:ollama'", 'моделі ще немає'); pg.shot('local_none')
+    pg.wait("$('locgo')&&$('lmode').value==='local:ollama'&&!$('loccard')", 'з «Огляду» — перехід до запуску'); pg.shot('local_tile'); pg.js("$('locgo').click()")
+    pg.wait("TAB==='claude'&&$('loccard')&&$('loccard').textContent.includes('Завантажити модель')", 'моделі ще немає'); pg.shot('local_none')
     pg.js("[...document.querySelectorAll('#loccard button')].find(b=>b.textContent.includes('Завантажити')).click()")
     pg.wait("$('loccard')&&$('loccard').textContent.includes('1.0 з 4.0 ГБ · 25%')", 'прогрес завантаження'); pg.shot('local_pull')
     pg.wait("$('lmodel')&&$('lmodel').value==='fake:1b'&&$('loccard').textContent.includes('Почати переклад')", 'модель з Ollama'); pg.shot('local_ready')
-    for w in (1024, 1440): pg.size(w); time.sleep(0.2); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: картка вміщується'
+    pg.js("$('loccard').querySelector('details').open=true"); pg.js('poll()'); time.sleep(0.5); assert pg.js("$('loccard').querySelector('details').open"), 'оновлення не згортає смужки'
+    for w in (1024, 1440): pg.size(w); time.sleep(0.2); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1&&$("main").scrollHeight<=$("main").clientHeight+1'), f'{w}px: смужка вміщується'; assert pg.js("!$('ch-stage').getClientRects().length"), f'{w}px: порожня панель етапу не займає місця'; pg.shot(f'local_open_{w}')
     bad = json.loads(pg.js(A11Y)); assert not bad, f'картка: {bad}'
     pg.js("[...document.querySelectorAll('#loccard button')].find(b=>b.textContent.includes('Почати')).click()")
     pg.wait("$('loccard').textContent.includes('нагріта до 88')", 'застереження перед початком'); pg.shot('local_ask')
     pg.js("[...document.querySelectorAll('#loccard button')].find(b=>b.textContent.includes('Усе одно')).click()")
-    pg.wait("DET.local.total===3&&DET.local.running", 'переклад почався'); pg.js('poll()'); pg.wait("$('aistat').textContent.includes('41 °C · 97% · 10,3 з 12 ГБ')", 'стан відеокарти внизу')
+    pg.wait("DET.local.total===3&&DET.local.running&&$('loccard').textContent.includes('з 3 рядків')&&$('loccard').textContent.includes('Зупинити')&&(a=>{DET.activity={};const h=clTabHTML();DET.activity=a;return h.includes('перекладає модель: ')})(DET.activity)", 'переклад почався: хід видно у вкладці «ШІ»'); pg.shot('local_run'); pg.js('poll()'); pg.wait("$('aistat').textContent.includes('41 °C · 97% · 10,3 з 12 ГБ')", 'стан відеокарти внизу')
     bad = json.loads(pg.js(A11Y)); assert not bad, f'стан відеокарти: {bad}'; pg.shot('gpu')
     pg.js('refreshDetails()')
     S.RUNS['T_UA']['proc'].wait(60); assert Ollama.freed >= 1, 'відеопам\'ять звільнено після роботи'; pg.js('poll()'); pg.wait("!GPU&&!$('aistat').textContent.includes('°C')", 'відеокарта вільна — рядка немає')
-    pg.wait("DET.local.done===2&&!DET.local.running||(refreshDetails(),0)", 'переклад закінчився', 60); pg.js('renderOverview()'); pg.shot('local_done')
+    pg.wait("DET.local.done===2&&!DET.local.running||(refreshDetails(),0)", 'переклад закінчився', 60); pg.js('locDraw()'); pg.shot('local_done')
     assert pg.js("$('loccard').textContent.includes('не подолала: 1')"), 'зламаний рядок видно'
-    pg.js("[...document.querySelectorAll('#loccard button')].find(b=>b.textContent.includes('Додати')).click()"); pg.wait('DET.local.merged', 'додано в переклад', 30)
+    pg.js("[...document.querySelectorAll('#loccard button')].find(b=>b.textContent.includes('Додати')).click()"); pg.wait("DET.local.merged", 'додано в переклад', 30)
     with open(tr, encoding='utf-8') as f: x = json.load(f); assert x['b'] == 'Переклад' and 'v' not in x and x['a'] == 'Один\r\nДва', x
     # the editor: one line through the AI goes into the field, unsaved; the rest of the translation can be started from here too
     pg.js("ED=edNew();setTab('editor')"); pg.wait("$('edinfo').textContent.includes('Продовжити: Ollama')&&$('edinfo').textContent.includes('Перекласти все з ШІ')", 'запуск перекладу з редактора: провайдер і агент')
@@ -689,6 +692,7 @@ def test_chat(pg, d):
     assert pg.js("$('ch-lim').textContent.includes('31%')&&$('ch-lim').textContent.includes('64%')&&[...document.querySelectorAll('#ch-sets select')].length===2"), 'ліміти, модель і дозволи під полем'
     assert S.jload(S.limits_file())['plan'] == 'max' and S.limits()['week']['used'] == .64 and S.WHERE.settings()['ai_models'], 'ліміти й моделі збережено'
     del os.environ['FAKE_CLAUDE_TEXT']
+    assert a.mode == 'auto' and pg.js("document.querySelectorAll('#ch-sets select')[1].value==='auto'"), 'без вибору дозволи — «Авто»'
     pg.js("(()=>{const s=document.querySelectorAll('#ch-sets select');s[0].value='haiku';s[0].onchange();s[1].value='acceptEdits';s[1].onchange()})()"); pg.wait("CL.mode==='acceptEdits'&&CL.model==='haiku'", 'модель і дозволи обрано')
     assert a.model == 'haiku' and a.mode == 'acceptEdits' and S.WHERE.settings()['ai_model'] == 'haiku', 'вибір діє одразу й запам\'ятовується'
 

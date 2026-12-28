@@ -35,6 +35,8 @@ Calibrated on real sessions (Claude Opus 5.5, full cycle incl. release; API-equi
                                               coordinator $9 vs 14, glossary audit $1.2 vs 8.2, translation $7 vs 15.4)
   SILENT HILL f 56.9k words, medium, 26 agents -> $83 (UE5.4 IoStore locres, font swapped to the game's PT Sans Narrow;
                                               estimate was $91 — within range, no change)
+  Amnesia: The Bunker 16.8k words, complex, 10 agents -> $49 (HPL3 open XML, glyphs drawn into 4 bitmap fonts, 7k words by a local
+                                              model; estimate was $54 — within range, no change)
   -> since Reshine: the glossary audit scales with words, simple coordinator lowered (one stage = one session).
 Per-agent overhead (reading guides/glossary, scripts, checks) dominates; words matter less than agent count and
 technical complexity. Accuracy: roughly ±35%. Add new projects' `actual` numbers here to recalibrate.

@@ -44,7 +44,7 @@ import collections, glob, json, os, re, shutil, subprocess, sys, tempfile, time,
 
 sys.stdout.reconfigure(encoding='utf-8')
 HERE = os.path.dirname(os.path.abspath(__file__))
-PH = re.compile(r'\{[^}]*\}|<[^>]*>|%(?:\d+\$)?[sdifuvx](?![A-Za-zА-Яа-яІіЇїЄєҐґ])|\[\[[^\]]*\]\]|\\n')
+PH = re.compile(r'\$[A-Za-z]\w*(?:\{[^}]*\})?|\[br\]|%n\d?(?![A-Za-zА-Яа-яІіЇїЄєҐґ])|\{[^}]*\}|<[^>]*>|%(?:\d+\$)?[sdifuvx](?![A-Za-zА-Яа-яІіЇїЄєҐґ])|\[\[[^\]]*\]\]|\\n')
 # default global rule: full stop goes after the closing quote; ? ! ... stay inside
 DEFAULT_RULES = [(re.compile(r'(?<!\.)\.»(?=\s*(?:\n|$))'), '».')]
 REFS = ('pl', 'cs', 'ru')  # reference localizations, priority order

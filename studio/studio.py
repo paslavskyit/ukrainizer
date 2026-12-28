@@ -1754,14 +1754,22 @@ def first_prompt(f):
     return t
 
 
+def game_names(p):
+    """How a prompt may call the game itself: its folder and the name of that folder."""
+    gp = (p.get('game_path') or '').lower().rstrip('\\/')
+    return [k for k in (gp, os.path.basename(gp)) if len(k) > 3]
+
+
 def project_sessions(p):
-    keys = [p['dir'].lower(), p['id'].lower()]
-    gp = p.get('game_path') or ''
-    if gp: keys += [gp.lower().rstrip('\\/'), os.path.basename(gp.rstrip('\\/')).lower()]
+    """Sessions about this project: the first prompt names the project, or its game and no other one (a pasted list of games is about none of them)."""
+    mine, game = [p['dir'].lower(), p['id'].lower()], game_names(p)
+    others = [k for d in project_dirs() if d != p['dir'] for k in [os.path.basename(d).lower()] +
+              cached('names:' + d, mtime(os.path.join(d, 'project.json'), os.path.join(d, 'local.json')), lambda: game_names(load_project(os.path.basename(d))))
+              if not any(k in g for g in game)]
     out = []
     for f in glob.glob(os.path.expanduser('~/.claude/projects/*/*.jsonl')):
         fp = first_prompt(f).lower()
-        if fp and any(k and len(k) > 3 and k in fp for k in keys): out.append(f)
+        if any(k in fp for k in mine) or any(k in fp for k in game) and not any(k in fp for k in others): out.append(f)
     return out
 
 
@@ -2678,7 +2686,7 @@ def ai_row(body):
     elif prov != 'claude':
         cfg = prov_cfg(prov); key = prov_key(prov); model = p.get('llm_model') or cfg['model']
         if why := prov_ready(prov, key): raise ValueError(why[0].upper() + why[1:] + ': налаштування Studio (шестерня внизу бічної панелі)')
-        if not model: raise ValueError(f'Оберіть модель {cfg["title"]} в «Огляді», у картці перекладача')
+        if not model: raise ValueError(f'Оберіть модель {cfg["title"]} у вкладці «ШІ», у смужці «ШІ-перекладач»')
         lu, lt = prov_left(prov)
         try: cl = TL.Client(prov, model, url=cfg['url'], key=key, price=prov_price(cfg, model) or (None, None), budget_usd=lu, budget_tokens=lt)
         except SystemExit as e: raise ValueError(str(e)) from None
@@ -3706,10 +3714,17 @@ def claude_argv(p, sid=None, prompt=None):
     return argv + ['--resume', sid], cwd
 
 
+def ai_mode(s):
+    """What the AI asks permission for: the user's choice, else «auto», so a stage does not stand still at every command.
+    A model without auto mode refuses it: then at least changes of files go without a question."""
+    m = s.get('ai_mode', 'auto'); x = next((x for x in s.get('ai_models') or [] if x.get('value') == (s.get('ai_model') or 'default')), None)
+    return 'acceptEdits' if m == 'auto' and x and not x.get('auto') else m or ''
+
+
 def claude_info(pid):
     p = load_project(pid)
     s = WHERE.settings(); t = TERMS.get(pid)
-    return {'sessions': sessions(p), 'running': term_running(pid), 'busy': bool(t and ai_open(t)), 'kind': t.kind if term_running(pid) else '', 'limits': limits(), 'model': s.get('ai_model') or '', 'models': s.get('ai_models') or [], 'mode': s.get('ai_mode') or '', 'wt': bool(shutil.which('wt')), 'claude': bool(find_claude()), 'agent': agent_info()}
+    return {'sessions': sessions(p), 'running': term_running(pid), 'busy': bool(t and ai_open(t)), 'kind': t.kind if term_running(pid) else '', 'limits': limits(), 'model': s.get('ai_model') or '', 'models': s.get('ai_models') or [], 'mode': ai_mode(s), 'wt': bool(shutil.which('wt')), 'claude': bool(find_claude()), 'agent': agent_info()}
 
 
 def open_wt(body):
@@ -3827,7 +3842,7 @@ def chat_start(body):
         if m and m in [x.get('value') for x in s.get('ai_models') or []]: argv += ['--model', m]
         env = claude_env(); a = AG.Agent(argv, cwd, env, sid, AG.history(session_file(sid), strip=start_prompt(p)) if sid else (), chat_tell)
         a.key = env.get('ANTHROPIC_API_KEY'); TERMS[p['id']] = a
-        if s.get('ai_mode') in AG.MODES: a.set_mode(s['ai_mode'])
+        if (mode := ai_mode(s)) in AG.MODES: a.set_mode(mode)
         if sid or prompt: a.say(prompt or text, body.get('images'))
         else: a.say(start_prompt(p) + ('\n\n' + text if text else ''), body.get('images'), shown=text or None)
     return {'ok': True}

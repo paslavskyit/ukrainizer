@@ -138,6 +138,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     en = '{A} {A.Gender}|gender(his, her) turn'
     assert not S.PL.problems(en, '{A}: {A.Gender}|gender(утомлений,утомлена,утомлене)') and not S.PL.problems(en, 'Хід: {A}') and S.PL.problems(en, '{A} {A.Gender}|gender(втомлений)'), 'форми роду'
     assert not S.PL.problems('{A}|(x) %s', '{A}|(х) %s') and S.PL.problems('{A} b', 'б'), 'звичайні змінні'
+    en = 'Press $Input{Run} [br] %n1'
+    assert not S.PL.problems(en, '$Input{Run} — біг [br] %n1') and all(S.PL.problems(en, t) for t in ('{Run} [br] %n1', '$Input{Run} %n1', '$Input{Run} [br]')), 'мітки HPL3'
     put(os.path.join(md, 'qa.json'), [{'id': str(i), 'en': 'A line of text', 'uk': t} for i, t in enumerate(('Це Принсеса тут', 'Де Прінсеса є', 'Бачу Клари дім', 'Дай Кларі хліб', 'Наш Ґреґ там', 'Наш Грег там'))])
     r = subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(PIPE), 'qa_check.py'), os.path.join(md, 'qa.json')], capture_output=True, encoding='utf-8')
     assert 'NAME-VARIANTS (2)' in r.stdout and 'Клари' not in r.stdout.split('NAME-VARIANTS')[1], ("одне ім'я — два написання", r.stdout, r.stderr)
@@ -278,6 +280,9 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         pos, b = t.read_from(pos, 2); out += b
         if not b and not t.alive: break
     assert b'ukr-ok' in out and not t.alive, 'вбудований термінал'
+
+    ms = [{'value': 'default', 'auto': True}, {'value': 'old', 'auto': False}]
+    for s, want in (({}, 'auto'), ({'ai_models': ms}, 'auto'), ({'ai_models': ms, 'ai_model': 'old'}, 'acceptEdits'), ({'ai_mode': ''}, ''), ({'ai_models': ms, 'ai_mode': 'default'}, 'default')): assert S.ai_mode(s) == want, ('дозволи без вибору — «Авто», якщо модель його має', s)
 
     # the same session as a talk (studio/agent.py) with a Claude Code that is not real (fake_claude.py)
     import agent as AG
@@ -1045,4 +1050,15 @@ assert [v for v, _ in S.changelog_sections('## 0.2.0 — x\n- b\n\n## 0.1.0 — 
 # the download of a model ends while the models are being listed: the page must ask once more, not show «no model» for good
 om = S.OLL.models; S.LOCAL_JOB.update(on=True, text='x', share=.9, error=''); S.OLL.models = lambda u=None: S.LOCAL_JOB.update(on=False) or []
 assert S.local_models()['job']['on'], 'стан завантаження читається до списку моделей'; S.OLL.models = om; S.LOCAL_JOB.clear()
+# a session belongs to a game only when its first prompt is about that game
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as w:
+    keep, was = S.HOME, os.environ['USERPROFILE']; S.HOME = os.environ['USERPROFILE'] = w; pr = os.path.join(w, '.claude', 'projects', 'x'); os.makedirs(pr)
+    try:
+        for n, g in (('Aa_UA', 'Iron Fog'), ('Bb_UA', 'Iron Fog 2'), ('Cc_UA', 'Red Harbor')):
+            os.makedirs(os.path.join(w, 'games', n)); put(os.path.join(w, 'games', n, 'project.json'), {'name': n[:2], 'uid': n, 'game_path': 'Q:/g/' + g})
+        for n, text in (('one', 'українізуй Red Harbor'), ('list', 'на сайті немає Iron Fog, Red Harbor'), ('id', 'Cc_UA: терміни, як в Iron Fog'), ('two', 'переклади Iron Fog 2')):
+            put(os.path.join(pr, n + '.jsonl'), {'type': 'user', 'message': {'content': text}})
+        got = {n: sorted(os.path.basename(f)[:-6] for f in S.project_sessions(S.load_project(n))) for n in ('Aa_UA', 'Bb_UA', 'Cc_UA')}
+        assert got == {'Aa_UA': [], 'Bb_UA': ['two'], 'Cc_UA': ['id', 'one']}, got
+    finally: S.HOME = keep; os.environ['USERPROFILE'] = was
 print('OK')

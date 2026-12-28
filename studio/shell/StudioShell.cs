@@ -118,6 +118,14 @@ class ShellForm : Form {
         DwmExtendFrameIntoClientArea(Handle, ref m);
     }
 
+    // Maximized, Windows hides the top of the frame beyond the screen but keeps the buttons _ [] X as tall as they were,
+    // so the page would cover their lower part. The title bar grows by 3/4 of what is hidden (6 of 8 px, measured at 100% scale): the page starts there.
+    protected override void OnSizeChanged(EventArgs e) {
+        int hidden = WindowState == FormWindowState.Maximized ? Math.Max(0, Screen.FromHandle(Handle).WorkingArea.Top - Top) * 3 / 4 : 0;
+        if (Padding.Top != hidden) Padding = new Padding(0, hidden, 0, 0);
+        base.OnSizeChanged(e);
+    }
+
     // The window asks the page first ("close?"): the page closes at once, or shows Studio's own dialog when Claude runs
     // or an edit is unsaved and answers "asking", then "close" if the user confirms.
     protected override void OnFormClosing(FormClosingEventArgs e) {
