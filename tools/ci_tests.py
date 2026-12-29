@@ -17,6 +17,8 @@ def run_suite(name, args, root):
 
 
 def main():
+    sys.stdout.reconfigure(encoding='utf-8', errors='backslashreplace')
+    sys.stderr.reconfigure(encoding='utf-8', errors='backslashreplace')
     root = Path(os.environ['RUNNER_TEMP']) / 'studio-tests'
     root.mkdir(exist_ok=True)
     suites = {'selftest': ['tools/selftest.py'], 'performance': ['tools/performance.py'], 'regressions': ['tools/regressions.py']}
