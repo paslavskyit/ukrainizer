@@ -848,19 +848,20 @@ def test_layout(pg):
           }else{
             probe.style.backgroundColor="rgba(8,9,12,"+tint/100+")";
             if(bg(side)!==bg(probe))return JSON.stringify([bg(side),bg(probe),root.className,
-              getComputedStyle(side).getPropertyValue('--glass-tint'),side.style.cssText,
-              [...document.styleSheets[0].cssRules].filter(r=>r.cssText.includes("acrylic")).map(r=>r.cssText)]);
+              getComputedStyle(side).getPropertyValue('--glass-tint'),getComputedStyle(side).getPropertyValue('--sidebar-bg'),
+              [...document.styleSheets[0].cssRules].filter(r=>r.selectorText&&side.matches(r.selectorText)).map(r=>r.cssText)]);
           }
         }
         return true;
       }finally{probe.remove();PF.glass_tint=old;applyPrefs()}
     })()"""
+    problems = []
     for preference in ('no-preference', 'reduce'):
         pg.cmd('Emulation.setEmulatedMedia', features=[{'name': 'prefers-reduced-transparency', 'value': preference}])
         acrylic_result = pg.js(acrylic_test)
-        assert acrylic_result is True, f'акрил лише під бічним меню ({preference}): {acrylic_result}'
+        if acrylic_result is not True:
+            problems.append(f'акрил лише під бічним меню ({preference}): {acrylic_result}')
     pg.cmd('Emulation.setEmulatedMedia', features=[])
-    problems = []
     for tab in ('overview', 'strings', 'gloss', 'editor', 'check', 'cost', 'release', 'settings', 'claude'):
         pg.js(f"setTab('{tab}')")
         pg.wait({"editor": "$('eduk')&&$('edrefs').querySelectorAll('.ref').length===3",
@@ -957,10 +958,10 @@ def test_layout(pg):
             pg.wait("ED.info.counts.todo===1&&!ED.saving", 'лічильник після очищення')
             pg.js("edPut('Убити їх');edSave(false,false)")
             pg.wait("ED.info.counts.todo===0&&!ED.saving&&$('edprogress').textContent.includes('4 / 4')", 'останній переклад')
-    assert not problems, problems
     if SHOTS:
         from visual_check import compare
         compare(SHOTS)
+    assert not problems, problems
     assert not pg.errors, pg.errors
 
 
