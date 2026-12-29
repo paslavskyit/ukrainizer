@@ -831,24 +831,29 @@ def test_layout(pg):
     """Exercise real tab renderers, including a resize back up without rebuilding the editor."""
     pg.wait("typeof DET!=='undefined'&&DET", 'проєкт')
     # Exercise WebView2 CSS independently of the native DWM compositor.
-    assert pg.js("""(()=>{
+    acrylic_result = pg.js("""(()=>{
       const root=document.documentElement,old=PF.glass_tint;
+      const probe=document.createElement('div');probe.hidden=true;document.body.append(probe);
       try{
         const bg=e=>getComputedStyle(e).backgroundColor,side=document.querySelector("aside");
         root.classList.remove("acrylic");
         const solid=bg($("main"));
-        if(!solid.startsWith("rgb(")||!bg(side).startsWith("rgb("))return false;
+        if(!solid.startsWith("rgb(")||!bg(side).startsWith("rgb("))return "fallback "+solid+" "+bg(side);
         root.classList.add("acrylic");
         for(const tint of [0,20,68,80]){
           PF.glass_tint=tint;applyTint();
-          if(bg($("main"))!==solid)return false;
+          if(bg($("main"))!==solid)return "main "+bg($("main"))+" vs "+solid;
           if(matchMedia("(prefers-reduced-transparency:reduce), (forced-colors:active)").matches){
-            if(!bg(side).startsWith("rgb("))return false;
-          }else if(bg(side)!=="rgba(8, 9, 12, "+tint/100+")")return false;
+            if(!bg(side).startsWith("rgb("))return "reduced "+bg(side);
+          }else{
+            probe.style.backgroundColor="rgba(8,9,12,"+tint/100+")";
+            if(bg(side)!==bg(probe))return "sidebar "+bg(side)+" vs "+bg(probe);
+          }
         }
         return true;
-      }finally{PF.glass_tint=old;applyPrefs()}
-    })()"""), 'акрил лише під бічним меню'
+      }finally{probe.remove();PF.glass_tint=old;applyPrefs()}
+    })()""")
+    assert acrylic_result is True, f'акрил лише під бічним меню: {acrylic_result}'
     problems = []
     for tab in ('overview', 'strings', 'gloss', 'editor', 'check', 'cost', 'release', 'settings', 'claude'):
         pg.js(f"setTab('{tab}')")
@@ -959,7 +964,7 @@ def main():
         if os.environ.get('GITHUB_ACTIONS') == 'true':
             raise SystemExit('Edge не знайдено — у CI перевірка інтерфейсу обов’язкова')
         print('Edge не знайдено — тест пропущено'); return
-    tmp = tempfile.mkdtemp(prefix='ukr_uitest_'); pr = None
+    tmp = os.path.realpath(tempfile.mkdtemp(prefix='ukr_uitest_')); pr = None
     try:
         S.WHERE.APPDATA = os.path.join(tmp, 'app'); S.PROV_FILE = os.path.join(tmp, 'app', 'providers.json'); S.find_claude = S.PC.find_claude = lambda: 'claude.exe'; os.environ.pop('ANTHROPIC_API_KEY', None); S.WHERE.INSTALLED = False; S.HOME = tmp; d = os.path.join(tmp, 'T_UA'); os.makedirs(d)
         put(os.path.join(d, 'project.json'), {'game_path': tmp, 'title': 'Тестова гра'})

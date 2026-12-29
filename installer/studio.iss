@@ -1,5 +1,5 @@
 ﻿; ЇҐЄ Studio installer (Inno Setup 6). Built by installer\build.ps1, which prepares the folder {#Src} and passes Version, Src, Out.
-; For one Windows user, no administrator rights. Games never lie in the program folder: an update replaces it completely.
+; Per-user by default. Protected folders require an all-users installation.
 #ifndef Version
   #error Run installer\build.ps1
 #endif
@@ -11,10 +11,12 @@ AppVersion={#Version}
 AppVerName=ЇҐЄ Studio {#Version}
 AppPublisher=ЇҐЄ
 VersionInfoVersion={#Version}
-DefaultDirName={localappdata}\Programs\YiGeYe Studio
+DefaultDirName={autopf}\YiGeYe Studio
 DisableProgramGroupPage=yes
-DisableDirPage=auto
+DisableDirPage=no
 PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+UsePreviousPrivileges=no
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; Windows 10 1809: the first one with the pseudo console the built-in terminal needs
@@ -54,14 +56,17 @@ Type: filesandordirs; Name: "{app}\venv_uk"
 [Files]
 Source: "{#Src}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[INI]
+Filename: "{app}\install-mode.ini"; Section: "Studio"; Key: "Scope"; String: "machine"; Check: IsAdminInstallMode; Flags: uninsdeleteentry uninsdeletesectionifempty uninsdeletefileifempty
+
 [Icons]
 Name: "{autoprograms}\ЇҐЄ Studio"; Filename: "{app}\venv_uk\Scripts\pythonw.exe"; Parameters: """{app}\studio\studio.py"""; WorkingDir: "{app}"; IconFilename: "{app}\studio\shell\studio.ico"
 Name: "{autodesktop}\ЇҐЄ Studio"; Filename: "{app}\venv_uk\Scripts\pythonw.exe"; Parameters: """{app}\studio\studio.py"""; WorkingDir: "{app}"; IconFilename: "{app}\studio\shell\studio.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\venv_uk\Scripts\python.exe"; Parameters: "-I ""{app}\tools\after_install.py"" install --home ""{code:HomeDir}"""; StatusMsg: "Підключаю скіл до Claude Code…"; Flags: runhidden
+Filename: "{app}\venv_uk\Scripts\python.exe"; Parameters: "-I ""{app}\tools\after_install.py"" install --home ""{code:HomeDir}"""; StatusMsg: "Підключаю скіл до Claude Code…"; Flags: runhidden runasoriginaluser
 Filename: "{app}\venv_uk\Scripts\pythonw.exe"; Parameters: """{app}\studio\studio.py"""; WorkingDir: "{app}"; Description: "Відкрити ЇҐЄ Studio"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\venv_uk\Scripts\pythonw.exe"; Parameters: """{app}\studio\studio.py"""; WorkingDir: "{app}"; Flags: nowait; Check: IsUpdate
+Filename: "{app}\venv_uk\Scripts\pythonw.exe"; Parameters: """{app}\studio\studio.py"""; WorkingDir: "{app}"; Flags: nowait runasoriginaluser; Check: IsUpdate
 
 [UninstallRun]
 Filename: "{app}\venv_uk\Scripts\python.exe"; Parameters: "-I ""{app}\tools\after_install.py"" remove"; Flags: runhidden; RunOnceId: "SkillLink"
@@ -90,8 +95,17 @@ begin
   Result := ExpandConstant('{localappdata}\YiGeYe\studio.json');
 end;
 
+function IsProgramRoot(Dir: String): Boolean;
+var Leaf: String;
+begin
+  Leaf := Lowercase(ExtractFileName(RemoveBackslashUnlessRoot(Dir)));
+  Result := (Leaf = 'program files') or (Leaf = 'program files (x86)');
+end;
+
 procedure InitializeWizard;
 begin
+  WizardForm.SelectDirLabel.Caption :=
+    'Виберіть окрему теку для Studio. Для встановлення в Program Files на будь-якому диску запустіть інсталятор у режимі «Для всіх користувачів».';
   HomePage := CreateInputDirPage(wpSelectDir, 'Тека проєктів', 'Де зберігати ваші переклади?',
     'Тут лежатимуть проєкти ігор: тексти, глосарії, збірки модів. Розпаковані файли гри бувають великими, тож краще обрати диск, де вільно хоча б 20 ГБ. ' +
     'Теку можна змінити потім у налаштуваннях Studio. Оновлення й видалення програми її не чіпають.', False, 'YiGeYe');
@@ -113,6 +127,16 @@ end;
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
+  if CurPageID = wpSelectDir then
+  begin
+    if IsProgramRoot(WizardDirValue) then
+      WizardForm.DirEdit.Text := AddBackslash(WizardDirValue) + 'YiGeYe Studio';
+    if (not IsAdminInstallMode) and IsProgramRoot(ExtractFileDir(WizardDirValue)) then
+    begin
+      MsgBox('Для запису в Program Files запустіть інсталятор повторно та виберіть встановлення для всіх користувачів. Або виберіть іншу теку, наприклад D:\Apps\YiGeYe Studio.', mbError, MB_OK);
+      Result := False;
+    end;
+  end;
   if (CurPageID = HomePage.ID) and
      (Pos(Lowercase(AddBackslash(WizardDirValue)), Lowercase(AddBackslash(HomePage.Values[0]))) = 1) then
   begin

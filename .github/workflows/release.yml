@@ -79,6 +79,12 @@ jobs:
       - name: Install, run, uninstall
         shell: powershell
         run: installer\smoke.ps1 -Exe (Get-Item installer\dist\*.exe).FullName
+      - name: Test all-users install under Program Files on the runner drive
+        shell: powershell
+        run: |
+          $env:TEMP = $env:RUNNER_TEMP
+          $env:TMP = $env:RUNNER_TEMP
+          installer\smoke.ps1 -AllUsers -Quick -Exe (Get-Item installer\dist\*.exe).FullName
       - name: Notes and checksum
         shell: bash
         run: |

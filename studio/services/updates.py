@@ -83,7 +83,8 @@ class UpdatesService:
             try:
                 exe = self.app.download_update(u, os.path.join(WHERE.APPDATA, 'updates'), lambda x: self.app.UPDATE_JOB.update(share=x))
                 if why := self.app.at_work(): raise ValueError(f'Завантажено, але зараз не можна оновити: {why}. Завершіть це й натисніть ще раз')
-                subprocess.Popen([exe, '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/UPDATE'], cwd=os.path.dirname(exe))
+                scope = '/ALLUSERS' if os.path.isfile(os.path.join(WHERE.ROOT, 'install-mode.ini')) else '/CURRENTUSER'
+                subprocess.Popen([exe, scope, '/DIR=' + WHERE.ROOT, '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/UPDATE'], cwd=os.path.dirname(exe))
                 self.app.UPDATE_JOB['ready'] = True; time.sleep(4); self.app.stop_now()  # the page closes its window meanwhile
             except (OSError, ValueError) as e: self.app.UPDATE_JOB.update(on=False, error=str(e) if type(e) is ValueError else f'Не вдалося завантажити оновлення ({e})')
             except Exception as e: self.app.log_error('update_install'); self.app.UPDATE_JOB.update(on=False, error=f'{type(e).__name__}: {e}')
