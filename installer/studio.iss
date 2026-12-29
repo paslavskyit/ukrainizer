@@ -57,7 +57,7 @@ Type: filesandordirs; Name: "{app}\venv_uk"
 Source: "{#Src}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [INI]
-Filename: "{app}\install-mode.ini"; Section: "Studio"; Key: "Scope"; String: "machine"; Check: IsAdminInstallMode; Flags: uninsdeleteentry uninsdeletesectionifempty uninsdeletefileifempty
+Filename: "{app}\install-mode.ini"; Section: "Studio"; Key: "Scope"; String: "machine"; Check: IsAdminInstallMode
 
 [Icons]
 Name: "{autoprograms}\ЇҐЄ Studio"; Filename: "{app}\venv_uk\Scripts\pythonw.exe"; Parameters: """{app}\studio\studio.py"""; WorkingDir: "{app}"; IconFilename: "{app}\studio\shell\studio.ico"
@@ -72,6 +72,7 @@ Filename: "{app}\venv_uk\Scripts\pythonw.exe"; Parameters: """{app}\studio\studi
 Filename: "{app}\venv_uk\Scripts\python.exe"; Parameters: "-I ""{app}\tools\after_install.py"" remove"; Flags: runhidden; RunOnceId: "SkillLink"
 
 [UninstallDelete]
+Type: files; Name: "{app}\install-mode.ini"
 ; what Python wrote next to its files; games and settings are elsewhere and stay
 Type: filesandordirs; Name: "{app}\skill"
 Type: filesandordirs; Name: "{app}\studio"

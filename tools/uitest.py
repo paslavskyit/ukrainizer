@@ -831,7 +831,7 @@ def test_layout(pg):
     """Exercise real tab renderers, including a resize back up without rebuilding the editor."""
     pg.wait("typeof DET!=='undefined'&&DET", 'проєкт')
     # Exercise WebView2 CSS independently of the native DWM compositor.
-    acrylic_result = pg.js("""(()=>{
+    acrylic_test = """(()=>{
       const root=document.documentElement,old=PF.glass_tint;
       const probe=document.createElement('div');probe.hidden=true;document.body.append(probe);
       try{
@@ -843,17 +843,23 @@ def test_layout(pg):
         for(const tint of [0,20,68,80]){
           PF.glass_tint=tint;applyTint();
           if(bg($("main"))!==solid)return "main "+bg($("main"))+" vs "+solid;
-          if(matchMedia("(prefers-reduced-transparency:reduce), (forced-colors:active)").matches){
+          if(matchMedia("(prefers-reduced-transparency:reduce)").matches||matchMedia("(forced-colors:active)").matches){
             if(!bg(side).startsWith("rgb("))return "reduced "+bg(side);
           }else{
             probe.style.backgroundColor="rgba(8,9,12,"+tint/100+")";
-            if(bg(side)!==bg(probe))return "sidebar "+bg(side)+" vs "+bg(probe);
+            if(bg(side)!==bg(probe))return JSON.stringify([bg(side),bg(probe),root.className,
+              getComputedStyle(side).getPropertyValue('--glass-tint'),side.style.cssText,
+              [...document.styleSheets[0].cssRules].filter(r=>r.cssText.includes("acrylic")).map(r=>r.cssText)]);
           }
         }
         return true;
       }finally{probe.remove();PF.glass_tint=old;applyPrefs()}
-    })()""")
-    assert acrylic_result is True, f'акрил лише під бічним меню: {acrylic_result}'
+    })()"""
+    for preference in ('no-preference', 'reduce'):
+        pg.cmd('Emulation.setEmulatedMedia', features=[{'name': 'prefers-reduced-transparency', 'value': preference}])
+        acrylic_result = pg.js(acrylic_test)
+        assert acrylic_result is True, f'акрил лише під бічним меню ({preference}): {acrylic_result}'
+    pg.cmd('Emulation.setEmulatedMedia', features=[])
     problems = []
     for tab in ('overview', 'strings', 'gloss', 'editor', 'check', 'cost', 'release', 'settings', 'claude'):
         pg.js(f"setTab('{tab}')")
