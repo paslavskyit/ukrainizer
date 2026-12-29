@@ -27,8 +27,17 @@ try {
     if ($p.ExitCode -ne 0) { throw "інсталятор: код $($p.ExitCode)" }
     if (-not (Test-Path "$app\installed.json")) { throw "Unexpected installation path: $app" }
     if ((Test-Path "$app\install-mode.ini") -ne $AllUsers.IsPresent) { throw "Unexpected install mode: $scope" }
-    if (-not $Quick) { & "$app\venv_uk\Scripts\python.exe" -I "$app\tools\uitest.py" | Out-Host }
-    if (-not $Quick -and $LASTEXITCODE -ne 0) { throw "uitest.py у встановленій копії: код $LASTEXITCODE" }
+    if (-not $Quick) {
+        # uitest isolates Studio itself and launches Edge with its own temporary --user-data-dir.
+        # Edge still needs the actual Windows profile paths to start its subprocesses.
+        $env:USERPROFILE, $env:LOCALAPPDATA = $was
+        try {
+            & "$app\venv_uk\Scripts\python.exe" -I -X utf8 "$app\tools\uitest.py" | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw "uitest.py у встановленій копії: код $LASTEXITCODE" }
+        } finally {
+            $env:USERPROFILE = "$T\p"; $env:LOCALAPPDATA = "$T\p\Local"
+        }
+    }
     $u = Start-Process "$app\unins000.exe" -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', "/FORGET=$([int]$Forget.IsPresent)", "/LOG=`"$T\un.log`""
     if (-not $u.WaitForExit(60000)) { throw 'видалення триває понад хвилину' }
     if ($u.ExitCode -ne 0) { throw "Uninstall failed: $($u.ExitCode)" }
