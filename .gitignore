@@ -5,7 +5,6 @@
 /*
 !/.gitignore
 !/.gitattributes
-!/.gitmodules
 !/README.md
 !/requirements.txt
 !/setup.bat
@@ -15,7 +14,7 @@
 !/dicts/
 !/tools/
 !/installer/
-!/site/
+/site/
 !/CHANGELOG.md
 !/ROADMAP.md
 !/CLAUDE.md
