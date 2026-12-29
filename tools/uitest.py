@@ -825,6 +825,7 @@ def drag_splitter(pg, key, dx, dy):
     pg.cmd('Input.dispatchMouseEvent', type='mousePressed', x=x, y=y, button='left', buttons=1, clickCount=1)
     pg.cmd('Input.dispatchMouseEvent', type='mouseMoved', x=x+dx, y=y+dy, button='left', buttons=1)
     pg.cmd('Input.dispatchMouseEvent', type='mouseReleased', x=x+dx, y=y+dy, button='left', clickCount=1)
+    pg.js('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))')
     after = pg.js(f"edMeasure('{key}')")
     assert after > before, (key, before, after, x, y, pg.js(f"[document.elementFromPoint({x},{y})?.id, edSizes, navigator.userAgent]"))
 
