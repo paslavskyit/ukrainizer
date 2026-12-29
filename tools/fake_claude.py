@@ -54,7 +54,7 @@ def init(): send(type='system', subtype='init', model=MODEL.get(model, model), p
 
 
 def turn(content):
-    t = content if isinstance(content, str) else ' '.join(b.get('text', '') for b in content); cut.clear(); log('user', content); init(); send(type='brand_new_event', data=[1])
+    t = content if isinstance(content, str) else ' '.join(b.get('text', '') for b in content); log('user', content); init(); send(type='brand_new_event', data=[1])
     send(type='rate_limit_event', rate_limit_info={'status': 'allowed', 'resetsAt': time.time() + 3600, 'unifiedWindows': {'five_hour': {'utilization': .31, 'resetsAt': time.time() + 3600}, 'seven_day': {'utilization': .64, 'resetsAt': time.time() + 86400}}})
     if t.startswith('Зроби паузу'): text('Почате закінчено, далі не йду.')
     elif 'питання' in t:
@@ -94,7 +94,10 @@ threading.Thread(target=work, daemon=True).start()
 for line in sys.stdin:
     m = json.loads(line)
     if os.environ.get('FAKE_CLAUDE_SILENT'): continue
-    if m['type'] == 'user': inbox.put(m['message']['content'])
+    if m['type'] == 'user':
+        # Reset in input order so a following interrupt cannot be lost before the worker starts.
+        cut.clear()
+        inbox.put(m['message']['content'])
     elif m['type'] == 'control_response': answers.put({**m['response'], 'response': m['response'].get('response') or {}})
     elif m['type'] == 'control_request':
         r = m['request']; k = r['subtype']; res = {}

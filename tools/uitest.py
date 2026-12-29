@@ -772,7 +772,9 @@ def test_chat(pg, d):
 
     # a ready request of a button starts a new session; while the AI works it waits in the box
     pg.js("claudeTask('довго перезбирай')"); pg.wait("CHATS[CUR].info&&CHATS[CUR].info.state==='working'&&$('ch-list').innerText.includes('довго перезбирай')", 'запит кнопки'); assert S.TERMS['T_UA'].session != sid, 'нова сесія'
-    pg.js("claudeTask('другий запит')"); pg.wait("$('ch-in')&&$('ch-in').value==='другий запит'", 'запит чекає в полі'); pg.js("chCut()"); pg.wait(idle, 'зупинено')
+    pg.js("claudeTask('другий запит')"); pg.wait("$('ch-in')&&$('ch-in').value==='другий запит'", 'запит чекає в полі')
+    pg.wait("$('ch-list').innerText.includes('0 1 2 3')", 'потік нової сесії')
+    pg.js("chCut()"); pg.wait(idle, 'зупинено')
     pg.js("(async()=>{await setPref('chat',false);renderClaude()})()"); pg.wait("$('ch-list')", 'розпочата розмова лишається розмовою'); S.TERMS['T_UA'].stop(); pg.js('renderClaude()'); pg.wait("!$('ch-list')&&$('clbar').innerText.includes('Нова сесія')", 'вимкнено: термінал'); pg.js("setPref('chat',true)")
     assert not pg.errors, pg.errors; os.path.expanduser = real
     test_codex(pg, d)
