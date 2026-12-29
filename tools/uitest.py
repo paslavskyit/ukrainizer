@@ -756,7 +756,10 @@ def test_chat(pg, d):
 
 def main():
     edge = next((e for e in S.EDGE if os.path.exists(e)), None)
-    if not edge: print('Edge не знайдено — тест пропущено'); return
+    if not edge:
+        if os.environ.get('GITHUB_ACTIONS') == 'true':
+            raise SystemExit('Edge не знайдено — у CI перевірка інтерфейсу обов’язкова')
+        print('Edge не знайдено — тест пропущено'); return
     tmp = tempfile.mkdtemp(prefix='ukr_uitest_'); pr = None
     try:
         S.WHERE.APPDATA = os.path.join(tmp, 'app'); S.PROV_FILE = os.path.join(tmp, 'app', 'providers.json'); S.find_claude = S.PC.find_claude = lambda: 'claude.exe'; os.environ.pop('ANTHROPIC_API_KEY', None); S.WHERE.INSTALLED = False; S.HOME = tmp; d = os.path.join(tmp, 'T_UA'); os.makedirs(d)

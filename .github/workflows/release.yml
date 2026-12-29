@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: release
+  group: release-${{ github.event_name }}
   cancel-in-progress: false
 env:
   RELEASES_REPO: paslavskyit/yigeye-studio
@@ -26,6 +26,10 @@ jobs:
         env: {TAG: "${{ github.event_name == 'push' && github.ref_name || '' }}"}
         run: python3 -I installer/notes.py ${TAG:+"$TAG"}
 
+  tests:
+    needs: check
+    uses: ./.github/workflows/test.yml
+
   build:
     needs: check
     runs-on: windows-latest
@@ -34,7 +38,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with: {python-version: '3.14'} # the same X.Y as $PyVersion in installer/build.ps1, which checks it
+        with: {python-version: '3.14', cache: pip, cache-dependency-path: requirements.txt} # the same X.Y as $PyVersion in installer/build.ps1, which checks it
       - name: venv_uk
         shell: bash
         run: |
@@ -55,12 +59,6 @@ jobs:
       - name: Window
         shell: powershell
         run: studio\shell\build.ps1
-      - name: selftest
-        shell: bash
-        run: venv_uk/Scripts/python -I tools/selftest.py
-      - name: uitest
-        shell: bash
-        run: venv_uk/Scripts/python -I tools/uitest.py --shots "$RUNNER_TEMP/shots"
       - name: Installer
         shell: powershell
         run: installer\build.ps1 -Release -Releases $env:RELEASES_REPO
@@ -74,9 +72,6 @@ jobs:
           cd installer/dist && sha256sum -t *.exe > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: {name: installer, path: installer/dist/, if-no-files-found: error, retention-days: 30}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with: {name: screenshots, path: "${{ runner.temp }}/shots", if-no-files-found: ignore, retention-days: 7}
 
   # Apart from the build: without the repository or the token the installer is still built and tested,
   # and later «Re-run failed jobs» only publishes it
@@ -95,7 +90,7 @@ jobs:
 
   # The token is only in «target» and here: nothing that builds or tests the program can read it
   publish:
-    needs: [build, target]
+    needs: [build, tests, target]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -115,3 +110,19 @@ jobs:
           got=$(gh release view "$TAG" --repo "$RELEASES_REPO" --json assets --jq '.assets[0].digest')
           [ "$got" = "$want" ] || { echo "::error::контрольна сума на GitHub ($got) не та, що в збірці ($want)"; exit 1; }
           gh release edit "$TAG" --repo "$RELEASES_REPO" --draft=false --latest
+
+  website:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Refresh the public download link
+        env:
+          GH_TOKEN: ${{ secrets.SITE_ACTIONS_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::SITE_ACTIONS_TOKEN missing. Scheduled website sync will pick up this release."
+            exit 0
+          fi
+          gh api -X POST repos/paslavskyit/yigeye-site/actions/workflows/site.yml/dispatches \
+            -f ref=main -f "inputs[tag]=$GITHUB_REF_NAME"

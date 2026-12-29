@@ -1,13 +1,15 @@
 # Кожен пуш у main: копії, встановлені через git, оновлюються просто звідси, без тегу й інсталятора.
 name: Test
 on:
+  workflow_call:
+  pull_request:
   push:
     branches: [main]
 permissions:
   contents: read
 concurrency:
-  group: test
-  cancel-in-progress: true
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   test:
@@ -17,16 +19,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with: {python-version: '3.14'}
+        with: {python-version: '3.14', cache: pip, cache-dependency-path: requirements.txt}
+      - name: Check Python and Studio JavaScript before installing packages
+        shell: python
+        run: |
+          import re, subprocess
+          from pathlib import Path
+          paths = subprocess.check_output(['git', 'ls-files', '-z', '*.py']).decode().split('\0')
+          for path in filter(None, paths):
+              compile(Path(path).read_bytes(), path, 'exec')
+          html = Path('studio/index.html').read_text(encoding='utf-8')
+          scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
+          if not scripts:
+              raise SystemExit('Studio inline script not found')
+          for script in scripts:
+              subprocess.run(['node', '--check', '-'], input=script.encode(), check=True)
       - name: venv_uk
         shell: bash
         run: |
           python -m venv venv_uk
           venv_uk/Scripts/python -m pip install --disable-pip-version-check -q -r requirements.txt
           venv_uk/Scripts/python -m pip uninstall --disable-pip-version-check -y -q pymorphy3-dicts-ru
-      - name: selftest
-        shell: bash
-        run: venv_uk/Scripts/python -I tools/selftest.py
-      - name: uitest
-        shell: bash
-        run: venv_uk/Scripts/python -I tools/uitest.py
+      - name: Run independent suites in parallel
+        shell: pwsh
+        run: venv_uk/Scripts/python.exe -I tools/ci_tests.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with: {name: "test-results-${{ github.run_attempt }}", path: "${{ runner.temp }}/studio-tests", if-no-files-found: ignore, retention-days: 7}
