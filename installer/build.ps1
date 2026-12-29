@@ -4,7 +4,7 @@
 # Версія — найвищий розділ CHANGELOG.md. У збірку йдуть лише файли з git (і нові, ще не додані), тож проєкти ігор туди не потраплять.
 #   -Release  відмовитися, якщо є незакомічені зміни в інструментах
 #   -Fast     слабке стиснення: для перевірки самого інсталятора
-param([switch]$Release, [switch]$Fast, [string]$Releases = 'paslavskyit/ukrainizer')
+param([switch]$Release, [switch]$Fast, [string]$Releases = 'paslavskyit/yigeye-studio')
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $Here = $PSScriptRoot; $Root = Split-Path $Here; $Build = Join-Path $Here 'build'; $App = Join-Path $Build 'app'; $Dist = Join-Path $Here 'dist'
