@@ -834,17 +834,20 @@ def test_layout(pg):
     """Exercise real tab renderers, including a resize back up without rebuilding the editor."""
     pg.wait("typeof DET!=='undefined'&&DET", 'проєкт')
     # Exercise WebView2 CSS independently of the native DWM compositor.
-    acrylic_test = """(()=>{
+    acrylic_test = """(async()=>{
+      const painted=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
       const root=document.documentElement,old=PF.glass_tint;
       const probe=document.createElement('div');probe.hidden=true;document.body.append(probe);
       try{
         const bg=e=>getComputedStyle(e).backgroundColor,side=document.querySelector("aside");
         root.classList.remove("acrylic");
+        await painted();
         const solid=bg($("main"));
         if(!solid.startsWith("rgb(")||!bg(side).startsWith("rgb("))return "fallback "+solid+" "+bg(side);
         root.classList.add("acrylic");
         for(const tint of [0,20,68,80]){
           PF.glass_tint=tint;applyTint();
+          await painted();
           if(bg($("main"))!==solid)return "main "+bg($("main"))+" vs "+solid;
           if(matchMedia("(prefers-reduced-transparency:reduce)").matches||matchMedia("(forced-colors:active)").matches){
             if(!bg(side).startsWith("rgb("))return "reduced "+bg(side);
@@ -899,6 +902,7 @@ def test_layout(pg):
                 pg.js('edDock()')
             if tab == 'editor' and width == 1280:
                 pg.js('edDock()')
+            pg.js('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))')
             bad = pg.js("""(()=>{
               const out=[];
               for(const e of document.querySelectorAll('aside,main,.toolbar,.card,.edbar,.ep,#edrefs,.cl-bar,button')){
