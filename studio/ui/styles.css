@@ -61,8 +61,8 @@ button.cltab.waiting{border-color:var(--orange)}.cltab.waiting .cst{color:var(--
 @media (max-width:1100px){.wrap{grid-template-columns:224px 1fr}}@media (max-height:800px){.hero{height:150px}}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none}
 /* less motion: nothing moves, but what is busy still shows it by slowly fading */
-@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-duration:.01ms!important}.spin,.pulse,.lbar.ind i,.sk,.hero.loading,.cltab.working .cst i{animation:fa 2.4s ease-in-out infinite!important}.lbar.ind i{width:100%!important}}
-html.still *,html.still *:before,html.still *:after{animation:none!important;transition-duration:.01ms!important}html.still .spin,html.still .pulse,html.still .lbar.ind i,html.still .sk,html.still .hero.loading,html.still .step.active .dot:after,html.still .cltab.working .cst i{animation:fa 2.4s ease-in-out infinite!important}html.still .lbar.ind i{width:100%!important}  /* «Анімації» off in Studio's own settings */
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.spin,.pulse,.lbar.ind i,.sk,.hero.loading,.cltab.working .cst i{animation:fa 2.4s ease-in-out infinite!important}.lbar.ind i{width:100%!important}}
+html.still *,html.still *:before,html.still *:after{animation:none!important;transition:none!important}html.still .spin,html.still .pulse,html.still .lbar.ind i,html.still .sk,html.still .hero.loading,html.still .step.active .dot:after,html.still .cltab.working .cst i{animation:fa 2.4s ease-in-out infinite!important}html.still .lbar.ind i{width:100%!important}  /* «Анімації» off in Studio's own settings */
 @keyframes fa{50%{opacity:.4}}
 @media (prefers-contrast:more){:root{--line:#4a5364;--line2:#7b8699;--muted:#c0c7d3;--text2:#e6e8ed}}
 @media (forced-colors:active){.bar,.lbar{border:1px solid}.bar i,.lbar i,.dotst,.pulse,.cst i{background:Highlight!important;forced-color-adjust:none}.pcard.on,.er.on,.game.on{outline:2px solid Highlight;outline-offset:-2px}}
@@ -306,14 +306,16 @@ html.noside .wrap{grid-template-columns:48px minmax(0,1fr)}html.focus .wrap{grid
 html.noside aside{padding:8px 6px}html.noside :is(#side,.aistat,.side-top .primary,.sidehide,.appver .wide,.verrow button:not(#gear)){display:none}html.noside .sideshow,html.noside #gear{display:inline-flex;align-items:center;justify-content:center;flex:none;margin:0 auto}html.noside .appver{margin-top:auto;padding:8px 0 2px}html.noside .appver .ic{margin:0}html.noside .appver .primary{padding:0}
 /* DWM is visible only behind the project sidebar, including its collapsed state. */
 main{background:var(--bg)}
-html.acrylic,html.acrylic body{background:transparent}
-html.acrylic aside{
+@media not (prefers-reduced-transparency:reduce){
+ html.acrylic,html.acrylic body{background:transparent}
+ html.acrylic aside{
+  background:rgba(8,9,12,var(--glass-tint,.68));
   --panel:rgba(255,255,255,.035);--panel2:rgba(255,255,255,.065);
   --line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.13)
+ }
+ html.acrylic aside button:hover{background:rgba(255,255,255,.07)}
 }
-html.acrylic aside button:hover{background:rgba(255,255,255,.07)}
-html.acrylic.solid-glass,html.acrylic.solid-glass body{background:var(--bg)}
-@media (forced-colors:active){html.acrylic body,html.acrylic aside{background:Canvas!important}}
+@media (forced-colors:active){html.acrylic body,html.acrylic aside{background:Canvas}}
 /* a control that looks like the text around it: rows and numbers that open something work from the keyboard too */
 button.rowlink{display:inline;height:auto;padding:0;border:0;border-radius:3px;background:none!important;font:inherit;color:inherit;white-space:normal;text-align:inherit;text-decoration:inherit;text-underline-offset:inherit}
 button.imgbtn{display:block;width:100%;height:auto;padding:0;border:0;background:none!important;border-radius:8px}.edlist:focus-visible{outline-offset:-2px}
@@ -477,7 +479,7 @@ main.fill:has(#edbody) .live .lbar{flex:1;min-width:48px;margin:0}
 @container(max-width:1060px){#edbody .ep-save button{font-size:12px;padding-inline:4px}#edsave .ic{display:none}}
 @container(min-width:670px){
  #edbody.columns{--dock:clamp(215px,var(--dock-size,24%),max(215px,100% - 720px));--left:clamp(285px,var(--list-size,35%),100% - var(--dock) - 330px);grid-template-columns:var(--left) minmax(0,1fr) var(--dock);grid-template-rows:minmax(0,1fr)}
- #edbody.columns.fold{--dock:0px;grid-template-columns:var(--left) minmax(0,1fr) 0px}
+ #edbody.columns.fold{--dock:0px}
  .columns .edpane{grid-area:1/2;max-height:none;border-left:1px solid var(--line2);border-top:none}
  #edbody.columns #edrefs{grid-area:1/3}
  .columns #grip-pane{display:none}
