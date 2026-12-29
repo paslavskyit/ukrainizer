@@ -312,10 +312,7 @@ html.acrylic aside{
   --line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.13)
 }
 html.acrylic aside button:hover{background:rgba(255,255,255,.07)}
-@media (prefers-reduced-transparency:reduce){
- html.acrylic,html.acrylic body{background:var(--bg)}
- html.acrylic aside{background-color:var(--side)!important}
-}
+html.acrylic.solid-glass,html.acrylic.solid-glass body{background:var(--bg)}
 @media (forced-colors:active){html.acrylic body,html.acrylic aside{background:Canvas!important}}
 /* a control that looks like the text around it: rows and numbers that open something work from the keyboard too */
 button.rowlink{display:inline;height:auto;padding:0;border:0;border-radius:3px;background:none!important;font:inherit;color:inherit;white-space:normal;text-align:inherit;text-decoration:inherit;text-underline-offset:inherit}

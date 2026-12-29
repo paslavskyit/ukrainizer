@@ -10,10 +10,14 @@ const css=v=>getComputedStyle(document.documentElement).getPropertyValue("--"+v)
 const APP="ЇҐЄ Studio";
 let PF=__PREFS__;  // Studio's settings (studio.py PREFS)
 const ACRYLIC=!!(window.chrome&&chrome.webview),SHELLV=+(/StudioShell\/(\d+)/.exec(navigator.userAgent)||[])[1]||0;  // inside studio/shell; what that window understands
+const reducedGlass=matchMedia("(prefers-reduced-transparency:reduce)");
 function applyTint(){
- const active=document.documentElement.classList.contains("acrylic");
+ const root=document.documentElement;
+ root.classList.toggle("solid-glass",reducedGlass.matches);
+ const active=root.classList.contains("acrylic")&&!reducedGlass.matches;
  document.querySelector("aside").style.backgroundColor=active?"rgba(8,9,12,"+((PF.glass_tint??68)/100)+")":"";
 }
+reducedGlass.addEventListener("change",applyTint);
 const GLASS=()=>ACRYLIC&&PF.glass;document.documentElement.classList.toggle("acrylic",GLASS());applyTint();document.documentElement.classList.toggle("still",!PF.motion);document.documentElement.classList.toggle("noside",!PF.side);
 /* Edge --app window (no StudioShell): an Edge that already runs in the background ignores --window-size, so the page gives
    its own window the default size (WINDOW in studio.py) once per window; reloads and later resizing by hand are left alone */
