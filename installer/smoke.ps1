@@ -44,7 +44,17 @@ try {
     for ($i = 0; $i -lt 20 -and (Test-Path "$app"); $i++) { Start-Sleep -Milliseconds 500 }
     if (Test-Path "$app") { throw "після видалення лишилося: $((Get-ChildItem "$app" -Recurse -File | Select-Object -First 5).FullName)" }
     if (-not (Test-Path "$T\Мої ігри\games")) { throw 'видалення зачепило теку проєктів' }
-    if (-not ([IO.File]::ReadAllText("$T\un.log")).Contains("$T\Мої ігри")) { throw 'деінсталятор не сказав, де лишилися переклади' }
+    # Inno runs a temporary copy after the original uninstaller exits. It owns the log until cleanup ends.
+    for ($attempt = 0; ; $attempt++) {
+        try {
+            $log = [IO.File]::ReadAllText("$T\un.log")
+            break
+        } catch [IO.IOException] {
+            if ($attempt -ge 120) { throw }
+            Start-Sleep -Milliseconds 250
+        }
+    }
+    if (-not $log.Contains("$T\Мої ігри")) { throw 'деінсталятор не сказав, де лишилися переклади' }
     if ((Test-Path "$T\p\Local\YiGeYe\studio.json") -eq $Forget.IsPresent) { throw 'налаштування: мають лишитися, а з -Forget — зникнути' }
     'інсталятор: встановлення, робота й видалення — OK'
 } finally {
