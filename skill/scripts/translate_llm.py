@@ -90,7 +90,10 @@ def log_usage(cl, work, kind, rows):
     tin, out, sec, wh, usd = (a - b for a, b in zip(now, was))
     if not sec: return
     row = {'t': round(time.time()), 'by': cl.by, 'model': cl.model, 'kind': kind, 'lines': len(rows), 'words': sum(len(x['en'].split()) for x in rows),
-           'in': tin, 'out': out, 'sec': round(sec, 1), 'wh': round(wh, 3), 'usd': round(usd, 5)}
+           'in': tin, 'out': out, 'sec': round(sec, 1), 'wh': round(wh, 3), 'usd': round(usd, 10)}
+    cached = getattr(cl, 'cached_tokens', 0)
+    row['cached'] = max(0, cached - getattr(cl, 'logged_cached', 0))
+    cl.logged_cached = cached
     if getattr(cl, 'limits', None): row['rl'] = cl.limits  # what the provider said about its limits in the last answer
     if getattr(cl, 'via', ''): row['via'] = cl.via  # Claude Code through an API key: real money, not the subscription
     if getattr(cl, 'price', 1) is None and (tin or out) and not usd: row['unpriced'] = True
@@ -184,7 +187,9 @@ class Client:
         self.tin = self.tokens = self.seconds = self.wh = self.usd = 0  # tokens of requests and of answers, time, energy, dollars
         self.price = PV.price(provider, model, price); self.limits = {}
         self.budget_usd, self.budget_tokens = budget_usd, budget_tokens  # what this run may spend; None: no limit
-        if budget_usd is not None and not self.price and provider != 'openrouter':  # OpenRouter says itself what an answer cost
+        self.cached_tokens = 0
+        self.max_output = 16000
+        if budget_usd is not None and not self.price:
             sys.exit(f'Ціна моделі «{model}» невідома, тож ліміт у доларах не спрацює. Впишіть ціну в налаштуваннях ЇҐЄ Studio (--price-in, --price-out) або поставте ліміт у токенах')
         self.headers = {'Content-Type': 'application/json', 'User-Agent': 'translate-llm'}
         self.key = (key if key is not None else os.environ.get(env, '') if env else '').strip()
@@ -197,6 +202,22 @@ class Client:
             raise Budget(f'Досягнуто ліміту витрат: ${self.usd:.2f} з дозволених ${self.budget_usd:.2f}. Підніміть ліміт у налаштуваннях ЇҐЄ Studio або продовжіть наступного місяця')
         if self.budget_tokens is not None and self.tin + self.tokens >= self.budget_tokens:
             raise Budget(f'Досягнуто ліміту токенів: {self.tin + self.tokens} з дозволених {self.budget_tokens}. Підніміть ліміт у налаштуваннях ЇҐЄ Studio')
+
+    def output_limit(self, messages):
+        """Conservatively reserve UTF-8 bytes plus framing, then cap generated tokens."""
+        if self.budget_tokens is None and self.budget_usd is None: return None
+        prompt = len(json.dumps(messages, ensure_ascii=False).encode()) + 64 + 16 * len(messages)
+        self.reserved_input = prompt
+        limit = 16000
+        if self.budget_tokens is not None:
+            limit = min(limit, int(self.budget_tokens - self.tin - self.tokens - prompt))
+            if limit < 1: raise Budget('Недостатньо токенів для наступного запиту')
+        if self.budget_usd is not None:
+            pin, pout = self.price
+            left = (self.budget_usd - self.usd) * 1e6 - prompt * pin
+            if pout: limit = min(limit, int(left / pout))
+            if left < 0 or limit < 1: raise Budget('Недостатньо ліміту витрат для наступного запиту')
+        return limit
 
     def cost(self, tin, out, reported=None):
         """Dollars of one answer: what the provider says it cost, else tokens × price; an unknown price counts as 0 (marked in the log)."""
@@ -257,7 +278,7 @@ class Client:
         if not self.ac:
             try: self.sdk, self.ac = PV.anthropic_client(self.key, base_url=self.url, max_retries=4, timeout=600)
             except ValueError as e: sys.exit(str(e))
-        A = self.sdk; kw = {'model': self.model, 'max_tokens': 16000, 'system': messages[0]['content'], 'messages': messages[1:]}
+        A = self.sdk; kw = {'model': self.model, 'max_tokens': self.max_output, 'system': messages[0]['content'], 'messages': messages[1:]}
         if self.effort and not re.match(r'claude-(haiku-4|sonnet-4-5|opus-4-[01]|3)', self.model): kw['output_config'] = {'effort': self.effort}
         try: raw = self.ac.messages.with_raw_response.create(**kw)
         except (A.EnforcedSpendLimitReachedError, A.ContractSpendLimitReachedError, A.PaymentRequiredError) as e:  # before RateLimitError: they are its kind
@@ -272,6 +293,7 @@ class Client:
         except A.APIStatusError as e: sys.exit(f'Anthropic: {e.status_code} {e.message}')
         except A.APIConnectionError: sys.exit('Немає зв\'язку з Anthropic. Перевірте інтернет і продовжіть')
         self.limits = rate_limits(raw.headers) or self.limits; m = raw.parse(); u = m.usage
+        self.cached_tokens += u.cache_read_input_tokens or 0
         tin = u.input_tokens + (u.cache_creation_input_tokens or 0) + (u.cache_read_input_tokens or 0)
         text = '' if m.stop_reason == 'refusal' else ''.join(b.text for b in m.content if b.type == 'text')
         return text, tin, u.output_tokens
@@ -279,6 +301,8 @@ class Client:
     def ask(self, messages, keys=None, temperature=0.3):
         """Answer text. keys: the JSON object must have exactly these."""
         self.spend(); t = time.time()
+        limit = self.output_limit(messages)
+        self.max_output = limit or 16000
         if self.api == 'anthropic':
             out, tin, tout = self.anthropic(messages); self.tin += tin; self.tokens += tout; self.usd += self.cost(tin, tout)
         elif self.local:
@@ -288,10 +312,20 @@ class Client:
             out = r['message']['content']; self.tokens += r.get('eval_count', 0); self.tin += r.get('prompt_eval_count', 0); self.wh += w.wh
         else:
             body = {'model': self.model, 'messages': messages, 'temperature': temperature}
+            if limit:
+                body['max_completion_tokens' if self.name == 'openai' else 'max_tokens'] = limit
             if keys: body['response_format'] = {'type': 'json_object'}
             if self.name == 'openrouter': body['usage'] = {'include': True}  # the answer then says what it cost
             r = self.post('/chat/completions', body); out = (r.get('choices') or [{}])[0].get('message', {}).get('content') or ''
             u = r.get('usage') or {}; tin, tout = u.get('prompt_tokens') or 0, u.get('completion_tokens') or 0
+            if limit and ('prompt_tokens' not in u or 'completion_tokens' not in u):
+                # No reliable usage: charge the reservation and stop instead of retrying for free.
+                self.tokens += limit
+                self.tin += self.reserved_input
+                self.usd += self.cost(self.reserved_input, limit)
+                self.seconds += time.time() - t
+                raise Budget('Провайдер не повернув даних про токени. Враховано резерв запиту.')
+            self.cached_tokens += (u.get('prompt_tokens_details') or {}).get('cached_tokens') or 0
             self.tokens += tout; self.tin += tin; self.usd += self.cost(tin, tout, u.get('cost'))
         self.seconds += time.time() - t
         return out

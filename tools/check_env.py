@@ -1,4 +1,4 @@
-"""Перевірка середовища ЇҐЄ Studio і скіла ukrainizer: пакети з requirements.txt, словники, скіл, Claude Code.
+"""Перевірка середовища ЇҐЄ Studio і скіла ukrainizer: пакети з requirements.txt, словники, скіл, Claude Code і Codex.
 
 Запуск:  venv_uk\\Scripts\\python -I tools\\check_env.py
 Код виходу 0 — усе гаразд, 1 — чогось бракує (що саме — видно в таблиці).
@@ -98,7 +98,14 @@ check('Pillow (обкладинки, прев\'ю)', module('PIL', 'pillow'))
 check('numpy (обкладинки)', module('numpy', 'numpy'))
 check('pycryptodome (AES pak)', module('Crypto', 'pycryptodome'))
 check('UnityPy (ігри на Unity)', module('UnityPy', 'UnityPy'))
-check('Скіл ukrainizer у Claude Code', skill_link)
+sys.path.insert(0, os.path.join(ROOT, 'studio'))
+from agents import codex
+
+def codex_cli():
+    return codex.command()[0]
+
+check('Codex CLI', codex_cli, required=False)
+check('Скіл ukrainizer у Claude Code', skill_link, required=not codex.find())
 check('Claude Code', claude_cli, required=False)
 check('Вікно Studio з прозорістю', shell_window, required=False)
 check('Локальна модель', local_model, required=False)

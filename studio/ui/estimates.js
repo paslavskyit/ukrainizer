@@ -1,0 +1,74 @@
+async function runEst(btn){const id=CUR;$("est").innerHTML=`<div class="lbar ind"><i></i></div><span class="muted">Рахую прогноз…</span>`;try{const r=await busy(btn,()=>api(`/api/estimate?id=${encodeURIComponent(id)}&cx=${$("cx").value}`));costSay("est",id,`<pre>${esc(r.text)}</pre>`);}catch(e){costSay("est",id,`<span class="warn">${esc(e.message)}</span>`);}}
+async function runActual(btn){const id=CUR;$("act").innerHTML=`<div class="lbar ind"><i></i></div><span class="muted">Читаю журнали ШІ (великі файли — до хвилини)…</span>`;
+ let r;try{r=await busy(btn,()=>api(`/api/actual?id=${encodeURIComponent(id)}`));}catch(e){return costSay("act",id,`<span class="warn">${esc(e.message)}</span>`);}
+ costSay("act",id,r.length?r.map((s,i)=>`<details style="margin-bottom:6px"><summary>${esc(s.date)} · сесія ${esc(s.session)} · <b>${s.usd!=null?"$"+s.usd.toFixed(2):"?"}</b> API-еквівалента</summary><pre>${esc(s.report)}</pre></details>`).join("")
+  :`<span class="muted">Сесій, де згадується ця гра, не знайдено.</span>`);}
+
+function renderRelease(){const r=DET.release,p=DET.project,pk=r.packages[0],ae=document.activeElement,typing=ae&&/^hf-(uk|en)$/.test(ae.id)&&[ae.id,ae.selectionStart,ae.selectionEnd];
+ const ck=(ok,label,note)=>`<div class="check"><span class="${ok===true?"ok":ok===false?"bad":"warn"}">${ST(ok===true?"check":ok===false?"x":"warn")}<span class="vh">${ok===true?"гаразд":ok===false?"не гаразд":"увага"}</span></span><span class="lbl">${label}${note?`<span class="note">${esc(note)}</span>`:""}</span></div>`;
+ const texts=r.texts||[];
+ const hfx=pk?hotfixHTML(DET.hotfix,pk):"";
+ setPage(`${pk?"":`<div class="rowflex" style="margin-bottom:14px"><button class="primary" onclick="hfGo(this)">${I.term}Підготувати перший реліз v1.0 з ШІ</button><span class="muted small">ШІ почне у вкладці «ШІ»</span></div>`}
+ ${hfx}
+ ${DET.credits?`<div class="card" style="margin-bottom:14px">${cardHead("Автори перекладу",`<button class="ghost mini" onclick="copy(DET.credits)">Скопіювати</button>`)}<div class="md small">${mdBlock(DET.credits.replace(/^## .*\n/,""))}</div><div class="small muted" style="margin-top:6px">Пораховано з частин, які кожен узяв, і з журналів правок. ШІ вписує цей список у README мода; перед публікацією його можна поправити.</div></div>`:""}
+ ${versionsHTML(DET.versions||[])}
+ <div class="card" style="margin-bottom:14px">${hfx.includes("openDir('release'")?"<h2>Пакети</h2>":cardHead("Пакети",relDir())}${r.packages.length?`<table><tr><th>Архів</th><th>Версія</th><th>Гра</th><th class="num">Розмір</th><th>Дата</th><th>Стан</th></tr>${r.packages.map(k=>`<tr><td>${esc(k.name)}</td><td>${esc(k.version||"?")}</td><td>${esc(k.game_version||"?")}</td><td class="num">${(k.size/1048576).toFixed(1)} МБ</td><td>${new Date(k.mtime*1000).toLocaleDateString("uk-UA")}</td>
+  <td>${k.ok?'<span class="ok">цілий</span>':'<span class="bad">пошкоджений</span>'}${k.outdated?' · <span class="warn">гра оновилася</span>':""}</td></tr>`).join("")}</table>`:`<span class="muted">Релізів ще немає.</span>`}</div>
+ <div class="relgrid"><div class="card"><h2>Перевірка перед публікацією</h2>${pk?[
+   ck(pk.ok,"Архів відкривається без помилок",pk.files+" файлів"),
+   ck(!pk.forbidden.length,"Немає файлів, які Nexus кладе на карантин",pk.forbidden.length?pk.forbidden.slice(0,3).join(", "):".bat .exe .ps1 … відсутні"),
+   ck(!DET.tags_left,"Змінні, теги й переноси в рядках цілі",DET.tags_left?`рядків із зауваженнями: ${DET.tags_left} — вкладка «Перевірка»`:""),
+   ck(pk.readme,"README_UA_EN.txt в архіві"),
+   ck(pk.build?(!pk.outdated):null,"Версія гри збігається з установленою",pk.build?`реліз: ${pk.build} · зараз: ${DET.build||"?"}`:"у README немає номера збірки"),
+   ck(r.covers.length>=2,"Обкладинки 1920×1080 і 616×353",r.covers.length+" з 2"),
+   ...texts.filter(t=>!t.optional).map(t=>ck(t.exists?(t.links?true:null):false,"Текст: "+t.label,t.exists?(t.links?"є Twitch і monobank":"нема посилань Twitch/monobank"):"файлу немає"))].join(""):`<span class="muted">Спершу потрібен реліз.</span>`}</div>
+  <div class="card"><h2>Тексти для публікації</h2>${texts.map(t=>`<div class="check"><span class="lbl">${esc(t.label)}<span class="note">${esc(t.file)}</span></span>${t.exists?`<button class="ghost" onclick="viewText('${t.file}','${esc(t.label)}',this)" aria-label="Переглянути: ${esc(t.label)}">${I.eye}Переглянути</button>`:""}<button class="ghost" onclick="relEdit('${t.file}','${esc(t.label)}',this)" aria-label="${t.exists?"Змінити":"Написати"}: ${esc(t.label)}">${t.exists?I.edit+"Змінити":I.plus+"Написати"}</button>${""}</div>`).join("")}</div></div>
+  ${r.covers.length?`<div class="card"><h2>Обкладинки</h2><div class="grid">${r.covers.map(c=>`<button class="imgbtn" onclick="big('${esc(c).replace(/\\/g,"\\\\")}')" title="Показати в повному розмірі"><img class="cover fade" alt="${esc(c.split(/[\\/]/).pop())}" loading="lazy" onload="this.classList.add('in')" src="${img(c)}"></button>`).join("")}</div></div>`:""}`);
+ hfSync();if(typing&&$(typing[0])&&document.activeElement!==$(typing[0])){$(typing[0]).focus({preventScroll:true});$(typing[0]).setSelectionRange(typing[1],typing[2]);}}
+const cardHead=(t,btn)=>`<div class="rowflex" style="margin-bottom:7px"><h2 style="margin:0;margin-right:auto">${t}</h2>${btn}</div>`;  // a button in the card's title line takes no height of its own
+const relDir=()=>DET.release.dir?`<button class="ghost mini" onclick="openDir('release',this)" title="Відкрити теку релізу в Провіднику">${I.folder}Тека релізу</button>`:"";
+function hotfixHTML(hf,pk){if(!hf)return"";
+ if(hf.error)return `<div class="banner warn">${I.warn}<span>Не вдалося порахувати зміни від релізу: ${esc(hf.error)}</span></div>`;
+ const btn=label=>`<button class="primary" onclick="hfGo(this)">${I.term}${label}</button>`,hint=`<span class="muted small">ШІ почне у вкладці «ШІ»</span>`;
+ if(!hf.snapshot)return `<div class="card" style="margin-bottom:14px">${cardHead("Наступний хотфікс",relDir())}<div class="banner warn">${I.warn}<span>Немає знімка релізу v${esc(hf.released)} — ${APP} не знає, з якими рядками вийшла ця версія, тож не може порахувати зміни.</span></div>
+  <div class="rowflex">${btn("Попросити ШІ відновити знімок v"+esc(hf.released))}${hint}</div></div>`;
+ const out=pk&&pk.outdated;
+ if(!hf.count)return `<div class="card" style="margin-bottom:14px">${cardHead("Наступний хотфікс",relDir())}<div class="big" style="font-size:17px">Від v${esc(hf.snapshot)} змін у перекладі немає</div>
+  <div class="muted small" style="margin:2px 0 ${out?10:0}px">Знімок релізу v${esc(hf.snapshot)} від ${esc(hf.date)}. Правте рядки в «Редакторі» — тут з'явиться список змін для v${esc(hf.next)}.</div>
+  ${out?`<div class="banner warn">${I.warn}<span>Гра оновилася після релізу — можливо, мод треба перезібрати.</span></div><div class="rowflex">${btn("Перевірити й перезібрати під нову версію гри (v"+esc(hf.next)+") з ШІ")}${hint}</div>`:""}</div>`;
+ const rows=hf.rows.map(x=>{const[o,n]=diffHL(x.old,x.new);return `<tr class="grp" onclick="edGoKey(${esc(JSON.stringify(x.id))})" title="Відкрити в редакторі"><td class="small"><div class="muted" style="font-family:Consolas,monospace;font-size:11px;word-break:break-all">${esc(x.id)}</div><button class="rowlink">${esc(x.en||x.id)}</button></td>
+  <td class="small">${o==null?'<span class="muted">— (не було)</span>':o}</td><td class="small">${n==null?'<span class="bad">рядок прибрано</span>':n}</td>
+  <td>${x.by==="user"?'<span class="tag mine">ваша правка</span>':'<span class="tag">ШІ / інше</span>'}</td></tr>`;}).join("");
+ const m=DET.mod||{},pack=hf.pack||[],v=HF.pid===CUR&&HF.ver===hf.major?hf.major:hf.next,ok=m.can&&!pack.length,why=[m.can?"":m.why,...pack].filter(Boolean);
+ return `<div class="card" style="margin-bottom:14px"><div class="rowflex" style="margin-bottom:6px"><h2 style="margin:0">Наступна версія</h2><select id="hf-ver" aria-label="Номер версії" onchange="HF.ver=this.value;RENDER.release()"><option value="${esc(hf.next)}" ${v===hf.next?"selected":""}>v${esc(hf.next)} — хотфікс</option><option value="${esc(hf.major)}" ${v===hf.major?"selected":""}>v${esc(hf.major)} — велика переробка</option></select><span style="flex:1"></span>${relDir()}<button class="ghost" onclick="hfGo(this,HF.ver==='${esc(hf.major)}')" title="ШІ перевірить рядки, збере мод, запакує архів і оновить тексти у вкладці «ШІ»">${I.term}Усе зробити з ШІ</button></div>
+  ${out?`<div class="banner warn">${I.warn}<span>Гра оновилася після релізу: у ній могли змінитися тексти. Спершу нехай ШІ перевірить, чи мод їй підходить.</span>${btn("Перевірити з ШІ")}</div>`:""}
+  <ol class="hfs"><li><h3>Зміни: ${fmt(hf.count)} ${plural(hf.count,"рядок","рядки","рядків")} від v${esc(hf.snapshot)}</h3>
+   <div class="muted small" style="margin-bottom:6px">Ваших правок у редакторі: ${fmt(hf.mine)}. Версія v${esc(hf.snapshot)} вийшла ${esc(hf.date)}.</div>
+   <details ${hf.count<=8?"open":""}><summary class="small" style="cursor:pointer;margin-bottom:6px">Список змін${hf.count>hf.rows.length?` (перші ${hf.rows.length})`:""}</summary>
+    <div><table><tr><th style="width:30%">Оригінал</th><th>Було у v${esc(hf.snapshot)}</th><th>Стало</th><th></th></tr>${rows}</table></div></details></li>
+  <li><h3>Перевірка змінених рядків</h3><div id="hf-check">${hfCheckHTML()}</div></li>
+  <li><h3>Що нового</h3><div class="hfn"><div><label for="hf-uk">Українською, кожна зміна з нового рядка</label><textarea id="hf-uk" lang="uk" rows="5" maxlength="8000" placeholder="Виправлено описки в діалогах." oninput="hfType()"></textarea></div><div><label for="hf-en">Англійською, для Nexus і README</label><textarea id="hf-en" lang="en" rows="5" maxlength="8000" placeholder="Fixed typos in dialogue." oninput="hfType()"></textarea></div></div>
+   <div class="rowflex" style="margin-top:8px"><button onclick="hfNotes(this)">${I.spark}Написати з ШІ</button><span class="small muted">один короткий запит за списком змін; потім можна поправити</span></div></li>
+  <li><h3>Збірка й архів</h3>${ok?`<div class="rowflex"><button class="primary" onclick="hfPack(this)" ${m.on?"disabled":""}>${I.check}Випустити v${esc(v)}</button></div><div class="small muted" style="margin-top:6px">${APP} збере мод і поставить його в гру, зробить архів за зразком v${esc(hf.released)}, допише «Що нового» в README й список змін для Nexus і запам'ятає рядки цієї версії. ШІ для цього не потрібен.</div>${(hf.extra||[]).map(x=>`<div class="small warn" style="margin-top:4px">${esc(x)}</div>`).join("")}`
+   :`<div class="muted" style="margin-bottom:8px">Цю версію поки що має зібрати ШІ: ${esc(why.join("; "))}.</div>${btn("Підготувати v"+esc(v)+" з ШІ").replace("hfGo(this)",`hfGo(this,${v===hf.major})`)}${m.need==="teach"?`<div class="small muted" style="margin-top:6px">Заодно він запише, як збирати цю гру: наступного разу ${APP} зробить це сама.</div>`:""}`}</li></ol></div>`;}
+/* the notes live here, not in the page's HTML: a re-draw must not take away what is being typed */
+let HF={pid:"",from:"",ver:"",uk:"",en:"",check:null,t:0};
+function hfSync(){const hf=DET.hotfix;if(!hf||!hf.notes)return;if(HF.pid!==CUR||HF.from!==hf.snapshot){clearTimeout(HF.t);HF={pid:CUR,from:hf.snapshot,ver:"",uk:hf.notes.uk,en:hf.notes.en,check:null,t:0};}
+ for(const k of ["uk","en"]){const e=$("hf-"+k);if(e&&e.value!==HF[k])e.value=HF[k];}if($("hf-check"))hfCheck();}
+function hfType(){HF.uk=$("hf-uk").value;HF.en=$("hf-en").value;clearTimeout(HF.t);const id=CUR,o={uk:HF.uk,en:HF.en,version:HF.ver||DET.hotfix.next};HF.t=setTimeout(()=>api("/api/hotfix/save",{id,...o}).catch(e=>toast(e.message)),700);}
+async function hfNotes(b){if((HF.uk||HF.en).trim()&&!b.dataset.armed){b.dataset.armed=1;const h=b.innerHTML;b.innerHTML=`${I.warn}Замінити написане?`;setTimeout(()=>{if(b.isConnected&&b.dataset.armed){delete b.dataset.armed;b.innerHTML=h;}},4000);return;}
+ delete b.dataset.armed;const id=CUR;b.innerHTML=`${I.spark}Написати з ШІ`;try{const r=await busy(b,()=>api("/api/hotfix/ai",{id,version:HF.ver||DET.hotfix.next}));if(CUR!==id)return;clearTimeout(HF.t);HF.uk=r.uk;HF.en=r.en;hfSync();}catch(e){toast(e.message);}}
+async function hfPack(b){const e=["uk","en"].map(k=>$("hf-"+k)).find(x=>!x.value.trim());if(e){toast("Напишіть, що нового: українською й англійською");e.focus();return;}clearTimeout(HF.t);await modGo("hotfix",b,{version:HF.ver||DET.hotfix.next,uk:HF.uk,en:HF.en});}
+async function hfCheck(){const id=CUR,k=DET.ver;if(HF.check&&HF.check.k===k)return;HF.check={k,wait:!HF.check,...(HF.check?{r:HF.check.r}:{})};
+ try{const r=await api("/api/hotfix/check?id="+encodeURIComponent(id));if(HF.pid!==id)return;HF.check={k,r};}catch(e){HF.check={k,err:e.message};}if($("hf-check"))$("hf-check").innerHTML=hfCheckHTML();}
+function hfCheckHTML(){const c=HF.pid===CUR&&HF.check;if(!c||!c.r&&!c.err)return `<span class="small muted"><span class="spin"></span> Перевіряю…</span>`;if(c.err)return `<span class="small warn">Не вдалося перевірити: ${esc(c.err)}</span>`;const r=c.r;
+ if(!r.total)return `<span class="ok">${ST("check")} Зауважень немає</span>${r.dict?"":` <span class="small muted">(без словника: його ставить setup)</span>`}`;
+ return `<details ${r.total<=6?"open":""}><summary class="small warn" style="cursor:pointer;margin-bottom:4px">Зауважень: ${fmt(r.total)}. Це не завадить випустити версію, але гляньте</summary>${r.bad.map(x=>`<div class="check"><span class="lbl">${esc(x.uk)}<span class="note">${esc(x.kind)}: ${esc([x.label,x.note].filter(Boolean).join(" — "))}</span></span><button class="ghost" onclick="edGoKey(${esc(JSON.stringify(x.id))})">${I.edit}Відкрити</button></div>`).join("")}</details>`;}
+function versionsHTML(vs){if(!vs.length)return"";NOTES=vs;
+ return `<div class="card" style="margin-bottom:14px"><h2>Історія версій</h2><table><tr><th>Версія</th><th>Дата</th><th>Збірка гри</th><th class="num">Змінено рядків</th><th></th></tr>${vs.map((v,i)=>`<tr><td><b>v${esc(v.version)}</b></td><td>${esc(v.date)}</td><td>${esc(v.build||"—")}</td>
+  <td class="num">${v.changed==null?'<span class="muted">перша</span>':fmt(v.changed)}</td><td>${v.notes?`<button class="ghost mini" onclick="showText('Що нового у v${esc(v.version)}',NOTES[${i}].notes)">${I.eye}Що нового</button>`:""}</td></tr>`).join("")}</table></div>`;}
+let T_RAW="";  // what «Скопіювати» copies: the text as it is, also when it is shown as markdown
+function setText(text){T_RAW=text;$("t-body").innerHTML=`<pre style="white-space:pre-wrap">${esc(text)}</pre>`;}
+function showText(title,text){$("t-title").textContent=title;setText(text);openM("m-text");}
+/* CHANGELOG.md for people: every version a section that folds, the newest `open` of them unfolded */
+function mdInline(s){return esc(s).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>').replace(/\[([^\]]+)\]\([^)]+\)/g,"$1");}

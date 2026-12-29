@@ -28,7 +28,10 @@ jobs:
           paths = subprocess.check_output(['git', 'ls-files', '-z', '*.py']).decode().split('\0')
           for path in filter(None, paths):
               compile(Path(path).read_bytes(), path, 'exec')
-          html = Path('studio/index.html').read_text(encoding='utf-8')
+          import sys
+          sys.path.insert(0, str(Path('studio').resolve()))
+          import ui
+          html = ui.page()
           scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
           if not scripts:
               raise SystemExit('Studio inline script not found')

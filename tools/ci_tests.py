@@ -19,8 +19,8 @@ def run_suite(name, args, root):
 def main():
     root = Path(os.environ['RUNNER_TEMP']) / 'studio-tests'
     root.mkdir(exist_ok=True)
-    suites = {'selftest': ['tools/selftest.py']}
-    for part in ('main', 'build', 'chat'):
+    suites = {'selftest': ['tools/selftest.py'], 'performance': ['tools/performance.py'], 'regressions': ['tools/regressions.py']}
+    for part in ('main', 'build', 'chat', 'layout'):
         suites[part] = ['tools/uitest.py', '--' + part, '--shots', str(root / part)]
     failed = []
     with (

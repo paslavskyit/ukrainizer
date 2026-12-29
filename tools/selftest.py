@@ -5,10 +5,67 @@
 import shutil, json, os, subprocess, sys, tempfile, threading, time
 sys.dont_write_bytecode = True
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import test_profile  # noqa: E402, F401
 sys.path.insert(0, os.path.join(ROOT, 'studio'))
 import studio as S  # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import release_snapshot as R  # noqa: E402  (studio put skill/scripts on sys.path)
+
+# Large portable files, stale data, legacy snapshots and overlapping store identifiers.
+with tempfile.TemporaryDirectory() as temp:
+    from pathlib import Path
+    root = Path(temp)
+    src = root / 'Test_UA'; src.mkdir()
+    large = src / 'large.json'
+    with large.open('wb') as stream: stream.truncate((60 << 20) + 1)
+    p = dict(dir=str(src), id='Test_UA', uid='uid', title='Test', name='Test', store='gog', appid='42')
+    old = src / 'old.json'; old.write_text('{}')
+    assert S.backup_one(p, temp) == 2
+    old.unlink()
+    assert S.backup_one(p, temp) == 0
+    backup = root / 'Test_UA.uid'; meta = json.loads((backup / 'backup.json').read_text(encoding='utf8'))
+    games = [dict(store=k, appid='42', path=k) for k in ('steam', 'gog')]
+    dest = root / 'restored'
+    assert S.backups.restore(backup, dest, meta, games)['store'] == 'gog'
+    assert not (dest / old.name).exists() and (dest / large.name).stat().st_size == large.stat().st_size
+    with (backup / large.name).open('r+b') as fp: fp.write(b'X')
+    try: S.backups.restore(backup, root / 'corrupt', meta, games); raise AssertionError('checksum')
+    except ValueError as e: assert 'SHA-256' in str(e)
+    assert not (root / 'corrupt').exists()
+    (backup / large.name).unlink()
+    try: S.backups.restore(backup, root / 'broken', meta, games); raise AssertionError('missing file')
+    except ValueError: pass
+    del meta['manifest'], meta['sha256'], meta['version']
+    assert not S.backups.restore(backup, root / 'legacy', meta, games[:1])
+    assert (root / 'legacy' / old.name).exists()
+
+# Two concurrent operations share a single remaining allowance.
+from concurrent.futures import ThreadPoolExecutor
+ledger = {'tokens': 0}
+def charge(_):
+    with S.billing.reserve('test', True, lambda: False):
+        if S.billing.remaining(dict(budget_usd=None, budget_tokens=1), ledger)[1]:
+            time.sleep(.02)
+            ledger['tokens'] += 1
+with ThreadPoolExecutor(2) as pool: list(pool.map(charge, range(2)))
+assert ledger['tokens'] == 1
+from unittest.mock import patch, MagicMock
+# Single-line requests, reviews and notes must respect a batch paid by the same API key.
+proc = MagicMock()
+proc.poll.return_value = None
+with patch.dict(S.RUNS, {'game': dict(provider='anthropic', proc=proc)}), \
+     patch.object(S, 'agent_info', return_value={'auth': 'key'}), \
+     patch.object(S, 'prov_cfg', return_value={'budget_tokens': 10}):
+    for provider in ('anthropic', 'claude'):
+        try:
+            with S.allowance(provider): raise AssertionError('active batch did not reserve the budget')
+        except ValueError: pass
+    proc.poll.return_value = 0
+    with S.allowance('claude'): pass
+try:
+    with S.billing.reserve('test', True, lambda: True): raise AssertionError('batch still running')
+except ValueError: pass
 
 PIPE = os.path.join(ROOT, 'skill', 'scripts', 'pipeline.py')
 
@@ -21,6 +78,26 @@ def pipe(*args):
 
 
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+    import agent_read as AR
+    from pathlib import Path
+    source = Path(tmp) / 'notes.md'
+    cache = Path(tmp) / 'cache'
+    source.write_text('гра\n' * 60 + 'кінець\n', encoding='utf-8')
+    initial = AR.render(source, cache=cache)
+    token = initial.split()[1]
+    assert AR.render(source, token, cache=cache) == 'UNCHANGED ' + token
+    assert AR.render(source, cache=cache) == initial  # a new agent
+    assert AR.render(source, token, [1, 2], cache).startswith('FULL ')
+    stamp = source.stat().st_mtime_ns
+    source.write_text('гра\n' * 60 + 'гравці\n', encoding='utf-8')
+    os.utime(source, ns=(stamp, stamp))
+    delta = AR.render(source, token, cache=cache)
+    assert delta.startswith('DELTA ') and 'offset 60, remove 1, insert 1' in delta and 'гравці' in delta
+    assert AR.render(source, token, cache=cache).startswith('FULL ')  # stale snapshot
+    assert AR.changes([1, 2], [2], ['b']) == '@@ old offset 0, remove 1, insert 0 @@\n'
+    batch = Path(tmp) / 'rows.json'
+    put(batch, [{'id': 1}, {'id': 2, 'ctx': 'меню'}])
+    assert AR.render(batch, rows=[2, 2], cache=cache).endswith('{"id":2,"ctx":"меню"}\n')
     S.HOME = tmp  # Studio looks for projects (<Name>_UA) here
     d = os.path.join(tmp, 'T_UA'); os.makedirs(os.path.join(d, 'out'))
     tr, ov = os.path.join(d, 'translation_uk.json'), os.path.join(d, 'overrides.json')
@@ -162,16 +239,17 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     assert code == 200 and get(tr)[1]['uk'] == 'Зачинити' and S.PL.journal(d)[-1]['new'] == 'Зачинити', 'правка Studio (list)'
 
     # games outside Steam: GOG from the registry, a name for a folder chosen by hand, a cover only if the user wants one
-    import winreg, after_install as AI
-    key = rf'Software\YiGeYe selftest {os.getpid()}'; gog = os.path.join(tmp, 'GOG Games', 'Gwent'); os.makedirs(gog); was = S.GOG_KEY; S.GOG_KEY = (winreg.HKEY_CURRENT_USER, key)
-    try:
-        for n, v in (('77', {'gameID': '77', 'gameName': 'Гвинт', 'path': gog, 'BUILDID': '5'}), ('78', {'gameID': '78', 'gameName': 'Add-on', 'path': gog, 'dependsOn': '77'}), ('79', {'gameName': 'Gone', 'path': gog + 'x'})):
-            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, f'{key}\\{n}') as k:
-                for a, b in v.items(): winreg.SetValueEx(k, a, 0, winreg.REG_SZ, b)
-        assert S.gog_games() == [{'store': 'gog', 'appid': '77', 'title': 'Гвинт', 'path': gog, 'build': '5'}], S.gog_games()
-    finally:
-        S.GOG_KEY = was
-        for n in ('\\77', '\\78', '\\79', ''): winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key + n)
+    import after_install as AI
+    gog = os.path.join(tmp, 'GOG Games', 'Gwent'); os.makedirs(gog)
+    registry = MagicMock()
+    entries = {'77': {'gameID': '77', 'gameName': 'Гвинт', 'path': gog, 'BUILDID': '5'},
+               '78': {'gameName': 'Add-on', 'path': gog, 'dependsOn': '77'}, '79': {'path': gog + 'x'}}
+    root = MagicMock()
+    registry.OpenKey.side_effect = lambda parent, key, *a: MagicMock(__enter__=lambda _: entries[key]) if parent is root else root
+    registry.QueryInfoKey.side_effect = lambda k: (len(entries), 0) if k is root else (0, len(k))
+    registry.EnumKey.side_effect = lambda k, i: list(entries)[i]
+    registry.EnumValue.side_effect = lambda k, j: (*list(k.items())[j], 1)
+    assert S.gog_games(registry) == [{'store': 'gog', 'appid': '77', 'title': 'Гвинт', 'path': gog, 'build': '5'}]
     put(os.path.join(gog, 'goggame-77.info'), {'gameId': '77', 'rootGameId': '77', 'name': 'Gwent'}); put(os.path.join(gog, 'goggame-78.info'), {'gameId': '78', 'rootGameId': '77', 'name': 'Add-on'})
     g = S.folder_game(gog); assert (g['store'], g['appid'], g['title']) == ('gog', '77', 'Gwent'), g
     odd = os.path.join(tmp, 'My_game [x] v1.2'); os.makedirs(os.path.join(odd, 'G_Data')); assert S.folder_game(odd)['title'] == 'My game [x]', S.folder_game(odd)
@@ -468,12 +546,14 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     cl = TL.Client('custom', 'm', url=url, key='', price=(1.0, 10.0), budget_usd=0.0035)
     try: TL.translate(cl, rows, out, gl, size=2, work=tmp); assert False, 'бюджет'
     except TL.Budget as e: assert '$0.00' in str(e) or 'ліміту витрат' in str(e), e
-    assert len(get(out)) == 4 and abs(cl.usd - 0.004) < 1e-9, ('бюджет: два запити по $0.002, третій не пішов', cl.usd, get(out))
+    assert len(get(out)) == 2 and abs(cl.usd - 0.002) < 1e-9, ('бюджет: запит понад залишок не пішов', cl.usd, get(out))
     x = [json.loads(l) for l in open(TL.usage_path(tmp), encoding='utf-8')]
     assert x[-1]['by'] == 'custom' and x[-1]['usd'] == 0.002 and x[-1]['rl'] == {'remaining-tokens': '5000', 'reset-requests': '2s'}, ('журнал: ціна й ліміти', x[-1])
-    cl = TL.Client('openrouter', 'm', url=url, key='k'); FakeAPI.mode = 'cost'; FakeAPI.bodies.clear(); TL.translate(cl, rows, out, gl, size=2)
-    assert cl.usd == 0.25 and FakeAPI.bodies[0]['usage'] == {'include': True}, 'OpenRouter: ціну каже сам'
-    cl = TL.Client('custom', 'm', url=url, key='', budget_tokens=1000); os.remove(out); FakeAPI.mode = ''
+    assert 0 < FakeAPI.bodies[-1]['max_tokens'] < 350
+    os.remove(out)
+    cl = TL.Client('openrouter', 'm', url=url, key='k'); FakeAPI.mode = 'cost'; FakeAPI.bodies.clear(); TL.translate(cl, rows[:4], out, gl, size=2)
+    assert cl.usd == 0.5 and len(FakeAPI.bodies) == 2 and FakeAPI.bodies[0]['usage'] == {'include': True}, 'OpenRouter: ціну каже сам'
+    cl = TL.Client('custom', 'm', url=url, key='', budget_tokens=2500); os.remove(out); FakeAPI.mode = ''
     try: TL.translate(cl, rows, out, gl, size=2); assert False, 'ліміт токенів'
     except TL.Budget as e: assert 'токенів' in str(e) and len(get(out)) == 2, e
     FakeAPI.mode = 'reasoning'; os.remove(out); FakeAPI.bodies.clear(); TL.translate(TL.Client('custom', 'm', url=url, key=''), rows[:2], out, gl)
@@ -790,15 +870,39 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as w:
     try:
         one, two = os.path.join(w, 'one', 'skill'), os.path.join(w, 'two', 'skill')
         for k in (one, two): os.makedirs(k); open(os.path.join(k, 'SKILL.md'), 'w').close()
-        lp = PC.link_path(); assert lp.startswith(w) and PC.skill_state(one)['state'] == 'none'
-        assert PC.skill_link(one)['state'] == 'ok' and PC.skill_link(two)['state'] == 'other', 'чужої копії без дозволу не чіпаємо'
-        PC.skill_unlink(two); assert PC.skill_state(one)['state'] == 'ok', 'видалення іншої копії посилання не прибирає'
-        assert PC.skill_link(two, force=True)['state'] == 'ok' and os.path.isfile(os.path.join(one, 'SKILL.md')), 'перемикання прибирає лише посилання'
-        PC.skill_unlink(two); assert not os.path.lexists(lp) and os.path.isfile(os.path.join(two, 'SKILL.md')), 'прибрано лише посилання'
-        os.makedirs(lp); open(os.path.join(lp, 'SKILL.md'), 'w').close(); assert PC.skill_link(one)['state'] == 'copy', 'окрема копія лишається'
-        assert PC.skill_link(one, force=True)['state'] == 'ok' and any(x.startswith('ukrainizer-skill-backup-') for x in os.listdir(os.path.join(w, '.claude'))), 'копію перенесено, не стерто'
-        shutil.rmtree(os.path.dirname(one)); assert PC.skill_state(one)['state'] in ('ok', 'broken'); assert PC.skill_link(two)['state'] == 'ok', 'посилання в нікуди замінено'
-        PC.skill_unlink(two)
+        def check_links():
+            lp = PC.link_path(); assert lp.startswith(w) and PC.skill_state(one)['state'] == 'none'
+            assert PC.skill_link(one)['state'] == 'ok' and PC.skill_link(two)['state'] == 'other', 'чужої копії без дозволу не чіпаємо'
+            PC.skill_unlink(two); assert PC.skill_state(one)['state'] == 'ok', 'видалення іншої копії посилання не прибирає'
+            assert PC.skill_link(two, force=True)['state'] == 'ok' and os.path.isfile(os.path.join(one, 'SKILL.md')), 'перемикання прибирає лише посилання'
+            PC.skill_unlink(two); assert not os.path.lexists(lp) and os.path.isfile(os.path.join(two, 'SKILL.md')), 'прибрано лише посилання'
+            os.makedirs(lp); open(os.path.join(lp, 'SKILL.md'), 'w').close(); assert PC.skill_link(one)['state'] == 'copy', 'окрема копія лишається'
+            assert PC.skill_link(one, force=True)['state'] == 'ok' and any(x.startswith('ukrainizer-skill-backup-') for x in os.listdir(os.path.join(w, '.claude'))), 'копію перенесено, не стерто'
+            shutil.rmtree(os.path.dirname(one)); assert PC.skill_state(one)['state'] in ('ok', 'broken'); assert PC.skill_link(two)['state'] == 'ok', 'посилання в нікуди замінено'
+            PC.skill_unlink(two)
+        import _winapi
+        try:
+            probe = os.path.join(w, 'probe')
+            _winapi.CreateJunction(one, probe)
+        except PermissionError:
+            if os.environ.get('GITHUB_ACTIONS') == 'true': raise
+            print('Junction: Windows заборонила створення, перевіряю логіку на імітації')
+            links = {}
+            fake_os = MagicMock(wraps=os)
+            fake_os.path = MagicMock(wraps=os.path)
+            fake_os.path.realpath.side_effect = lambda path: links.get(path, os.path.realpath(path))
+            def link(target, path):
+                os.mkdir(path)
+                links[path] = target
+            def unlink(path):
+                os.rmdir(path)
+                links.pop(path)
+            fake_os.rmdir.side_effect = unlink
+            with patch.object(PC, 'os', fake_os), patch.object(PC, 'is_link', lambda path: path in links), patch.object(_winapi, 'CreateJunction', link):
+                check_links()
+        else:
+            os.rmdir(probe)
+            check_links()
     finally: os.environ['USERPROFILE'] = was
     saved = WH.INSTALLED, WH.APPDATA
     try:

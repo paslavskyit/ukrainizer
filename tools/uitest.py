@@ -1,6 +1,6 @@
 """Тест сторінки ЇҐЄ Studio в Edge без вікна: редактор (Esc, переноси \\r\\n, чернетка), «Перевірка», усі вкладки.
 
-Запуск:  venv_uk\\Scripts\\python -I tools\\uitest.py [--shots ТЕКА] [--main | --build | --chat]     (без вибору — усі три, кожна в окремому процесі; їх можна пускати поруч)     Код виходу 0 і «OK» — усе гаразд.
+Запуск:  venv_uk\\Scripts\\python -I tools\\uitest.py [--shots ТЕКА] [--main | --build | --chat | --layout]     (без вибору — усі чотири, кожна в окремому процесі; їх можна пускати поруч)     Код виходу 0 і «OK» — усе гаразд.
 Працює з вигаданим проєктом у тимчасовій теці й окремим профілем Edge: ваших проєктів і браузера не зачіпає.
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -8,11 +8,15 @@ import base64, json, os, shutil, socket, struct, subprocess, sys, tempfile, thre
 sys.dont_write_bytecode = True
 sys.stdout.reconfigure(encoding='utf-8')
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+# Browser discovery needs Windows' actual profile paths. Its data still goes to --user-data-dir.
+_browser_paths = {k: os.environ[k] for k in ('LOCALAPPDATA', 'APPDATA', 'USERPROFILE', 'HOME') if k in os.environ}
+import test_profile  # noqa: E402, F401
 sys.path.insert(0, os.path.join(ROOT, 'studio'))
 import studio as S  # noqa: E402
 
 SHOTS = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else None
-PARTS = ('--main', '--build', '--chat')
+PARTS = ('--main', '--build', '--chat', '--layout')
 
 
 class Page:
@@ -101,6 +105,12 @@ def test(pg, d):
     pg.js("setTab('editor')"); pg.wait("ED.row&&ED.row.id==='b'&&$('eduk').value.endsWith(' чернетка')&&edDirty()", 'чернетку відновлено')
     pg.key('Escape', 27); assert pg.js('!edDirty()&&!localStorage["draft:"+CUR]'), 'чернетку скасовано'
 
+    # A draft based on an earlier file must survive a reload and remain recoverable.
+    pg.js('localStorage["draft:"+CUR]=JSON.stringify({k:"b",base:"інша версія",text:"моя чернетка"});renderEditor()')
+    pg.wait("edDirty()&&$('eduk').value==='моя чернетка'&&$('edmsg').querySelector('.conf')", 'конфлікт чернетки')
+    assert pg.js("edDraft().text==='моя чернетка'")
+    pg.js('edTake()')
+    assert pg.js('!edDirty()&&!edDraft()')
     # «Перевірка»
     pg.js("setTab('check')"); pg.wait('CK&&CK.items', 'перевірка')
     assert count('tags') == 1, 'зламана змінна'
@@ -111,8 +121,8 @@ def test(pg, d):
     for w in (1024, 1440):
         pg.size(w); time.sleep(0.2); pg.shot(f'check_{w}')
         assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: немає горизонтальної прокрутки'
-        x = json.loads(pg.js('(()=>{const r=e=>document.querySelector(e).getBoundingClientRect(),t=r("#cltab"),o=r(".tools");return JSON.stringify([t.right,o.left,t.bottom,o.top])})()'))
-        assert x[0] <= x[1] or x[2] <= x[3], f'{w}px: вкладки не налазять на кнопки {x}'
+        x = json.loads(pg.js('(()=>{const r=e=>document.querySelector(e).getBoundingClientRect(),t=r("#cltab"),o=r(".tools");return JSON.stringify([o.bottom,t.top])})()'))
+        assert x[0] <= x[1], f'{w}px: вкладки не налазять на кнопки {x}'
     pg.js('CKK="tags";ckDraw();ckOk(CK.items.findIndex(x=>x.kind==="tags"),document.querySelector("#page table button:last-child"))')
     pg.wait('CK.kinds.find(k=>k.key==="tags").count===0', '«Залишити»')
     pg.wait('!$("toast").classList.contains("on")', 'сповіщення зникає', 8)
@@ -202,7 +212,7 @@ def test(pg, d):
     ai = S.jload(os.path.join(d, S.AI_FILE)); ai['seen'].pop('b'); put(os.path.join(d, S.AI_FILE), ai); pg.js("setTab('strings');tkReread('b02')")
     pg.wait("TAB==='check'&&$('rev')&&$('rev').textContent.includes('Переклад, частина 2 (1)')&&/Почати · ≈/.test($('rev').textContent)", '«Перевірка» питає про частину'); assert not S.REVIEW.get('T_UA', {}).get('on'), 'клік сам не запускає ШІ'; pg.shot('part_check')
     # the stages are buttons: a panel under the strip, the keyboard, no AI by a mere click
-    pg.js("window.keepTask=claudeTask;delete window.task;claudeTask=p=>{window.task=p};setTab('overview')"); pg.wait("document.querySelectorAll('.stepb').length===8", 'етапи — кнопки')
+    pg.js("window.keepTask=claudeTask;delete window.task;claudeTask=p=>{window.task=p};setTab('overview');$('stagepick').click()"); pg.wait("document.querySelectorAll('.stepb').length===8", 'етапи — кнопки')
     pg.js("document.querySelector('.stepb[data-k=edit]').focus();document.activeElement.click()"); pg.wait("$('stp')&&$('stp').textContent.includes('Виправлено 1 рядок')&&document.activeElement.dataset.k==='edit'", 'панель етапу')
     for w in (1024, 1440):
         pg.size(w); time.sleep(0.2); pg.shot(f'stage_{w}'); assert pg.js('$("main").scrollWidth<=$("main").clientWidth+1'), f'{w}px: панель етапу вміщується'
@@ -213,8 +223,8 @@ def test(pg, d):
     assert pg.js(quiet + "stpDraw();document.querySelector('.stepb[data-k=proof]').parentElement.classList.contains('next')"), 'наступний етап виділено'
     assert pg.js(quiet + "stpDraw();$('stp').textContent.includes('Почати сесію')&&typeof task==='undefined'"), 'сам клік не запускає ШІ'
     pg.js("window.keepNext=clNext;clNext=()=>claudeTask(DET.next.prompt);" + quiet + "stpDraw();[...$('stp').querySelectorAll('button')].find(b=>b.textContent.includes('Почати сесію')).click()"); pg.wait("window.task&&task.includes('stages/3-review.md')", 'запуск — окрема кнопка')
-    pg.key('Escape', 27); assert pg.js("!$('stp')&&document.activeElement.dataset.k==='proof'"), 'Esc закриває панель'
-    pg.js("stpOpen('release')"); assert pg.js("$('stp').textContent.includes('Чекає, поки закінчиться')&&!$('stp').textContent.includes('Почати')"), 'етап, що чекає, не запускається'
+    pg.js("if($('stepsbox').hidden)stageToggle()"); pg.key('Escape', 27); assert pg.js("$('stepsbox').hidden&&document.activeElement.id==='stagepick'"), 'Esc закриває панель'
+    pg.js("if($('stepsbox').hidden)stageToggle();stpOpen('release')"); assert pg.js("$('stp').textContent.includes('Чекає, поки закінчиться')&&!$('stp').textContent.includes('Почати')"), 'етап, що чекає, не запускається'
     pg.js("STP=null;stpDraw();clNext=keepNext;claudeTask=keepTask;delete window.task;setTab('strings')")
     for f in ('batches', 'out', 'review', 'review_out'): shutil.rmtree(os.path.join(d, f))
     pg.js("refreshDetails()"); pg.wait("!$('tkcard')", 'без частин картки немає')
@@ -326,6 +336,12 @@ def test(pg, d):
     key = 'sk-ant-api03-' + 'x' * 40 + 'WXYZ'; pc = {'path': 'c', 'version': '2.1', 'signed': True, 'how': 'підписка Max'}; sk = {'state': 'ok', 'at': ''}
     S.PC.claude_state = lambda env=None: dict(pc); S.PC.skill_state = lambda k: dict(sk); S._cache.pop('claude_state', None)
     pg.js("$('cl-agent').click()"); pg.wait("CUR===null&&$('ag-body')&&$('ag-body').textContent.includes('підписка Max')", 'картка «Агент»')
+    pg.js("$('ag-provider').value='codex';$('ag-provider').dispatchEvent(new Event('change'))")
+    pg.wait("AG.provider==='codex'&&$('ag-body').textContent.includes('Вхід виконано')", 'Codex через ChatGPT')
+    assert S.active_agent() == 'codex' and 'OPENAI_API_KEY' not in S.CX.environment()
+    pg.shot('codex_settings')
+    pg.js("$('ag-provider').value='claude';$('ag-provider').dispatchEvent(new Event('change'))")
+    pg.wait("AG.provider==='claude'&&$('ag-body').querySelector('input[value=key]')", 'знову Claude Code')
     pg.js("$('ag-body').querySelector('input[value=key]').click()"); pg.wait("$('ag-key')&&document.activeElement===$('ag-key')", 'без ключа — поле для нього'); assert S.agent_info()['auth'] == 'account', 'сам вибір без ключа нічого не змінює'
     bad = json.loads(pg.js(A11Y)); assert not bad, f'агент, новий ключ: {bad}'; pg.shot('agent_newkey')
     pg.js("$('ag-key').value='не ключ';$('ag-save').click()"); pg.wait("$('toast').textContent.includes('sk-ant-')&&!$('ag-save').disabled", 'помилковий ключ відхилено'); assert S.agent_info()['auth'] == 'account'
@@ -739,7 +755,10 @@ def test_chat(pg, d):
     x = os.path.join(home, 'X_UA'); os.makedirs(os.path.join(x, '.claude')); put(os.path.join(x, 'project.json'), {'game_path': home, 'title': 'Чужа'}); put(os.path.join(x, '.claude', 'settings.json'), {'hooks': {}})
     try: S.chat_start({'id': 'X_UA', 'text': 'привіт'}); raise SystemExit('чужі налаштування Claude прийнято мовчки')
     except ValueError as e: assert 'довіряєте' in str(e) and 'X_UA' not in S.TERMS, e
-    put(home + '/.claude.json', {'projects': {home.replace('\\', '/'): {'hasTrustDialogAccepted': True}}}); assert S.folder_trusted(x), 'теку, погоджену в Claude Code, прийнято'; shutil.rmtree(x)
+    put(home + '/.claude.json', {'projects': {home.replace('\\', '/'): {'hasTrustDialogAccepted': True}}})
+    assert not S.folder_trusted(x), 'довіра до батьківської теки не поширюється на імпортований проєкт'
+    put(home + '/.claude.json', {'projects': {x: {'hasTrustDialogAccepted': True}}})
+    assert S.folder_trusted(x), 'теку, погоджену в Claude Code, прийнято'; shutil.rmtree(x)
 
     # the list of sessions; a closed one opens for reading without starting anything, the next message goes on in it
     sid = a.session; pg.js("chAll()"); pg.wait("document.querySelectorAll('#ch-list .srow').length===1&&$('ch-list').innerText.includes('Склади глосарій')", 'список сесій'); pg.shot('chat_list')
@@ -752,6 +771,186 @@ def test_chat(pg, d):
     pg.js("claudeTask('другий запит')"); pg.wait("$('ch-in')&&$('ch-in').value==='другий запит'", 'запит чекає в полі'); pg.js("chCut()"); pg.wait(idle, 'зупинено')
     pg.js("(async()=>{await setPref('chat',false);renderClaude()})()"); pg.wait("$('ch-list')", 'розпочата розмова лишається розмовою'); S.TERMS['T_UA'].stop(); pg.js('renderClaude()'); pg.wait("!$('ch-list')&&$('clbar').innerText.includes('Нова сесія')", 'вимкнено: термінал'); pg.js("setPref('chat',true)")
     assert not pg.errors, pg.errors; os.path.expanduser = real
+    test_codex(pg, d)
+
+
+def test_codex(pg, d):
+    """Exercise both sides of Studio's actual chat bridge using an offline JSON-RPC fixture."""
+    from unittest.mock import patch
+    cmd = [sys.executable, '-I', os.path.join(ROOT, 'tools', 'fake_codex.py')]
+    with patch.object(S.CX, 'command', return_value=cmd):
+        S.agent_set({'provider': 'codex'})
+        assert S.active_agent() == 'codex'
+        pg.js("chLeave(chGet(CUR));delete CHATS[CUR];PF.chat=true;renderClaude()")
+        pg.wait("CL.agent.provider==='codex'&&$('ch-in')&&$('cl-agent').textContent.includes('Codex')", 'Codex у вкладці ШІ')
+        pg.js("$('ch-in').value='approve';chSend()")
+        pg.wait("document.querySelector('#ch-list .askc button.primary')", 'запит дозволу Codex')
+        t = S.TERMS['T_UA']
+        try:
+            try: S.agent_set({'provider':'claude'}); raise AssertionError('перемикання посеред дії')
+            except ValueError: pass
+            pg.js("document.querySelector('#ch-list .askc button.primary').click()")
+            pg.wait("$('ch-list').innerText.includes('Дозвіл отримано')", 'відповідь Codex')
+            pg.shot('codex_chat')
+            assert t.ctx == 40 and t.models[0]['value'] == 'test-codex'
+            S.chat_model({'id':'T_UA', 'what':'mode', 'value':'untrusted'})
+            S.chat_say({'id':'T_UA','text':'question'})
+            pg.wait("$('ch-list').textContent.includes('Згодні?')", 'запитання Codex')
+            t.answer('ask', {'answers':{'Згодні?':'Так'}})
+            assert t.done.wait(5) and t.items[-1]['text'] == 'Відповідь отримано'
+            sid = t.session
+            t.stop()
+            assert S.chat_history('T_UA', sid)['items'][-1]['text']=='Відповідь отримано'
+            assert S.sessions(S.load_project('T_UA'))[0]['id']==sid
+            S.chat_start({'id':'T_UA','session':sid,'text':'wait'})
+            t = S.TERMS['T_UA']
+            t.interrupt()
+            assert t.done.wait(5) and not t.busy
+            cl = S.once_client(d)
+            assert json.loads(cl.ask([{'content':'test'}]))['uk']=='Готово' and cl.tokens==9
+        finally:
+            t.stop()
+            S.agent_set({'provider':'claude'})
+        assert not pg.errors, pg.errors
+
+
+def drag_splitter(pg, key, dx, dy):
+    x, y = pg.js(f"""(()=>{{
+      const g=$('grip-{key}');g.scrollIntoView({{block:'nearest'}});
+      const r=g.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];
+    }})()""")
+    before = pg.js(f"edMeasure('{key}')")
+    pg.cmd('Input.dispatchMouseEvent', type='mousePressed', x=x, y=y, button='left', buttons=1, clickCount=1)
+    pg.cmd('Input.dispatchMouseEvent', type='mouseMoved', x=x+dx, y=y+dy, button='left', buttons=1)
+    pg.cmd('Input.dispatchMouseEvent', type='mouseReleased', x=x+dx, y=y+dy, button='left', clickCount=1)
+    after = pg.js(f"edMeasure('{key}')")
+    assert after > before, (key, before, after, x, y)
+
+
+def test_layout(pg):
+    """Exercise real tab renderers, including a resize back up without rebuilding the editor."""
+    pg.wait("typeof DET!=='undefined'&&DET", 'проєкт')
+    # Exercise WebView2 CSS independently of the native DWM compositor.
+    assert pg.js("""(()=>{
+      const root=document.documentElement,old=PF.glass_tint;
+      try{
+        const bg=e=>getComputedStyle(e).backgroundColor,side=document.querySelector("aside");
+        root.classList.remove("acrylic");
+        const solid=bg($("main"));
+        if(!solid.startsWith("rgb(")||!bg(side).startsWith("rgb("))return false;
+        root.classList.add("acrylic");
+        for(const tint of [0,20,68,80]){
+          PF.glass_tint=tint;applyTint();
+          if(bg($("main"))!==solid)return false;
+          if(matchMedia("(prefers-reduced-transparency:reduce), (forced-colors:active)").matches){
+            if(!bg(side).startsWith("rgb("))return false;
+          }else if(bg(side)!=="rgba(8, 9, 12, "+tint/100+")")return false;
+        }
+        return true;
+      }finally{PF.glass_tint=old;applyPrefs()}
+    })()"""), 'акрил лише під бічним меню'
+    problems = []
+    for tab in ('overview', 'strings', 'gloss', 'editor', 'check', 'cost', 'release', 'settings', 'claude'):
+        pg.js(f"setTab('{tab}')")
+        pg.wait({"editor": "$('eduk')&&$('edrefs').querySelectorAll('.ref').length===3",
+                 "check": "CK&&CK.items", "settings": "$('gm-title')", "claude": "$('clbar')&&$('clbar').textContent",
+                 "gloss": "$('glq')"}.get(tab, "$('page').innerText.trim()"), tab)
+        if tab == 'editor':
+            pg.js("edPut('Чернетка');edDock();edDock()")
+            pg.js("document.querySelector('[data-panel=memory] button').click()")
+            pg.wait("$('tmResults')&&$('tmResults').textContent.length>0", 'памʼять перекладів')
+            assert pg.js("edVal()==='Чернетка'"), 'пошук не перезаписав чернетку'
+        if tab == 'cost':
+            pg.wait("$('cacheStats')&&$('cacheStats').textContent.includes('повторно використано')", 'статистика кешу')
+        for width, height in ((1440, 900), (1024, 768), (901, 680), (760, 480), (1280, 720)):
+            pg.cmd('Emulation.setDeviceMetricsOverride', width=width, height=height, deviceScaleFactor=1, mobile=False)
+            pg.js(f"document.documentElement.classList.toggle('acrylic',{width}===1280)")
+            pg.js('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))')
+            if tab == 'editor' and width == 1440:
+                pg.js("if(ED.fold)edDock();edLayout()")
+                assert pg.js("$('edLayout').textContent==='Список ліворуч'")
+                drag_splitter(pg, 'pane', 0, -30)
+                pg.js('edLayout()')
+                assert pg.js("$('edLayout').textContent==='Список зверху'")
+                for args in [('dock', -35, 0), ('list', 20, 0), ('num', 18, 0), ('src', 45, 0),
+                             ('original', 0, 18), ('text', 0, 26)]:
+                    drag_splitter(pg, *args)
+                sizes = pg.js("JSON.parse(localStorage.editorSizes)")
+                assert len(sizes) == 7, sizes
+            if tab == 'editor' and width == 1024:
+                assert pg.js("getComputedStyle($('edrefs')).position==='absolute'")
+                pg.shot('overlay')
+                pg.js('edDock()')
+            if tab == 'editor' and width == 1280:
+                pg.js('edDock()')
+            bad = pg.js("""(()=>{
+              const out=[];
+              for(const e of document.querySelectorAll('aside,main,.toolbar,.card,.edbar,.ep,#edrefs,.cl-bar,button')){
+                if(!e.getClientRects().length||!e.checkVisibility()||e.closest('.modal,.xterm'))continue;
+                if(e.scrollWidth>e.clientWidth+2&&e.clientWidth>0&&getComputedStyle(e).display!=='inline')
+                  out.push([e.id||e.className||e.tagName,e.innerText.slice(0,32),e.scrollWidth-e.clientWidth]);
+              }
+              return out;
+            })()""")
+            bad += pg.js("""[...document.querySelectorAll('main button,aside button,main input,main select,main textarea')]
+              .filter(e=>e.checkVisibility()&&!e.closest('.modal,.xterm')&&e.type!=='hidden')
+              .filter(e=>{const r=e.getBoundingClientRect();return r.width>1&&(r.left < -1||r.right>innerWidth+1)})
+              .map(e=>e.id||e.innerText.slice(0,30)||e.tagName)""")
+            if tab == 'editor':
+                assert pg.js("$('edsave').getBoundingClientRect().bottom<=innerHeight"), (width, 'збереження')
+            if tab == 'overview' and width in (1024, 1440):
+                assert pg.js("""(()=>{
+                  const pl=DET.pipeline.map((x,i)=>({...x,state:i<4?'done':i===4?'partial':'todo',
+                    total:i===3?109:i===4?81:0,done:i===3?109:i===4?55:0,pct:0}));
+                  window.realStages=[DET.pipeline,DET.activity];
+                  DET.pipeline=pl;DET.activity={stage:'edit',label:'Редактура',done:55,total:81,age:2220};
+                  stpDraw();$('stagepick').click();
+                  const steps=[...document.querySelectorAll('.stepb')],rect=e=>e.getBoundingClientRect();
+                  return steps.length===8&&steps[3].innerText.includes('109 / 109')&&steps[4].innerText.includes('55 / 81')
+                    &&Math.abs(parseFloat(steps[4].querySelector('.steptrack i').style.width)-55/81*100)<.01
+                    &&steps.every(e=>e.scrollWidth<=e.clientWidth+1)
+                    &&rect($('stepsbox')).bottom<=innerHeight&&rect($('stepsbox')).right<=innerWidth
+                    &&rect($('stagepick')).top===rect(document.querySelector('.tab')).top
+                    &&$('stagepick').title.includes('68%')&&$('stagepick').title.includes('37 хв')
+                    &&$('stagepick').textContent.includes('Пауза')&&$('stagepick').innerText.includes('55/81')&&!!document.querySelector('.resumeStage');
+                })()"""), (width, 'етапи та вкладки')
+                pg.shot(f'stages_{width}')
+                pg.js('stageHide();[DET.pipeline,DET.activity]=realStages;stpDraw()')
+            if bad: problems.append((tab, width, bad))
+            if bad or width in (760, 1024, 1440): pg.shot(f'layout_{tab}_{width}')
+        if tab == 'editor':
+            assert pg.js("edDirty()&&$('eduk').value==='Чернетка'"), 'після зміни розміру чернетка лишається'
+            assert pg.js("JSON.parse(localStorage.editorSizes)") == sizes
+            pg.size(1440)
+            assert abs(pg.js("edMeasure('dock')") - sizes['dock']) <= 1
+            pg.js("$('grip-src').dispatchEvent(new MouseEvent('dblclick'))")
+            assert abs(pg.js("edMeasure('src')") - 50) < 1
+            pg.js('edCancel()')
+            # A reply for the same key in another project cannot update this list.
+            assert pg.js("""(async()=>{
+              const original=api,id=CUR,old=ED.info;
+              let resolve;
+              try{
+                api=()=>new Promise(done=>resolve=done);
+                const pending=edLoad(true,ED.sel,true,true);
+                CUR="Other_UA";
+                resolve({...old,counts:{...old.counts,todo:999}});
+                await pending;
+                return ED.info===old;
+              }finally{api=original;CUR=id;}
+            })()"""), 'відповідь попередньої гри'
+            # The last missing translation updates the actual filter counts from disk.
+            pg.js("edOpen('b')")
+            pg.wait("ED.row?.id==='b'", 'короткий рядок')
+            pg.js("edPut('');edSave(true,false)")
+            pg.wait("ED.info.counts.todo===1&&!ED.saving", 'лічильник після очищення')
+            pg.js("edPut('Убити їх');edSave(false,false)")
+            pg.wait("ED.info.counts.todo===0&&!ED.saving&&$('edprogress').textContent.includes('4 / 4')", 'останній переклад')
+    assert not problems, problems
+    if SHOTS:
+        from visual_check import compare
+        compare(SHOTS)
+    assert not pg.errors, pg.errors
 
 
 def main():
@@ -764,9 +963,12 @@ def main():
     try:
         S.WHERE.APPDATA = os.path.join(tmp, 'app'); S.PROV_FILE = os.path.join(tmp, 'app', 'providers.json'); S.find_claude = S.PC.find_claude = lambda: 'claude.exe'; os.environ.pop('ANTHROPIC_API_KEY', None); S.WHERE.INSTALLED = False; S.HOME = tmp; d = os.path.join(tmp, 'T_UA'); os.makedirs(d)
         put(os.path.join(d, 'project.json'), {'game_path': tmp, 'title': 'Тестова гра'})
-        put(os.path.join(d, 'units.json'), [{'key': 'a', 'en': 'One\r\nTwo'}, {'key': 'b', 'en': 'Kill them'},
+        refs = {'pl': 'Jeden', 'cs': 'Jedna', 'ru': 'Один'} if '--layout' in sys.argv else {}
+        put(os.path.join(d, 'units.json'), [{'key': 'a', 'en': 'One\r\nTwo', **refs}, {'key': 'b', 'en': 'Kill them'},
                                             {'key': 'c', 'en': 'Kill them'}, {'key': 'v', 'en': 'Value {0}'}])
         put(os.path.join(d, 'translation_uk.json'), {'a': 'Один\r\nДва', 'b': 'Убити їх', 'c': 'Убийте їх', 'v': 'Значення'})
+        S.CX.status = lambda: 'chatgpt'
+        S.CX.find = lambda: 'fake-codex.exe'
         S.cloud_roots = lambda: [os.path.join(tmp, 'cloud')]  # never the clouds of this computer
         S.client_bye = lambda cid: None  # a reload must not stop the test's own server
         fake = ThreadingHTTPServer(('127.0.0.1', 0), Ollama); threading.Thread(target=fake.serve_forever, daemon=True).start(); S.OLL.obstacles = lambda m, u=None: Ollama.trouble; S.OLL.load = lambda: {'name': 'NVIDIA GeForce RTX 4070 SUPER', 'temp': 41, 'use': 97, 'mem': 10.3, 'total': 12}; S.OLLAMA = f'http://127.0.0.1:{fake.server_port}'
@@ -774,7 +976,7 @@ def main():
         prof = os.path.join(tmp, 'edge')
         pr = subprocess.Popen([edge, '--headless=new', '--remote-debugging-port=0', f'--user-data-dir={prof}', '--inprivate',
                                '--disable-extensions', '--disable-sync', '--no-first-run', '--no-default-browser-check',
-                               f'http://127.0.0.1:{srv.server_port}/'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                               f'http://127.0.0.1:{srv.server_port}/'], env={**os.environ, **_browser_paths}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         port, page = os.path.join(prof, 'DevToolsActivePort'), None
         for _ in range(150):
             time.sleep(0.2)
@@ -790,7 +992,8 @@ def main():
         for c in ('Runtime.enable', 'Page.enable'): pg.cmd(c)
         pg.size(1440)
         try:
-            todo = {'--main': lambda: test(pg, d), '--build': lambda: test_build(pg, tmp), '--chat': lambda: test_chat(pg, d)}
+            todo = {'--main': lambda: test(pg, d), '--build': lambda: test_build(pg, tmp), '--chat': lambda: test_chat(pg, d),
+                    '--layout': lambda: test_layout(pg)}
             for k, fn in todo.items():
                 if k in sys.argv: fn()
         except AssertionError:
