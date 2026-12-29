@@ -660,7 +660,11 @@ def test_build(pg, home):
     # the steps of a hotfix
     S.ClaudeOnce = MG.Notes; pg.js("setTab('release')"); pg.wait("$('hf-check')&&$('hf-check').innerText.includes('Зауважень немає')", 'перевірка змінених рядків')
     click('Випустити v1.1'); assert pg.js("document.activeElement.id==='hf-uk'") and not S.BUILDS['B_UA']['on'], 'без «Що нового» не випускає'
-    pg.cmd('Input.insertText', text='Моє'); time.sleep(1); assert S.jload(os.path.join(d, S.NOTES_FILE))['uk'] == 'Моє', 'написане зберігається'
+    pg.cmd('Input.insertText', text='Моє')
+    deadline = time.monotonic() + 15
+    while (S.jload(os.path.join(d, S.NOTES_FILE)) or {}).get('uk') != 'Моє':
+        assert time.monotonic() < deadline, 'написане не збережено за 15 секунд'
+        time.sleep(.1)
     pg.js("(async()=>{DET.hotfix.mine=7;RENDER.release()})()"); assert pg.js("document.activeElement.id==='hf-uk'&&document.activeElement.value==='Моє'"), 'перемальовування не забирає тексту й курсора'
     click('Написати з ШІ'); pg.wait("$('page').innerText.includes('Замінити написане?')", 'питає, чи замінити'); click('Замінити написане?'); pg.wait("$('hf-en').value==='Fixed the Exit label.'", 'текст від ШІ')
     for w in (1024, 1440):
