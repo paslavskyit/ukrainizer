@@ -11,9 +11,10 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import test_profile
+import agent_read_regressions
 sys.path.insert(0, str(ROOT / 'studio'))
 import studio as app
-from agents.isolation import clean_env, check_codex_folder
+from agents.isolation import clean_env, check_codex_folder, agent_env
 from services import memory
 
 
@@ -26,14 +27,9 @@ def must_reject(call):
 def check(folder):
     with patch.dict(os.environ, {'OPENAI_API_KEY':'fake', 'GITHUB_TOKEN':'fake', 'DB_PASSWORD':'fake'}):
         assert not {'OPENAI_API_KEY','GITHUB_TOKEN','DB_PASSWORD'} & clean_env().keys()
-    path = folder/'sample.txt'
-    path.write_text('sample')
-    cmd = [sys.executable, '-I', str(ROOT/'skill/scripts/agent_read.py'), str(path)]
-    env = dict(os.environ, TEMP=str(folder), TMP=str(folder), YIGEYE_READ_SESSION='a'*32)
-    assert subprocess.check_output(cmd, env=env).startswith(b'FULL ')
-    assert subprocess.check_output(cmd, env=env).startswith(b'UNCHANGED ')
-    assert subprocess.check_output(cmd+['--full'], env=env).startswith(b'FULL ')
-    assert subprocess.check_output(cmd, env=dict(env,YIGEYE_READ_SESSION='b'*32)).startswith(b'FULL ')
+    with patch.dict(os.environ, {'YIGEYE_READ_SESSION':'a'*32}):
+        assert 'YIGEYE_READ_SESSION' not in agent_env()
+    agent_read_regressions.check(folder/'agent_read')
     assert app.folder_trusted(str(folder))
     (folder/'.mcp.json').write_text('{}')
     must_reject(lambda: check_codex_folder(folder))

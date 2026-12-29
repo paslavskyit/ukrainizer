@@ -1,7 +1,6 @@
 """Process boundaries shared by chat, terminal and project builds."""
 import os
 import re
-import secrets
 from pathlib import Path
 
 
@@ -20,4 +19,5 @@ def check_codex_folder(folder):
 
 
 def agent_env():
-    return {**clean_env(), 'YIGEYE_READ_SESSION': secrets.token_hex(16)}
+    # A process launch can contain multiple independent agent contexts.
+    return {k:v for k,v in clean_env().items() if k != 'YIGEYE_READ_SESSION'}

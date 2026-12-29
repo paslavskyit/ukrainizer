@@ -1,0 +1,3294 @@
+{
+  "python": "3.12.16 (main, Dec  8 2026, 22:30:23) [Clang 23.1.3 ]",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "repeats": 7,
+  "baseline": "normalized FULL stdout; raw CLI is direct bytes",
+  "token_estimator": "ceil(UTF-8 bytes/4), not a model tokenizer",
+  "before": {
+    "script_sha256": "4f9440194417645c81547357117bf25fe236ddb00ab4991296d32ebd51d8997b",
+    "records": [
+      {
+        "dataset": "units_2000",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 435257,
+        "full_stdout_bytes": 435257,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 108815,
+        "estimated_full_tokens": 108815,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 50.755,
+          "p95_ms": 52.849,
+          "samples_ms": [
+            52.849,
+            47.48,
+            48.004,
+            45.672,
+            51.482,
+            50.755,
+            51.002
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 22.916,
+          "p95_ms": 25.729,
+          "samples_ms": [
+            25.729,
+            24.545,
+            20.598,
+            22.919,
+            21.551,
+            22.916,
+            22.412
+          ]
+        },
+        "initial_cache_payload_bytes": 24024
+      },
+      {
+        "dataset": "units_2000",
+        "scenario": "UNCHANGED",
+        "output_modes": {
+          "UNCHANGED": 7
+        },
+        "stdout_bytes": 35,
+        "full_stdout_bytes": 435257,
+        "saved_bytes": 435222,
+        "saving_pct": 99.992,
+        "estimated_tokens": 9,
+        "estimated_full_tokens": 108815,
+        "estimated_saved_tokens": 108806,
+        "cli": {
+          "median_ms": 47.443,
+          "p95_ms": 65.523,
+          "samples_ms": [
+            43.39,
+            45.93,
+            47.239,
+            49.88,
+            65.523,
+            52.446,
+            47.443
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 22.916,
+          "p95_ms": 25.729,
+          "samples_ms": [
+            25.729,
+            24.545,
+            20.598,
+            22.919,
+            21.551,
+            22.916,
+            22.412
+          ]
+        },
+        "initial_cache_payload_bytes": 24024
+      },
+      {
+        "dataset": "units_2000",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 5695,
+        "full_stdout_bytes": 435777,
+        "saved_bytes": 430082,
+        "saving_pct": 98.6931,
+        "estimated_tokens": 1424,
+        "estimated_full_tokens": 108945,
+        "estimated_saved_tokens": 107521,
+        "cli": {
+          "median_ms": 56.016,
+          "p95_ms": 65.239,
+          "samples_ms": [
+            54.182,
+            64.302,
+            51.509,
+            56.016,
+            58.229,
+            65.239,
+            54.715
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 22.916,
+          "p95_ms": 25.729,
+          "samples_ms": [
+            25.729,
+            24.545,
+            20.598,
+            22.919,
+            21.551,
+            22.916,
+            22.412
+          ]
+        },
+        "initial_cache_payload_bytes": 24024
+      },
+      {
+        "dataset": "units_2000",
+        "scenario": "INSERT_DELETE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 625,
+        "full_stdout_bytes": 435556,
+        "saved_bytes": 434931,
+        "saving_pct": 99.8565,
+        "estimated_tokens": 157,
+        "estimated_full_tokens": 108889,
+        "estimated_saved_tokens": 108732,
+        "cli": {
+          "median_ms": 50.928,
+          "p95_ms": 55.906,
+          "samples_ms": [
+            42.472,
+            50.928,
+            48.971,
+            55.906,
+            48.692,
+            51.032,
+            53.981
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 22.916,
+          "p95_ms": 25.729,
+          "samples_ms": [
+            25.729,
+            24.545,
+            20.598,
+            22.919,
+            21.551,
+            22.916,
+            22.412
+          ]
+        },
+        "initial_cache_payload_bytes": 24024
+      },
+      {
+        "dataset": "units_2000",
+        "scenario": "DENSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 487393,
+        "full_stdout_bytes": 487530,
+        "saved_bytes": 137,
+        "saving_pct": 0.0281,
+        "estimated_tokens": 121849,
+        "estimated_full_tokens": 121883,
+        "estimated_saved_tokens": 34,
+        "cli": {
+          "median_ms": 51.561,
+          "p95_ms": 60.628,
+          "samples_ms": [
+            51.561,
+            50.953,
+            48.727,
+            55.855,
+            60.628,
+            51.18,
+            51.951
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 22.916,
+          "p95_ms": 25.729,
+          "samples_ms": [
+            25.729,
+            24.545,
+            20.598,
+            22.919,
+            21.551,
+            22.916,
+            22.412
+          ]
+        },
+        "initial_cache_payload_bytes": 24024
+      },
+      {
+        "dataset": "glossary_500",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 65376,
+        "full_stdout_bytes": 65376,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 16344,
+        "estimated_full_tokens": 16344,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 34.886,
+          "p95_ms": 43.941,
+          "samples_ms": [
+            34.886,
+            41.223,
+            43.941,
+            32.168,
+            30.408,
+            37.309,
+            30.508
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.379,
+          "p95_ms": 24.611,
+          "samples_ms": [
+            22.195,
+            24.611,
+            19.766,
+            21.379,
+            22.665,
+            19.423,
+            20.281
+          ]
+        },
+        "initial_cache_payload_bytes": 6024
+      },
+      {
+        "dataset": "glossary_500",
+        "scenario": "UNCHANGED",
+        "output_modes": {
+          "UNCHANGED": 7
+        },
+        "stdout_bytes": 35,
+        "full_stdout_bytes": 65376,
+        "saved_bytes": 65341,
+        "saving_pct": 99.9465,
+        "estimated_tokens": 9,
+        "estimated_full_tokens": 16344,
+        "estimated_saved_tokens": 16335,
+        "cli": {
+          "median_ms": 33.801,
+          "p95_ms": 40.282,
+          "samples_ms": [
+            33.74,
+            34.208,
+            40.282,
+            32.995,
+            40.119,
+            33.801,
+            33.588
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.379,
+          "p95_ms": 24.611,
+          "samples_ms": [
+            22.195,
+            24.611,
+            19.766,
+            21.379,
+            22.665,
+            19.423,
+            20.281
+          ]
+        },
+        "initial_cache_payload_bytes": 6024
+      },
+      {
+        "dataset": "glossary_500",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 999,
+        "full_stdout_bytes": 65466,
+        "saved_bytes": 64467,
+        "saving_pct": 98.474,
+        "estimated_tokens": 250,
+        "estimated_full_tokens": 16367,
+        "estimated_saved_tokens": 16117,
+        "cli": {
+          "median_ms": 35.901,
+          "p95_ms": 49.263,
+          "samples_ms": [
+            44.38,
+            49.263,
+            33.424,
+            39.453,
+            33.903,
+            35.492,
+            35.901
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.379,
+          "p95_ms": 24.611,
+          "samples_ms": [
+            22.195,
+            24.611,
+            19.766,
+            21.379,
+            22.665,
+            19.423,
+            20.281
+          ]
+        },
+        "initial_cache_payload_bytes": 6024
+      },
+      {
+        "dataset": "glossary_500",
+        "scenario": "INSERT_DELETE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 437,
+        "full_stdout_bytes": 65347,
+        "saved_bytes": 64910,
+        "saving_pct": 99.3313,
+        "estimated_tokens": 110,
+        "estimated_full_tokens": 16337,
+        "estimated_saved_tokens": 16227,
+        "cli": {
+          "median_ms": 37.505,
+          "p95_ms": 50.572,
+          "samples_ms": [
+            36.921,
+            50.572,
+            37.941,
+            37.505,
+            32.333,
+            36.044,
+            39.883
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.379,
+          "p95_ms": 24.611,
+          "samples_ms": [
+            22.195,
+            24.611,
+            19.766,
+            21.379,
+            22.665,
+            19.423,
+            20.281
+          ]
+        },
+        "initial_cache_payload_bytes": 6024
+      },
+      {
+        "dataset": "glossary_500",
+        "scenario": "DENSE",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 74329,
+        "full_stdout_bytes": 74329,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 18583,
+        "estimated_full_tokens": 18583,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 37.995,
+          "p95_ms": 46.09,
+          "samples_ms": [
+            41.089,
+            36.389,
+            35.523,
+            39.324,
+            46.09,
+            32.774,
+            37.995
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.379,
+          "p95_ms": 24.611,
+          "samples_ms": [
+            22.195,
+            24.611,
+            19.766,
+            21.379,
+            22.665,
+            19.423,
+            20.281
+          ]
+        },
+        "initial_cache_payload_bytes": 6024
+      },
+      {
+        "dataset": "notes_200",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 35887,
+        "full_stdout_bytes": 35887,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 8972,
+        "estimated_full_tokens": 8972,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 34.414,
+          "p95_ms": 59.924,
+          "samples_ms": [
+            44.053,
+            32.258,
+            59.924,
+            34.414,
+            33.336,
+            51.965,
+            32.467
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.87,
+          "p95_ms": 28.932,
+          "samples_ms": [
+            26.314,
+            18.715,
+            21.764,
+            21.87,
+            23.023,
+            28.932,
+            20.473
+          ]
+        },
+        "initial_cache_payload_bytes": 2424
+      },
+      {
+        "dataset": "notes_200",
+        "scenario": "UNCHANGED",
+        "output_modes": {
+          "UNCHANGED": 7
+        },
+        "stdout_bytes": 35,
+        "full_stdout_bytes": 35887,
+        "saved_bytes": 35852,
+        "saving_pct": 99.9025,
+        "estimated_tokens": 9,
+        "estimated_full_tokens": 8972,
+        "estimated_saved_tokens": 8963,
+        "cli": {
+          "median_ms": 35.308,
+          "p95_ms": 46.729,
+          "samples_ms": [
+            34.182,
+            32.533,
+            39.837,
+            44.08,
+            35.308,
+            33.444,
+            46.729
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.87,
+          "p95_ms": 28.932,
+          "samples_ms": [
+            26.314,
+            18.715,
+            21.764,
+            21.87,
+            23.023,
+            28.932,
+            20.473
+          ]
+        },
+        "initial_cache_payload_bytes": 2424
+      },
+      {
+        "dataset": "notes_200",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 539,
+        "full_stdout_bytes": 35923,
+        "saved_bytes": 35384,
+        "saving_pct": 98.4996,
+        "estimated_tokens": 135,
+        "estimated_full_tokens": 8981,
+        "estimated_saved_tokens": 8846,
+        "cli": {
+          "median_ms": 39.836,
+          "p95_ms": 64.297,
+          "samples_ms": [
+            39.836,
+            40.154,
+            64.297,
+            47.873,
+            32.411,
+            37.716,
+            39.411
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.87,
+          "p95_ms": 28.932,
+          "samples_ms": [
+            26.314,
+            18.715,
+            21.764,
+            21.87,
+            23.023,
+            28.932,
+            20.473
+          ]
+        },
+        "initial_cache_payload_bytes": 2424
+      },
+      {
+        "dataset": "notes_200",
+        "scenario": "INSERT_DELETE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 535,
+        "full_stdout_bytes": 35743,
+        "saved_bytes": 35208,
+        "saving_pct": 98.5032,
+        "estimated_tokens": 134,
+        "estimated_full_tokens": 8936,
+        "estimated_saved_tokens": 8802,
+        "cli": {
+          "median_ms": 35.243,
+          "p95_ms": 40.802,
+          "samples_ms": [
+            32.085,
+            36.465,
+            35.709,
+            40.802,
+            34.498,
+            35.243,
+            32.233
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.87,
+          "p95_ms": 28.932,
+          "samples_ms": [
+            26.314,
+            18.715,
+            21.764,
+            21.87,
+            23.023,
+            28.932,
+            20.473
+          ]
+        },
+        "initial_cache_payload_bytes": 2424
+      },
+      {
+        "dataset": "notes_200",
+        "scenario": "DENSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 39234,
+        "full_stdout_bytes": 39325,
+        "saved_bytes": 91,
+        "saving_pct": 0.2314,
+        "estimated_tokens": 9809,
+        "estimated_full_tokens": 9832,
+        "estimated_saved_tokens": 23,
+        "cli": {
+          "median_ms": 35.719,
+          "p95_ms": 64.576,
+          "samples_ms": [
+            34.103,
+            35.926,
+            32.2,
+            37.55,
+            64.576,
+            35.719,
+            35.287
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.87,
+          "p95_ms": 28.932,
+          "samples_ms": [
+            26.314,
+            18.715,
+            21.764,
+            21.87,
+            23.023,
+            28.932,
+            20.473
+          ]
+        },
+        "initial_cache_payload_bytes": 2424
+      },
+      {
+        "dataset": "units_10000_range_80",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 17329,
+        "full_stdout_bytes": 17329,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 4333,
+        "estimated_full_tokens": 4333,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 87.749,
+          "p95_ms": 106.442,
+          "samples_ms": [
+            83.482,
+            87.749,
+            82.764,
+            90.502,
+            106.442,
+            95.738,
+            80.769
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 29.845,
+          "p95_ms": 37.323,
+          "samples_ms": [
+            27.697,
+            26.568,
+            30.288,
+            28.868,
+            29.845,
+            37.323,
+            36.111
+          ]
+        },
+        "initial_cache_payload_bytes": 984
+      },
+      {
+        "dataset": "units_10000_range_80",
+        "scenario": "UNCHANGED",
+        "output_modes": {
+          "UNCHANGED": 7
+        },
+        "stdout_bytes": 35,
+        "full_stdout_bytes": 17329,
+        "saved_bytes": 17294,
+        "saving_pct": 99.798,
+        "estimated_tokens": 9,
+        "estimated_full_tokens": 4333,
+        "estimated_saved_tokens": 4324,
+        "cli": {
+          "median_ms": 83.399,
+          "p95_ms": 118.791,
+          "samples_ms": [
+            73.3,
+            77.697,
+            83.399,
+            118.791,
+            78.77,
+            100.152,
+            114.769
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 29.845,
+          "p95_ms": 37.323,
+          "samples_ms": [
+            27.697,
+            26.568,
+            30.288,
+            28.868,
+            29.845,
+            37.323,
+            36.111
+          ]
+        },
+        "initial_cache_payload_bytes": 984
+      },
+      {
+        "dataset": "units_10000_range_80",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 336,
+        "full_stdout_bytes": 17355,
+        "saved_bytes": 17019,
+        "saving_pct": 98.064,
+        "estimated_tokens": 84,
+        "estimated_full_tokens": 4339,
+        "estimated_saved_tokens": 4255,
+        "cli": {
+          "median_ms": 91.053,
+          "p95_ms": 107.85,
+          "samples_ms": [
+            73.245,
+            77.899,
+            107.85,
+            102.401,
+            98.111,
+            91.053,
+            80.161
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 29.845,
+          "p95_ms": 37.323,
+          "samples_ms": [
+            27.697,
+            26.568,
+            30.288,
+            28.868,
+            29.845,
+            37.323,
+            36.111
+          ]
+        },
+        "initial_cache_payload_bytes": 984
+      },
+      {
+        "dataset": "units_10000_range_80",
+        "scenario": "INSERT_DELETE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 624,
+        "full_stdout_bytes": 17403,
+        "saved_bytes": 16779,
+        "saving_pct": 96.4144,
+        "estimated_tokens": 156,
+        "estimated_full_tokens": 4351,
+        "estimated_saved_tokens": 4195,
+        "cli": {
+          "median_ms": 78.93,
+          "p95_ms": 114.692,
+          "samples_ms": [
+            72.163,
+            76.759,
+            114.692,
+            83.714,
+            78.93,
+            113.898,
+            78.863
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 29.845,
+          "p95_ms": 37.323,
+          "samples_ms": [
+            27.697,
+            26.568,
+            30.288,
+            28.868,
+            29.845,
+            37.323,
+            36.111
+          ]
+        },
+        "initial_cache_payload_bytes": 984
+      },
+      {
+        "dataset": "units_10000_range_80",
+        "scenario": "DENSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 19344,
+        "full_stdout_bytes": 19483,
+        "saved_bytes": 139,
+        "saving_pct": 0.7134,
+        "estimated_tokens": 4836,
+        "estimated_full_tokens": 4871,
+        "estimated_saved_tokens": 35,
+        "cli": {
+          "median_ms": 93.329,
+          "p95_ms": 106.669,
+          "samples_ms": [
+            80.239,
+            96.601,
+            93.329,
+            76.35,
+            93.9,
+            106.669,
+            85.931
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 29.845,
+          "p95_ms": 37.323,
+          "samples_ms": [
+            27.697,
+            26.568,
+            30.288,
+            28.868,
+            29.845,
+            37.323,
+            36.111
+          ]
+        },
+        "initial_cache_payload_bytes": 984
+      },
+      {
+        "dataset": "units_5000",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 1090085,
+        "full_stdout_bytes": 1090085,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 272522,
+        "estimated_full_tokens": 272522,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 67.311,
+          "p95_ms": 70.739,
+          "samples_ms": [
+            70.739,
+            66.942,
+            66.727,
+            68.317,
+            66.446,
+            67.311,
+            69.022
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 33.237,
+          "p95_ms": 45.175,
+          "samples_ms": [
+            45.175,
+            26.907,
+            36.495,
+            26.614,
+            20.727,
+            33.237,
+            35.742
+          ]
+        },
+        "initial_cache_payload_bytes": 60024
+      },
+      {
+        "dataset": "units_5000",
+        "scenario": "UNCHANGED",
+        "output_modes": {
+          "UNCHANGED": 7
+        },
+        "stdout_bytes": 35,
+        "full_stdout_bytes": 1090085,
+        "saved_bytes": 1090050,
+        "saving_pct": 99.9968,
+        "estimated_tokens": 9,
+        "estimated_full_tokens": 272522,
+        "estimated_saved_tokens": 272513,
+        "cli": {
+          "median_ms": 60.767,
+          "p95_ms": 123.131,
+          "samples_ms": [
+            70.733,
+            60.437,
+            57.501,
+            68.745,
+            123.131,
+            60.767,
+            58.575
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 33.237,
+          "p95_ms": 45.175,
+          "samples_ms": [
+            45.175,
+            26.907,
+            36.495,
+            26.614,
+            20.727,
+            33.237,
+            35.742
+          ]
+        },
+        "initial_cache_payload_bytes": 60024
+      },
+      {
+        "dataset": "units_5000",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 14163,
+        "full_stdout_bytes": 1091385,
+        "saved_bytes": 1077222,
+        "saving_pct": 98.7023,
+        "estimated_tokens": 3541,
+        "estimated_full_tokens": 272847,
+        "estimated_saved_tokens": 269306,
+        "cli": {
+          "median_ms": 92.65,
+          "p95_ms": 107.91,
+          "samples_ms": [
+            99.321,
+            91.532,
+            92.65,
+            107.91,
+            93.364,
+            87.223,
+            86.993
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 33.237,
+          "p95_ms": 45.175,
+          "samples_ms": [
+            45.175,
+            26.907,
+            36.495,
+            26.614,
+            20.727,
+            33.237,
+            35.742
+          ]
+        },
+        "initial_cache_payload_bytes": 60024
+      },
+      {
+        "dataset": "units_5000",
+        "scenario": "INSERT_DELETE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 626,
+        "full_stdout_bytes": 1091167,
+        "saved_bytes": 1090541,
+        "saving_pct": 99.9426,
+        "estimated_tokens": 157,
+        "estimated_full_tokens": 272792,
+        "estimated_saved_tokens": 272635,
+        "cli": {
+          "median_ms": 67.088,
+          "p95_ms": 77.275,
+          "samples_ms": [
+            71.902,
+            77.275,
+            67.088,
+            67.328,
+            65.753,
+            64.049,
+            61.58
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 33.237,
+          "p95_ms": 45.175,
+          "samples_ms": [
+            45.175,
+            26.907,
+            36.495,
+            26.614,
+            20.727,
+            33.237,
+            35.742
+          ]
+        },
+        "initial_cache_payload_bytes": 60024
+      },
+      {
+        "dataset": "units_5001",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 1090294,
+        "full_stdout_bytes": 1090294,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 272574,
+        "estimated_full_tokens": 272574,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 65.067,
+          "p95_ms": 71.637,
+          "samples_ms": [
+            60.25,
+            59.167,
+            68.331,
+            69.494,
+            71.637,
+            65.067,
+            64.96
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 22.813,
+          "p95_ms": 23.618,
+          "samples_ms": [
+            23.167,
+            21.53,
+            22.077,
+            20.859,
+            23.203,
+            22.813,
+            23.618
+          ]
+        },
+        "initial_cache_payload_bytes": 24
+      },
+      {
+        "dataset": "units_5001",
+        "scenario": "UNCHANGED",
+        "output_modes": {
+          "UNCHANGED": 7
+        },
+        "stdout_bytes": 35,
+        "full_stdout_bytes": 1090294,
+        "saved_bytes": 1090259,
+        "saving_pct": 99.9968,
+        "estimated_tokens": 9,
+        "estimated_full_tokens": 272574,
+        "estimated_saved_tokens": 272565,
+        "cli": {
+          "median_ms": 57.794,
+          "p95_ms": 88.194,
+          "samples_ms": [
+            56.877,
+            54.84,
+            67.432,
+            86.932,
+            57.794,
+            56.383,
+            88.194
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 22.813,
+          "p95_ms": 23.618,
+          "samples_ms": [
+            23.167,
+            21.53,
+            22.077,
+            20.859,
+            23.203,
+            22.813,
+            23.618
+          ]
+        },
+        "initial_cache_payload_bytes": 24
+      },
+      {
+        "dataset": "units_5001",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 1091620,
+        "full_stdout_bytes": 1091620,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 272905,
+        "estimated_full_tokens": 272905,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 66.615,
+          "p95_ms": 69.091,
+          "samples_ms": [
+            61.476,
+            58.383,
+            69.091,
+            66.615,
+            59.051,
+            68.845,
+            69.065
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 22.813,
+          "p95_ms": 23.618,
+          "samples_ms": [
+            23.167,
+            21.53,
+            22.077,
+            20.859,
+            23.203,
+            22.813,
+            23.618
+          ]
+        },
+        "initial_cache_payload_bytes": 24
+      },
+      {
+        "dataset": "units_5001",
+        "scenario": "INSERT_DELETE",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 1091428,
+        "full_stdout_bytes": 1091428,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 272857,
+        "estimated_full_tokens": 272857,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 70.839,
+          "p95_ms": 75.572,
+          "samples_ms": [
+            61.224,
+            69.962,
+            70.453,
+            71.805,
+            70.839,
+            70.973,
+            75.572
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 22.813,
+          "p95_ms": 23.618,
+          "samples_ms": [
+            23.167,
+            21.53,
+            22.077,
+            20.859,
+            23.203,
+            22.813,
+            23.618
+          ]
+        },
+        "initial_cache_payload_bytes": 24
+      },
+      {
+        "dataset": "notes_8",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 1462,
+        "full_stdout_bytes": 1462,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 366,
+        "estimated_full_tokens": 366,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 35.511,
+          "p95_ms": 39.732,
+          "samples_ms": [
+            35.417,
+            36.33,
+            36.523,
+            39.732,
+            32.041,
+            35.511,
+            32.99
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.746,
+          "p95_ms": 36.835,
+          "samples_ms": [
+            36.835,
+            22.321,
+            19.12,
+            20.233,
+            22.579,
+            21.746,
+            19.436
+          ]
+        },
+        "initial_cache_payload_bytes": 120
+      },
+      {
+        "dataset": "notes_8",
+        "scenario": "UNCHANGED",
+        "output_modes": {
+          "UNCHANGED": 7
+        },
+        "stdout_bytes": 35,
+        "full_stdout_bytes": 1462,
+        "saved_bytes": 1427,
+        "saving_pct": 97.606,
+        "estimated_tokens": 9,
+        "estimated_full_tokens": 366,
+        "estimated_saved_tokens": 357,
+        "cli": {
+          "median_ms": 36.235,
+          "p95_ms": 56.303,
+          "samples_ms": [
+            40.849,
+            39.409,
+            32.452,
+            31.544,
+            56.303,
+            36.235,
+            36.031
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.746,
+          "p95_ms": 36.835,
+          "samples_ms": [
+            36.835,
+            22.321,
+            19.12,
+            20.233,
+            22.579,
+            21.746,
+            19.436
+          ]
+        },
+        "initial_cache_payload_bytes": 120
+      },
+      {
+        "dataset": "notes_8",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 294,
+        "full_stdout_bytes": 1480,
+        "saved_bytes": 1186,
+        "saving_pct": 80.1351,
+        "estimated_tokens": 74,
+        "estimated_full_tokens": 370,
+        "estimated_saved_tokens": 296,
+        "cli": {
+          "median_ms": 34.159,
+          "p95_ms": 51.973,
+          "samples_ms": [
+            34.105,
+            34.159,
+            32.927,
+            33.259,
+            51.973,
+            45.635,
+            37.374
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.746,
+          "p95_ms": 36.835,
+          "samples_ms": [
+            36.835,
+            22.321,
+            19.12,
+            20.233,
+            22.579,
+            21.746,
+            19.436
+          ]
+        },
+        "initial_cache_payload_bytes": 120
+      },
+      {
+        "dataset": "notes_8",
+        "scenario": "INSERT_DELETE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 495,
+        "full_stdout_bytes": 1319,
+        "saved_bytes": 824,
+        "saving_pct": 62.4716,
+        "estimated_tokens": 124,
+        "estimated_full_tokens": 330,
+        "estimated_saved_tokens": 206,
+        "cli": {
+          "median_ms": 36.194,
+          "p95_ms": 54.274,
+          "samples_ms": [
+            32.448,
+            36.607,
+            36.194,
+            32.534,
+            36.262,
+            30.647,
+            54.274
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.746,
+          "p95_ms": 36.835,
+          "samples_ms": [
+            36.835,
+            22.321,
+            19.12,
+            20.233,
+            22.579,
+            21.746,
+            19.436
+          ]
+        },
+        "initial_cache_payload_bytes": 120
+      },
+      {
+        "dataset": "notes_8",
+        "scenario": "DENSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 1352,
+        "full_stdout_bytes": 1445,
+        "saved_bytes": 93,
+        "saving_pct": 6.436,
+        "estimated_tokens": 338,
+        "estimated_full_tokens": 362,
+        "estimated_saved_tokens": 24,
+        "cli": {
+          "median_ms": 35.458,
+          "p95_ms": 74.728,
+          "samples_ms": [
+            38.176,
+            36.857,
+            35.458,
+            34.671,
+            32.687,
+            30.187,
+            74.728
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.746,
+          "p95_ms": 36.835,
+          "samples_ms": [
+            36.835,
+            22.321,
+            19.12,
+            20.233,
+            22.579,
+            21.746,
+            19.436
+          ]
+        },
+        "initial_cache_payload_bytes": 120
+      },
+      {
+        "dataset": "units_10000_cross_range",
+        "scenario": "COLD_RANGE",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 17329,
+        "full_stdout_bytes": 17329,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 4333,
+        "estimated_full_tokens": 4333,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 95.056,
+          "p95_ms": 127.193,
+          "samples_ms": [
+            98.291,
+            104.261,
+            127.193,
+            76.219,
+            76.769,
+            87.352,
+            95.056
+          ]
+        },
+        "raw_cli": null,
+        "initial_cache_payload_bytes": null
+      },
+      {
+        "dataset": "units_10000_cross_range",
+        "scenario": "WARM_OTHER_RANGE",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 17396,
+        "full_stdout_bytes": 17396,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 4349,
+        "estimated_full_tokens": 4349,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 83.274,
+          "p95_ms": 103.801,
+          "samples_ms": [
+            97.689,
+            83.274,
+            76.622,
+            74.859,
+            75.498,
+            84.82,
+            103.801
+          ]
+        },
+        "raw_cli": null,
+        "initial_cache_payload_bytes": null
+      },
+      {
+        "dataset": "repeated_5000",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 3
+        },
+        "stdout_bytes": 230043,
+        "full_stdout_bytes": 230043,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 57511,
+        "estimated_full_tokens": 57511,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 45.341,
+          "p95_ms": 77.379,
+          "samples_ms": [
+            45.341,
+            37.584,
+            77.379
+          ]
+        },
+        "raw_cli": null,
+        "initial_cache_payload_bytes": null
+      },
+      {
+        "dataset": "repeated_5000",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "DELTA": 3
+        },
+        "stdout_bytes": 192,
+        "full_stdout_bytes": 230035,
+        "saved_bytes": 229843,
+        "saving_pct": 99.9165,
+        "estimated_tokens": 48,
+        "estimated_full_tokens": 57509,
+        "estimated_saved_tokens": 57461,
+        "cli": {
+          "median_ms": 3174.362,
+          "p95_ms": 3252.302,
+          "samples_ms": [
+            3174.362,
+            3093.367,
+            3252.302
+          ]
+        },
+        "raw_cli": null,
+        "initial_cache_payload_bytes": null
+      },
+      {
+        "dataset": "mapping_compact",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 100181,
+        "full_stdout_bytes": 100181,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 25046,
+        "estimated_full_tokens": 25046,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 38.69,
+          "p95_ms": 42.625,
+          "samples_ms": [
+            39.861,
+            42.625,
+            41.404,
+            34.868,
+            38.69,
+            32.865,
+            32.862
+          ]
+        },
+        "raw_cli": null,
+        "initial_cache_payload_bytes": null
+      },
+      {
+        "dataset": "mapping_compact",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 100199,
+        "full_stdout_bytes": 100199,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 25050,
+        "estimated_full_tokens": 25050,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 34.239,
+          "p95_ms": 38.691,
+          "samples_ms": [
+            36.076,
+            38.691,
+            34.913,
+            32.557,
+            34.239,
+            33.791,
+            33.796
+          ]
+        },
+        "raw_cli": null,
+        "initial_cache_payload_bytes": null
+      },
+      {
+        "dataset": "mapping_pretty",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 102186,
+        "full_stdout_bytes": 102186,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 25547,
+        "estimated_full_tokens": 25547,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 37.986,
+          "p95_ms": 62.955,
+          "samples_ms": [
+            36.381,
+            49.685,
+            35.657,
+            62.955,
+            34.282,
+            37.986,
+            38.182
+          ]
+        },
+        "raw_cli": null,
+        "initial_cache_payload_bytes": null
+      },
+      {
+        "dataset": "mapping_pretty",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 227,
+        "full_stdout_bytes": 102204,
+        "saved_bytes": 101977,
+        "saving_pct": 99.7779,
+        "estimated_tokens": 57,
+        "estimated_full_tokens": 25551,
+        "estimated_saved_tokens": 25494,
+        "cli": {
+          "median_ms": 36.484,
+          "p95_ms": 50.991,
+          "samples_ms": [
+            36.484,
+            35.81,
+            50.991,
+            34.406,
+            37.798,
+            41.331,
+            33.64
+          ]
+        },
+        "raw_cli": null,
+        "initial_cache_payload_bytes": null
+      }
+    ],
+    "checks": {
+      "new_agent_without_previous_view": "UNCHANGED",
+      "shared_scope_explicit_parallel": [
+        "FULL",
+        "DELTA",
+        "DELTA",
+        "FULL"
+      ],
+      "older_version_after_newer_reads": "FULL",
+      "four_independent_agents": [
+        {
+          "phase": "initial",
+          "modes": [
+            "FULL",
+            "FULL",
+            "FULL",
+            "FULL"
+          ],
+          "stdout_bytes": 868800,
+          "wall_ms": 73.609
+        },
+        {
+          "phase": "unchanged",
+          "modes": [
+            "UNCHANGED",
+            "UNCHANGED",
+            "UNCHANGED",
+            "UNCHANGED"
+          ],
+          "stdout_bytes": 140,
+          "wall_ms": 61.564
+        },
+        {
+          "phase": "change",
+          "modes": [
+            "DELTA",
+            "DELTA",
+            "DELTA",
+            "DELTA"
+          ],
+          "stdout_bytes": 11436,
+          "wall_ms": 74.183
+        },
+        {
+          "phase": "unchanged_after",
+          "modes": [
+            "UNCHANGED",
+            "UNCHANGED",
+            "UNCHANGED",
+            "UNCHANGED"
+          ],
+          "stdout_bytes": 140,
+          "wall_ms": 72.309
+        }
+      ]
+    },
+    "commit": "a71e16edb5c5c209ea306378d48b3f6609965e84"
+  },
+  "after": {
+    "script_sha256": "af21e77a6ef60d5523605d4ffac96e4d01109c9a74f171df27078edec810cae8",
+    "records": [
+      {
+        "dataset": "units_2000",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 435257,
+        "full_stdout_bytes": 435257,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 108815,
+        "estimated_full_tokens": 108815,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 56.912,
+          "p95_ms": 101.771,
+          "samples_ms": [
+            57.352,
+            51.091,
+            56.912,
+            101.771,
+            51.446,
+            47.841,
+            58.025
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.976,
+          "p95_ms": 23.183,
+          "samples_ms": [
+            22.248,
+            23.183,
+            20.911,
+            22.858,
+            21.976,
+            20.919,
+            21.573
+          ]
+        },
+        "initial_cache_payload_bytes": 24056
+      },
+      {
+        "dataset": "units_2000",
+        "scenario": "UNCHANGED",
+        "output_modes": {
+          "UNCHANGED": 7
+        },
+        "stdout_bytes": 35,
+        "full_stdout_bytes": 435257,
+        "saved_bytes": 435222,
+        "saving_pct": 99.992,
+        "estimated_tokens": 9,
+        "estimated_full_tokens": 108815,
+        "estimated_saved_tokens": 108806,
+        "cli": {
+          "median_ms": 37.241,
+          "p95_ms": 38.869,
+          "samples_ms": [
+            37.241,
+            35.938,
+            38.869,
+            34.116,
+            38.605,
+            35.739,
+            37.67
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.976,
+          "p95_ms": 23.183,
+          "samples_ms": [
+            22.248,
+            23.183,
+            20.911,
+            22.858,
+            21.976,
+            20.919,
+            21.573
+          ]
+        },
+        "initial_cache_payload_bytes": 24056
+      },
+      {
+        "dataset": "units_2000",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 5695,
+        "full_stdout_bytes": 435777,
+        "saved_bytes": 430082,
+        "saving_pct": 98.6931,
+        "estimated_tokens": 1424,
+        "estimated_full_tokens": 108945,
+        "estimated_saved_tokens": 107521,
+        "cli": {
+          "median_ms": 55.382,
+          "p95_ms": 61.759,
+          "samples_ms": [
+            53.642,
+            60.301,
+            54.604,
+            55.382,
+            53.018,
+            61.759,
+            61.722
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.976,
+          "p95_ms": 23.183,
+          "samples_ms": [
+            22.248,
+            23.183,
+            20.911,
+            22.858,
+            21.976,
+            20.919,
+            21.573
+          ]
+        },
+        "initial_cache_payload_bytes": 24056
+      },
+      {
+        "dataset": "units_2000",
+        "scenario": "INSERT_DELETE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 625,
+        "full_stdout_bytes": 435556,
+        "saved_bytes": 434931,
+        "saving_pct": 99.8565,
+        "estimated_tokens": 157,
+        "estimated_full_tokens": 108889,
+        "estimated_saved_tokens": 108732,
+        "cli": {
+          "median_ms": 54.307,
+          "p95_ms": 68.719,
+          "samples_ms": [
+            68.402,
+            68.719,
+            50.512,
+            52.632,
+            50.518,
+            54.307,
+            68.144
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.976,
+          "p95_ms": 23.183,
+          "samples_ms": [
+            22.248,
+            23.183,
+            20.911,
+            22.858,
+            21.976,
+            20.919,
+            21.573
+          ]
+        },
+        "initial_cache_payload_bytes": 24056
+      },
+      {
+        "dataset": "units_2000",
+        "scenario": "DENSE",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 487530,
+        "full_stdout_bytes": 487530,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 121883,
+        "estimated_full_tokens": 121883,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 59.145,
+          "p95_ms": 69.78,
+          "samples_ms": [
+            52.338,
+            69.78,
+            55.189,
+            53.92,
+            59.145,
+            66.119,
+            63.316
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.976,
+          "p95_ms": 23.183,
+          "samples_ms": [
+            22.248,
+            23.183,
+            20.911,
+            22.858,
+            21.976,
+            20.919,
+            21.573
+          ]
+        },
+        "initial_cache_payload_bytes": 24056
+      },
+      {
+        "dataset": "glossary_500",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 65376,
+        "full_stdout_bytes": 65376,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 16344,
+        "estimated_full_tokens": 16344,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 39.626,
+          "p95_ms": 57.984,
+          "samples_ms": [
+            39.626,
+            37.402,
+            35.18,
+            38.508,
+            43.08,
+            42.246,
+            57.984
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.067,
+          "p95_ms": 25.754,
+          "samples_ms": [
+            24.037,
+            20.344,
+            21.167,
+            25.754,
+            21.067,
+            18.789,
+            19.336
+          ]
+        },
+        "initial_cache_payload_bytes": 6056
+      },
+      {
+        "dataset": "glossary_500",
+        "scenario": "UNCHANGED",
+        "output_modes": {
+          "UNCHANGED": 7
+        },
+        "stdout_bytes": 35,
+        "full_stdout_bytes": 65376,
+        "saved_bytes": 65341,
+        "saving_pct": 99.9465,
+        "estimated_tokens": 9,
+        "estimated_full_tokens": 16344,
+        "estimated_saved_tokens": 16335,
+        "cli": {
+          "median_ms": 37.355,
+          "p95_ms": 46.057,
+          "samples_ms": [
+            33.173,
+            40.901,
+            37.678,
+            36.631,
+            35.741,
+            46.057,
+            37.355
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.067,
+          "p95_ms": 25.754,
+          "samples_ms": [
+            24.037,
+            20.344,
+            21.167,
+            25.754,
+            21.067,
+            18.789,
+            19.336
+          ]
+        },
+        "initial_cache_payload_bytes": 6056
+      },
+      {
+        "dataset": "glossary_500",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 999,
+        "full_stdout_bytes": 65466,
+        "saved_bytes": 64467,
+        "saving_pct": 98.474,
+        "estimated_tokens": 250,
+        "estimated_full_tokens": 16367,
+        "estimated_saved_tokens": 16117,
+        "cli": {
+          "median_ms": 47.249,
+          "p95_ms": 76.721,
+          "samples_ms": [
+            47.616,
+            41.468,
+            76.721,
+            47.249,
+            39.966,
+            34.216,
+            49.336
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.067,
+          "p95_ms": 25.754,
+          "samples_ms": [
+            24.037,
+            20.344,
+            21.167,
+            25.754,
+            21.067,
+            18.789,
+            19.336
+          ]
+        },
+        "initial_cache_payload_bytes": 6056
+      },
+      {
+        "dataset": "glossary_500",
+        "scenario": "INSERT_DELETE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 437,
+        "full_stdout_bytes": 65347,
+        "saved_bytes": 64910,
+        "saving_pct": 99.3313,
+        "estimated_tokens": 110,
+        "estimated_full_tokens": 16337,
+        "estimated_saved_tokens": 16227,
+        "cli": {
+          "median_ms": 38.26,
+          "p95_ms": 45.928,
+          "samples_ms": [
+            45.928,
+            37.043,
+            42.319,
+            37.1,
+            38.26,
+            32.985,
+            42.528
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.067,
+          "p95_ms": 25.754,
+          "samples_ms": [
+            24.037,
+            20.344,
+            21.167,
+            25.754,
+            21.067,
+            18.789,
+            19.336
+          ]
+        },
+        "initial_cache_payload_bytes": 6056
+      },
+      {
+        "dataset": "glossary_500",
+        "scenario": "DENSE",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 74329,
+        "full_stdout_bytes": 74329,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 18583,
+        "estimated_full_tokens": 18583,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 42.762,
+          "p95_ms": 52.403,
+          "samples_ms": [
+            42.762,
+            41.214,
+            39.031,
+            46.959,
+            37.988,
+            43.712,
+            52.403
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 21.067,
+          "p95_ms": 25.754,
+          "samples_ms": [
+            24.037,
+            20.344,
+            21.167,
+            25.754,
+            21.067,
+            18.789,
+            19.336
+          ]
+        },
+        "initial_cache_payload_bytes": 6056
+      },
+      {
+        "dataset": "notes_200",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 35887,
+        "full_stdout_bytes": 35887,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 8972,
+        "estimated_full_tokens": 8972,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 37.163,
+          "p95_ms": 40.893,
+          "samples_ms": [
+            37.163,
+            32.555,
+            35.227,
+            38.792,
+            32.879,
+            39.347,
+            40.893
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 22.495,
+          "p95_ms": 23.763,
+          "samples_ms": [
+            22.929,
+            18.274,
+            21.622,
+            22.957,
+            22.495,
+            19.678,
+            23.763
+          ]
+        },
+        "initial_cache_payload_bytes": 2456
+      },
+      {
+        "dataset": "notes_200",
+        "scenario": "UNCHANGED",
+        "output_modes": {
+          "UNCHANGED": 7
+        },
+        "stdout_bytes": 35,
+        "full_stdout_bytes": 35887,
+        "saved_bytes": 35852,
+        "saving_pct": 99.9025,
+        "estimated_tokens": 9,
+        "estimated_full_tokens": 8972,
+        "estimated_saved_tokens": 8963,
+        "cli": {
+          "median_ms": 39.786,
+          "p95_ms": 78.541,
+          "samples_ms": [
+            78.541,
+            32.186,
+            34.896,
+            40.201,
+            63.693,
+            39.786,
+            37.904
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 22.495,
+          "p95_ms": 23.763,
+          "samples_ms": [
+            22.929,
+            18.274,
+            21.622,
+            22.957,
+            22.495,
+            19.678,
+            23.763
+          ]
+        },
+        "initial_cache_payload_bytes": 2456
+      },
+      {
+        "dataset": "notes_200",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 539,
+        "full_stdout_bytes": 35923,
+        "saved_bytes": 35384,
+        "saving_pct": 98.4996,
+        "estimated_tokens": 135,
+        "estimated_full_tokens": 8981,
+        "estimated_saved_tokens": 8846,
+        "cli": {
+          "median_ms": 37.84,
+          "p95_ms": 59.763,
+          "samples_ms": [
+            59.763,
+            41.778,
+            36.048,
+            33.233,
+            46.114,
+            37.84,
+            36.913
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 22.495,
+          "p95_ms": 23.763,
+          "samples_ms": [
+            22.929,
+            18.274,
+            21.622,
+            22.957,
+            22.495,
+            19.678,
+            23.763
+          ]
+        },
+        "initial_cache_payload_bytes": 2456
+      },
+      {
+        "dataset": "notes_200",
+        "scenario": "INSERT_DELETE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 535,
+        "full_stdout_bytes": 35743,
+        "saved_bytes": 35208,
+        "saving_pct": 98.5032,
+        "estimated_tokens": 134,
+        "estimated_full_tokens": 8936,
+        "estimated_saved_tokens": 8802,
+        "cli": {
+          "median_ms": 39.374,
+          "p95_ms": 44.715,
+          "samples_ms": [
+            34.516,
+            41.484,
+            33.824,
+            37.446,
+            41.652,
+            44.715,
+            39.374
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 22.495,
+          "p95_ms": 23.763,
+          "samples_ms": [
+            22.929,
+            18.274,
+            21.622,
+            22.957,
+            22.495,
+            19.678,
+            23.763
+          ]
+        },
+        "initial_cache_payload_bytes": 2456
+      },
+      {
+        "dataset": "notes_200",
+        "scenario": "DENSE",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 39325,
+        "full_stdout_bytes": 39325,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 9832,
+        "estimated_full_tokens": 9832,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 36.941,
+          "p95_ms": 41.655,
+          "samples_ms": [
+            36.741,
+            37.935,
+            39.758,
+            34.567,
+            36.941,
+            41.655,
+            36.264
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 22.495,
+          "p95_ms": 23.763,
+          "samples_ms": [
+            22.929,
+            18.274,
+            21.622,
+            22.957,
+            22.495,
+            19.678,
+            23.763
+          ]
+        },
+        "initial_cache_payload_bytes": 2456
+      },
+      {
+        "dataset": "units_10000_range_80",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 17329,
+        "full_stdout_bytes": 17329,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 4333,
+        "estimated_full_tokens": 4333,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 74.566,
+          "p95_ms": 78.548,
+          "samples_ms": [
+            78.548,
+            66.177,
+            70.267,
+            74.823,
+            74.566,
+            76.743,
+            62.45
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 30.812,
+          "p95_ms": 38.984,
+          "samples_ms": [
+            33.836,
+            31.377,
+            38.984,
+            30.313,
+            30.812,
+            21.818,
+            21.865
+          ]
+        },
+        "initial_cache_payload_bytes": 81045
+      },
+      {
+        "dataset": "units_10000_range_80",
+        "scenario": "UNCHANGED",
+        "output_modes": {
+          "UNCHANGED": 7
+        },
+        "stdout_bytes": 35,
+        "full_stdout_bytes": 17329,
+        "saved_bytes": 17294,
+        "saving_pct": 99.798,
+        "estimated_tokens": 9,
+        "estimated_full_tokens": 4333,
+        "estimated_saved_tokens": 4324,
+        "cli": {
+          "median_ms": 43.106,
+          "p95_ms": 51.822,
+          "samples_ms": [
+            43.106,
+            51.822,
+            49.102,
+            36.541,
+            47.678,
+            37.307,
+            37.178
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 30.812,
+          "p95_ms": 38.984,
+          "samples_ms": [
+            33.836,
+            31.377,
+            38.984,
+            30.313,
+            30.812,
+            21.818,
+            21.865
+          ]
+        },
+        "initial_cache_payload_bytes": 81045
+      },
+      {
+        "dataset": "units_10000_range_80",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 336,
+        "full_stdout_bytes": 17355,
+        "saved_bytes": 17019,
+        "saving_pct": 98.064,
+        "estimated_tokens": 84,
+        "estimated_full_tokens": 4339,
+        "estimated_saved_tokens": 4255,
+        "cli": {
+          "median_ms": 73.567,
+          "p95_ms": 91.993,
+          "samples_ms": [
+            71.229,
+            73.567,
+            86.463,
+            91.993,
+            85.113,
+            67.713,
+            63.076
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 30.812,
+          "p95_ms": 38.984,
+          "samples_ms": [
+            33.836,
+            31.377,
+            38.984,
+            30.313,
+            30.812,
+            21.818,
+            21.865
+          ]
+        },
+        "initial_cache_payload_bytes": 81045
+      },
+      {
+        "dataset": "units_10000_range_80",
+        "scenario": "INSERT_DELETE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 624,
+        "full_stdout_bytes": 17403,
+        "saved_bytes": 16779,
+        "saving_pct": 96.4144,
+        "estimated_tokens": 156,
+        "estimated_full_tokens": 4351,
+        "estimated_saved_tokens": 4195,
+        "cli": {
+          "median_ms": 69.019,
+          "p95_ms": 87.055,
+          "samples_ms": [
+            69.019,
+            76.915,
+            70.934,
+            66.854,
+            87.055,
+            63.628,
+            62.142
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 30.812,
+          "p95_ms": 38.984,
+          "samples_ms": [
+            33.836,
+            31.377,
+            38.984,
+            30.313,
+            30.812,
+            21.818,
+            21.865
+          ]
+        },
+        "initial_cache_payload_bytes": 81045
+      },
+      {
+        "dataset": "units_10000_range_80",
+        "scenario": "DENSE",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 19483,
+        "full_stdout_bytes": 19483,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 4871,
+        "estimated_full_tokens": 4871,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 69.401,
+          "p95_ms": 86.776,
+          "samples_ms": [
+            69.401,
+            79.629,
+            86.776,
+            64.273,
+            75.467,
+            62.227,
+            63.171
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 30.812,
+          "p95_ms": 38.984,
+          "samples_ms": [
+            33.836,
+            31.377,
+            38.984,
+            30.313,
+            30.812,
+            21.818,
+            21.865
+          ]
+        },
+        "initial_cache_payload_bytes": 81045
+      },
+      {
+        "dataset": "units_5000",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 1090085,
+        "full_stdout_bytes": 1090085,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 272522,
+        "estimated_full_tokens": 272522,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 74.49,
+          "p95_ms": 85.852,
+          "samples_ms": [
+            67.105,
+            84.175,
+            78.936,
+            70.272,
+            67.65,
+            85.852,
+            74.49
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 23.779,
+          "p95_ms": 31.56,
+          "samples_ms": [
+            22.551,
+            28.252,
+            23.779,
+            21.61,
+            21.064,
+            31.56,
+            30.399
+          ]
+        },
+        "initial_cache_payload_bytes": 60056
+      },
+      {
+        "dataset": "units_5000",
+        "scenario": "UNCHANGED",
+        "output_modes": {
+          "UNCHANGED": 7
+        },
+        "stdout_bytes": 35,
+        "full_stdout_bytes": 1090085,
+        "saved_bytes": 1090050,
+        "saving_pct": 99.9968,
+        "estimated_tokens": 9,
+        "estimated_full_tokens": 272522,
+        "estimated_saved_tokens": 272513,
+        "cli": {
+          "median_ms": 37.216,
+          "p95_ms": 47.166,
+          "samples_ms": [
+            40.853,
+            37.892,
+            34.391,
+            34.437,
+            47.166,
+            36.504,
+            37.216
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 23.779,
+          "p95_ms": 31.56,
+          "samples_ms": [
+            22.551,
+            28.252,
+            23.779,
+            21.61,
+            21.064,
+            31.56,
+            30.399
+          ]
+        },
+        "initial_cache_payload_bytes": 60056
+      },
+      {
+        "dataset": "units_5000",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 14163,
+        "full_stdout_bytes": 1091385,
+        "saved_bytes": 1077222,
+        "saving_pct": 98.7023,
+        "estimated_tokens": 3541,
+        "estimated_full_tokens": 272847,
+        "estimated_saved_tokens": 269306,
+        "cli": {
+          "median_ms": 97.109,
+          "p95_ms": 132.695,
+          "samples_ms": [
+            132.695,
+            99.553,
+            95.614,
+            93.286,
+            94.033,
+            97.109,
+            101.389
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 23.779,
+          "p95_ms": 31.56,
+          "samples_ms": [
+            22.551,
+            28.252,
+            23.779,
+            21.61,
+            21.064,
+            31.56,
+            30.399
+          ]
+        },
+        "initial_cache_payload_bytes": 60056
+      },
+      {
+        "dataset": "units_5000",
+        "scenario": "INSERT_DELETE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 626,
+        "full_stdout_bytes": 1091167,
+        "saved_bytes": 1090541,
+        "saving_pct": 99.9426,
+        "estimated_tokens": 157,
+        "estimated_full_tokens": 272792,
+        "estimated_saved_tokens": 272635,
+        "cli": {
+          "median_ms": 69.526,
+          "p95_ms": 81.283,
+          "samples_ms": [
+            81.283,
+            69.384,
+            69.526,
+            67.239,
+            77.821,
+            69.428,
+            70.815
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 23.779,
+          "p95_ms": 31.56,
+          "samples_ms": [
+            22.551,
+            28.252,
+            23.779,
+            21.61,
+            21.064,
+            31.56,
+            30.399
+          ]
+        },
+        "initial_cache_payload_bytes": 60056
+      },
+      {
+        "dataset": "units_5001",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 1090294,
+        "full_stdout_bytes": 1090294,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 272574,
+        "estimated_full_tokens": 272574,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 73.226,
+          "p95_ms": 80.915,
+          "samples_ms": [
+            69.073,
+            73.226,
+            74.475,
+            70.983,
+            80.627,
+            80.915,
+            66.357
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 24.129,
+          "p95_ms": 35.522,
+          "samples_ms": [
+            20.916,
+            24.129,
+            35.522,
+            23.381,
+            23.487,
+            24.606,
+            25.205
+          ]
+        },
+        "initial_cache_payload_bytes": 60068
+      },
+      {
+        "dataset": "units_5001",
+        "scenario": "UNCHANGED",
+        "output_modes": {
+          "UNCHANGED": 7
+        },
+        "stdout_bytes": 35,
+        "full_stdout_bytes": 1090294,
+        "saved_bytes": 1090259,
+        "saving_pct": 99.9968,
+        "estimated_tokens": 9,
+        "estimated_full_tokens": 272574,
+        "estimated_saved_tokens": 272565,
+        "cli": {
+          "median_ms": 40.238,
+          "p95_ms": 51.892,
+          "samples_ms": [
+            43.838,
+            40.238,
+            45.584,
+            36.839,
+            51.892,
+            34.013,
+            33.342
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 24.129,
+          "p95_ms": 35.522,
+          "samples_ms": [
+            20.916,
+            24.129,
+            35.522,
+            23.381,
+            23.487,
+            24.606,
+            25.205
+          ]
+        },
+        "initial_cache_payload_bytes": 60068
+      },
+      {
+        "dataset": "units_5001",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 14547,
+        "full_stdout_bytes": 1091620,
+        "saved_bytes": 1077073,
+        "saving_pct": 98.6674,
+        "estimated_tokens": 3637,
+        "estimated_full_tokens": 272905,
+        "estimated_saved_tokens": 269268,
+        "cli": {
+          "median_ms": 89.594,
+          "p95_ms": 109.564,
+          "samples_ms": [
+            109.564,
+            81.983,
+            95.363,
+            89.594,
+            81.678,
+            76.435,
+            96.962
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 24.129,
+          "p95_ms": 35.522,
+          "samples_ms": [
+            20.916,
+            24.129,
+            35.522,
+            23.381,
+            23.487,
+            24.606,
+            25.205
+          ]
+        },
+        "initial_cache_payload_bytes": 60068
+      },
+      {
+        "dataset": "units_5001",
+        "scenario": "INSERT_DELETE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 626,
+        "full_stdout_bytes": 1091428,
+        "saved_bytes": 1090802,
+        "saving_pct": 99.9426,
+        "estimated_tokens": 157,
+        "estimated_full_tokens": 272857,
+        "estimated_saved_tokens": 272700,
+        "cli": {
+          "median_ms": 72.829,
+          "p95_ms": 85.277,
+          "samples_ms": [
+            75.101,
+            68.488,
+            72.829,
+            74.753,
+            67.332,
+            66.471,
+            85.277
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 24.129,
+          "p95_ms": 35.522,
+          "samples_ms": [
+            20.916,
+            24.129,
+            35.522,
+            23.381,
+            23.487,
+            24.606,
+            25.205
+          ]
+        },
+        "initial_cache_payload_bytes": 60068
+      },
+      {
+        "dataset": "notes_8",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 1462,
+        "full_stdout_bytes": 1462,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 366,
+        "estimated_full_tokens": 366,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 36.103,
+          "p95_ms": 38.287,
+          "samples_ms": [
+            38.098,
+            31.98,
+            33.915,
+            38.287,
+            38.113,
+            34.489,
+            36.103
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 20.742,
+          "p95_ms": 25.954,
+          "samples_ms": [
+            19.912,
+            19.363,
+            25.954,
+            22.207,
+            20.31,
+            20.742,
+            22.054
+          ]
+        },
+        "initial_cache_payload_bytes": 152
+      },
+      {
+        "dataset": "notes_8",
+        "scenario": "UNCHANGED",
+        "output_modes": {
+          "UNCHANGED": 7
+        },
+        "stdout_bytes": 35,
+        "full_stdout_bytes": 1462,
+        "saved_bytes": 1427,
+        "saving_pct": 97.606,
+        "estimated_tokens": 9,
+        "estimated_full_tokens": 366,
+        "estimated_saved_tokens": 357,
+        "cli": {
+          "median_ms": 36.631,
+          "p95_ms": 41.425,
+          "samples_ms": [
+            41.425,
+            33.617,
+            33.272,
+            35.741,
+            41.254,
+            40.074,
+            36.631
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 20.742,
+          "p95_ms": 25.954,
+          "samples_ms": [
+            19.912,
+            19.363,
+            25.954,
+            22.207,
+            20.31,
+            20.742,
+            22.054
+          ]
+        },
+        "initial_cache_payload_bytes": 152
+      },
+      {
+        "dataset": "notes_8",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 294,
+        "full_stdout_bytes": 1480,
+        "saved_bytes": 1186,
+        "saving_pct": 80.1351,
+        "estimated_tokens": 74,
+        "estimated_full_tokens": 370,
+        "estimated_saved_tokens": 296,
+        "cli": {
+          "median_ms": 37.018,
+          "p95_ms": 49.679,
+          "samples_ms": [
+            37.855,
+            49.679,
+            31.902,
+            32.702,
+            40.751,
+            37.018,
+            36.627
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 20.742,
+          "p95_ms": 25.954,
+          "samples_ms": [
+            19.912,
+            19.363,
+            25.954,
+            22.207,
+            20.31,
+            20.742,
+            22.054
+          ]
+        },
+        "initial_cache_payload_bytes": 152
+      },
+      {
+        "dataset": "notes_8",
+        "scenario": "INSERT_DELETE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 495,
+        "full_stdout_bytes": 1319,
+        "saved_bytes": 824,
+        "saving_pct": 62.4716,
+        "estimated_tokens": 124,
+        "estimated_full_tokens": 330,
+        "estimated_saved_tokens": 206,
+        "cli": {
+          "median_ms": 37.881,
+          "p95_ms": 69.687,
+          "samples_ms": [
+            69.687,
+            35.559,
+            35.074,
+            37.881,
+            35.621,
+            40.256,
+            40.995
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 20.742,
+          "p95_ms": 25.954,
+          "samples_ms": [
+            19.912,
+            19.363,
+            25.954,
+            22.207,
+            20.31,
+            20.742,
+            22.054
+          ]
+        },
+        "initial_cache_payload_bytes": 152
+      },
+      {
+        "dataset": "notes_8",
+        "scenario": "DENSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 1352,
+        "full_stdout_bytes": 1445,
+        "saved_bytes": 93,
+        "saving_pct": 6.436,
+        "estimated_tokens": 338,
+        "estimated_full_tokens": 362,
+        "estimated_saved_tokens": 24,
+        "cli": {
+          "median_ms": 39.175,
+          "p95_ms": 45.909,
+          "samples_ms": [
+            41.188,
+            38.055,
+            34.037,
+            41.023,
+            45.909,
+            36.261,
+            39.175
+          ]
+        },
+        "raw_cli": {
+          "median_ms": 20.742,
+          "p95_ms": 25.954,
+          "samples_ms": [
+            19.912,
+            19.363,
+            25.954,
+            22.207,
+            20.31,
+            20.742,
+            22.054
+          ]
+        },
+        "initial_cache_payload_bytes": 152
+      },
+      {
+        "dataset": "units_10000_cross_range",
+        "scenario": "COLD_RANGE",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 17329,
+        "full_stdout_bytes": 17329,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 4333,
+        "estimated_full_tokens": 4333,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 72.692,
+          "p95_ms": 90.889,
+          "samples_ms": [
+            71.428,
+            71.307,
+            82.707,
+            90.889,
+            72.692,
+            70.548,
+            90.163
+          ]
+        },
+        "raw_cli": null,
+        "initial_cache_payload_bytes": null
+      },
+      {
+        "dataset": "units_10000_cross_range",
+        "scenario": "WARM_OTHER_RANGE",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 17396,
+        "full_stdout_bytes": 17396,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 4349,
+        "estimated_full_tokens": 4349,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 49.954,
+          "p95_ms": 76.016,
+          "samples_ms": [
+            49.954,
+            44.966,
+            76.016,
+            45.953,
+            54.295,
+            47.108,
+            66.042
+          ]
+        },
+        "raw_cli": null,
+        "initial_cache_payload_bytes": null
+      },
+      {
+        "dataset": "repeated_5000",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 3
+        },
+        "stdout_bytes": 230043,
+        "full_stdout_bytes": 230043,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 57511,
+        "estimated_full_tokens": 57511,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 45.229,
+          "p95_ms": 47.075,
+          "samples_ms": [
+            45.229,
+            42.36,
+            47.075
+          ]
+        },
+        "raw_cli": null,
+        "initial_cache_payload_bytes": null
+      },
+      {
+        "dataset": "repeated_5000",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "DELTA": 3
+        },
+        "stdout_bytes": 150,
+        "full_stdout_bytes": 230035,
+        "saved_bytes": 229885,
+        "saving_pct": 99.9348,
+        "estimated_tokens": 38,
+        "estimated_full_tokens": 57509,
+        "estimated_saved_tokens": 57471,
+        "cli": {
+          "median_ms": 45.881,
+          "p95_ms": 49.85,
+          "samples_ms": [
+            45.881,
+            49.85,
+            43.283
+          ]
+        },
+        "raw_cli": null,
+        "initial_cache_payload_bytes": null
+      },
+      {
+        "dataset": "mapping_compact",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 100183,
+        "full_stdout_bytes": 100183,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 25046,
+        "estimated_full_tokens": 25046,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 45.168,
+          "p95_ms": 50.588,
+          "samples_ms": [
+            45.168,
+            46.196,
+            50.588,
+            47.329,
+            39.901,
+            42.299,
+            42.299
+          ]
+        },
+        "raw_cli": null,
+        "initial_cache_payload_bytes": null
+      },
+      {
+        "dataset": "mapping_compact",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 225,
+        "full_stdout_bytes": 100201,
+        "saved_bytes": 99976,
+        "saving_pct": 99.7755,
+        "estimated_tokens": 57,
+        "estimated_full_tokens": 25051,
+        "estimated_saved_tokens": 24994,
+        "cli": {
+          "median_ms": 48.898,
+          "p95_ms": 62.338,
+          "samples_ms": [
+            50.412,
+            48.898,
+            47.293,
+            49.098,
+            45.356,
+            42.162,
+            62.338
+          ]
+        },
+        "raw_cli": null,
+        "initial_cache_payload_bytes": null
+      },
+      {
+        "dataset": "mapping_pretty",
+        "scenario": "FULL",
+        "output_modes": {
+          "FULL": 7
+        },
+        "stdout_bytes": 100183,
+        "full_stdout_bytes": 100183,
+        "saved_bytes": 0,
+        "saving_pct": 0.0,
+        "estimated_tokens": 25046,
+        "estimated_full_tokens": 25046,
+        "estimated_saved_tokens": 0,
+        "cli": {
+          "median_ms": 42.42,
+          "p95_ms": 51.343,
+          "samples_ms": [
+            40.389,
+            41.974,
+            44.446,
+            51.343,
+            42.42,
+            45.255,
+            38.812
+          ]
+        },
+        "raw_cli": null,
+        "initial_cache_payload_bytes": null
+      },
+      {
+        "dataset": "mapping_pretty",
+        "scenario": "SPARSE",
+        "output_modes": {
+          "DELTA": 7
+        },
+        "stdout_bytes": 225,
+        "full_stdout_bytes": 100201,
+        "saved_bytes": 99976,
+        "saving_pct": 99.7755,
+        "estimated_tokens": 57,
+        "estimated_full_tokens": 25051,
+        "estimated_saved_tokens": 24994,
+        "cli": {
+          "median_ms": 49.321,
+          "p95_ms": 69.206,
+          "samples_ms": [
+            69.206,
+            38.77,
+            49.321,
+            46.192,
+            45.79,
+            51.883,
+            49.722
+          ]
+        },
+        "raw_cli": null,
+        "initial_cache_payload_bytes": null
+      }
+    ],
+    "checks": {
+      "new_agent_without_previous_view": "FULL",
+      "shared_scope_explicit_parallel": [
+        "DELTA",
+        "DELTA",
+        "DELTA",
+        "DELTA"
+      ],
+      "older_version_after_newer_reads": "DELTA",
+      "four_independent_agents": [
+        {
+          "phase": "initial",
+          "modes": [
+            "FULL",
+            "FULL",
+            "FULL",
+            "FULL"
+          ],
+          "stdout_bytes": 868800,
+          "wall_ms": 93.356
+        },
+        {
+          "phase": "unchanged",
+          "modes": [
+            "UNCHANGED",
+            "UNCHANGED",
+            "UNCHANGED",
+            "UNCHANGED"
+          ],
+          "stdout_bytes": 140,
+          "wall_ms": 78.224
+        },
+        {
+          "phase": "change",
+          "modes": [
+            "DELTA",
+            "DELTA",
+            "DELTA",
+            "DELTA"
+          ],
+          "stdout_bytes": 11436,
+          "wall_ms": 109.855
+        },
+        {
+          "phase": "unchanged_after",
+          "modes": [
+            "UNCHANGED",
+            "UNCHANGED",
+            "UNCHANGED",
+            "UNCHANGED"
+          ],
+          "stdout_bytes": 140,
+          "wall_ms": 63.551
+        }
+      ],
+      "stats": {
+        "mode": "UNCHANGED",
+        "stdout_bytes": 35,
+        "full_stdout_bytes": 217980,
+        "saved_bytes": 217945,
+        "estimated_stdout_tokens": 9,
+        "estimated_full_tokens": 54495,
+        "estimated_saved_tokens": 54486
+      }
+    },
+    "git_blob": "c1fbc1e721d45fdd8e1b5e06b7724fe80c47631d"
+  }
+}
