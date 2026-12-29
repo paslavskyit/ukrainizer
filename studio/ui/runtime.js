@@ -10,9 +10,11 @@ const css=v=>getComputedStyle(document.documentElement).getPropertyValue("--"+v)
 const APP="ЇҐЄ Studio";
 let PF=__PREFS__;  // Studio's settings (studio.py PREFS)
 const ACRYLIC=!!(window.chrome&&chrome.webview),SHELLV=+(/StudioShell\/(\d+)/.exec(navigator.userAgent)||[])[1]||0;  // inside studio/shell; what that window understands
-const applyTint=()=>document.documentElement.style.setProperty("--glass-tint",String((PF.glass_tint??68)/100));
-applyTint();
-const GLASS=()=>ACRYLIC&&PF.glass;document.documentElement.classList.toggle("acrylic",GLASS());document.documentElement.classList.toggle("still",!PF.motion);document.documentElement.classList.toggle("noside",!PF.side);
+function applyTint(){
+ const active=document.documentElement.classList.contains("acrylic");
+ document.querySelector("aside").style.backgroundColor=active?"rgba(8,9,12,"+((PF.glass_tint??68)/100)+")":"";
+}
+const GLASS=()=>ACRYLIC&&PF.glass;document.documentElement.classList.toggle("acrylic",GLASS());applyTint();document.documentElement.classList.toggle("still",!PF.motion);document.documentElement.classList.toggle("noside",!PF.side);
 /* Edge --app window (no StudioShell): an Edge that already runs in the background ignores --window-size, so the page gives
    its own window the default size (WINDOW in studio.py) once per window; reloads and later resizing by hand are left alone */
 if(!ACRYLIC&&!sessionStorage.sized){sessionStorage.sized=1;const W=[__WINDOW__],w=Math.min(W[0],Math.round(screen.availWidth*.95)),h=Math.min(W[1],Math.round(screen.availHeight*.95));

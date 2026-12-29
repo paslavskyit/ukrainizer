@@ -1,6 +1,6 @@
 /* ---- the look: applied at start (the settings come with the page) and at every change */
 function termTheme(){return{background:css("well"),foreground:css("text"),cursor:css("yellow"),selectionBackground:css("blue-line")};}
-function applyPrefs(k){applyTint();const c=document.documentElement.classList;c.toggle("acrylic",GLASS());c.toggle("still",!PF.motion);c.toggle("noside",!PF.side);
+function applyPrefs(k){const c=document.documentElement.classList;c.toggle("acrylic",GLASS());applyTint();c.toggle("still",!PF.motion);c.toggle("noside",!PF.side);
  if(SHELLV&&(!k||k==="zoom"))chrome.webview.postMessage("zoom "+PF.zoom/100);
  for(const t of Object.values(TERMS)){if(!k||k==="glass")t.term.options.theme=termTheme();if(!k||k==="term_font"){t.term.options.fontSize=PF.term_font;if(t.el.isConnected)try{t.fit.fit();}catch(e){}}}}
 function zoomStep(d){const v=[80,90,100,110,125,150],n=d?(d>0?v.find(x=>x>PF.zoom):[...v].reverse().find(x=>x<PF.zoom)):100;if(!n||n===PF.zoom)return;setPref("zoom",n);if($("pf-zoom"))$("pf-zoom").value=n;toast("Масштаб "+n+"%");}

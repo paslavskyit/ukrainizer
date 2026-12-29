@@ -21,7 +21,7 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(74,1
 .wrap{display:grid;grid-template-columns:262px 1fr;min-height:0}
 .sideshow{display:none}.focusbar{display:none}html.focus .focusbar{display:flex;gap:10px;align-items:center;padding:5px 14px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);flex:none}.focusbar b{color:var(--text2);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.focusbar button{height:26px;font-size:12px}.focusbar .out{margin-left:auto}
 html.focus :is(aside,.hero,#livebox,#askbox,.stepsbox,.toolbar){display:none!important}html.focus main.fill>.page{padding:10px 14px}
-aside{border-right:1px solid var(--line);overflow:auto;padding:8px;background:var(--sidebar-bg,var(--side))}
+aside{border-right:1px solid var(--line);overflow:auto;padding:8px;background:var(--side)}
 .pcard{display:flex;gap:9px;padding:6px;border-radius:8px;cursor:pointer;border:1px solid transparent;margin-bottom:2px;align-items:center}
 .pcard:hover{background:var(--panel)}.pcard.on{background:var(--panel2);border-color:var(--line)}
 .thumb{width:40px;height:60px;border-radius:5px;object-fit:cover;background:linear-gradient(135deg,var(--sk2),var(--sk1));flex:none}
@@ -306,7 +306,6 @@ html.noside .wrap{grid-template-columns:48px minmax(0,1fr)}html.focus .wrap{grid
 html.noside aside{padding:8px 6px}html.noside :is(#side,.aistat,.side-top .primary,.sidehide,.appver .wide,.verrow button:not(#gear)){display:none}html.noside .sideshow,html.noside #gear{display:inline-flex;align-items:center;justify-content:center;flex:none;margin:0 auto}html.noside .appver{margin-top:auto;padding:8px 0 2px}html.noside .appver .ic{margin:0}html.noside .appver .primary{padding:0}
 /* DWM is visible only behind the project sidebar, including its collapsed state. */
 main{background:var(--bg)}
-html.acrylic{--sidebar-bg:rgba(8,9,12,var(--glass-tint,.68))}
 html.acrylic,html.acrylic body{background:transparent}
 html.acrylic aside{
   --panel:rgba(255,255,255,.035);--panel2:rgba(255,255,255,.065);
@@ -315,9 +314,9 @@ html.acrylic aside{
 html.acrylic aside button:hover{background:rgba(255,255,255,.07)}
 @media (prefers-reduced-transparency:reduce){
  html.acrylic,html.acrylic body{background:var(--bg)}
- html.acrylic{--sidebar-bg:var(--side)}
+ html.acrylic aside{background-color:var(--side)!important}
 }
-@media (forced-colors:active){html.acrylic body,html.acrylic aside{background:Canvas}}
+@media (forced-colors:active){html.acrylic body,html.acrylic aside{background:Canvas!important}}
 /* a control that looks like the text around it: rows and numbers that open something work from the keyboard too */
 button.rowlink{display:inline;height:auto;padding:0;border:0;border-radius:3px;background:none!important;font:inherit;color:inherit;white-space:normal;text-align:inherit;text-decoration:inherit;text-underline-offset:inherit}
 button.imgbtn{display:block;width:100%;height:auto;padding:0;border:0;background:none!important;border-radius:8px}.edlist:focus-visible{outline-offset:-2px}
@@ -481,7 +480,7 @@ main.fill:has(#edbody) .live .lbar{flex:1;min-width:48px;margin:0}
 @container(max-width:1060px){#edbody .ep-save button{font-size:12px;padding-inline:4px}#edsave .ic{display:none}}
 @container(min-width:670px){
  #edbody.columns{--dock:clamp(215px,var(--dock-size,24%),max(215px,100% - 720px));--left:clamp(285px,var(--list-size,35%),100% - var(--dock) - 330px);grid-template-columns:var(--left) minmax(0,1fr) var(--dock);grid-template-rows:minmax(0,1fr)}
- #edbody.columns.fold{--dock:0px}
+ #edbody.columns.fold{--dock:0px;grid-template-columns:var(--left) minmax(0,1fr) 0px}
  .columns .edpane{grid-area:1/2;max-height:none;border-left:1px solid var(--line2);border-top:none}
  #edbody.columns #edrefs{grid-area:1/3}
  .columns #grip-pane{display:none}
@@ -491,7 +490,7 @@ main.fill:has(#edbody) .live .lbar{flex:1;min-width:48px;margin:0}
  .columns .er,.columns .er-head{--num-default:52px;--half-gap:4px;column-gap:8px;padding-inline:7px}
  .columns .er-head{font-size:12px}
 }
-@container(max-width:1000px){
+@container(max-width:1080px){
  #edbody.columns{--dock:0px}
  #edbody:not(.columns){grid-template-columns:minmax(0,1fr)}
  #edbody:not(.fold) #edrefs{position:absolute;inset:0 0 0 auto;grid-area:auto;width:min(90%,var(--dock-size,330px));background:var(--float);z-index:5;box-shadow:-6px 0 20px #0004}

@@ -841,6 +841,7 @@ def test_layout(pg):
       try{
         const bg=e=>getComputedStyle(e).backgroundColor,side=document.querySelector("aside");
         root.classList.remove("acrylic");
+        applyTint();
         await painted();
         const solid=bg($("main"));
         if(!solid.startsWith("rgb(")||!bg(side).startsWith("rgb("))return "fallback "+solid+" "+bg(side);
@@ -854,7 +855,7 @@ def test_layout(pg):
           }else{
             probe.style.backgroundColor="rgba(8,9,12,"+tint/100+")";
             if(bg(side)!==bg(probe))return JSON.stringify([bg(side),bg(probe),root.className,
-              getComputedStyle(side).getPropertyValue('--glass-tint'),getComputedStyle(side).getPropertyValue('--sidebar-bg'),
+              side.style.backgroundColor,
               [...document.styleSheets[0].cssRules].filter(r=>r.selectorText&&side.matches(r.selectorText)).map(r=>r.cssText)]);
           }
         }
