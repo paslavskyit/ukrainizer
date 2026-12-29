@@ -815,16 +815,18 @@ def test_codex(pg, d):
 
 
 def drag_splitter(pg, key, dx, dy):
+    pg.js('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))')
     x, y = pg.js(f"""(()=>{{
       const g=$('grip-{key}');g.scrollIntoView({{block:'nearest'}});
       const r=g.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];
     }})()""")
     before = pg.js(f"edMeasure('{key}')")
+    pg.cmd('Input.dispatchMouseEvent', type='mouseMoved', x=x, y=y, buttons=0)
     pg.cmd('Input.dispatchMouseEvent', type='mousePressed', x=x, y=y, button='left', buttons=1, clickCount=1)
     pg.cmd('Input.dispatchMouseEvent', type='mouseMoved', x=x+dx, y=y+dy, button='left', buttons=1)
     pg.cmd('Input.dispatchMouseEvent', type='mouseReleased', x=x+dx, y=y+dy, button='left', clickCount=1)
     after = pg.js(f"edMeasure('{key}')")
-    assert after > before, (key, before, after, x, y)
+    assert after > before, (key, before, after, x, y, pg.js(f"[document.elementFromPoint({x},{y})?.id, edSizes, navigator.userAgent]"))
 
 
 def test_layout(pg):
@@ -862,6 +864,7 @@ def test_layout(pg):
         if acrylic_result is not True:
             problems.append(f'акрил лише під бічним меню ({preference}): {acrylic_result}')
     pg.cmd('Emulation.setEmulatedMedia', features=[])
+    if problems: print(problems)
     for tab in ('overview', 'strings', 'gloss', 'editor', 'check', 'cost', 'release', 'settings', 'claude'):
         pg.js(f"setTab('{tab}')")
         pg.wait({"editor": "$('eduk')&&$('edrefs').querySelectorAll('.ref').length===3",

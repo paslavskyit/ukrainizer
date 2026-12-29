@@ -74,13 +74,14 @@ function edDelta(key,delta){
 }
 function edDrag(e,key){
  if(e.button!==0||!e.isPrimary)return;
- const g=e.currentTarget,axis=g.ariaOrientation==="vertical"?"clientX":"clientY",start=e[axis],base=edMeasure(key);
+ const g=e.currentTarget,axis=g.getAttribute("aria-orientation")==="vertical"?"clientX":"clientY",start=e[axis],base=edMeasure(key);
  g.setPointerCapture(e.pointerId);g.classList.add("moving");
  g.onpointermove=ev=>{if(ev.pointerId===e.pointerId)edResize(key,base+edDelta(key,ev[axis]-start),false);};
- g.onlostpointercapture=()=>{g.onpointermove=g.onlostpointercapture=null;g.classList.remove("moving");edSizeStore();};
+ g.onpointerup=g.onpointermove;
+ g.onlostpointercapture=()=>{g.onpointermove=g.onpointerup=g.onlostpointercapture=null;g.classList.remove("moving");edSizeStore();};
 }
 function edSizeKey(e,key){
- const keys=e.currentTarget.ariaOrientation==="vertical"?["ArrowLeft","ArrowRight"]:["ArrowUp","ArrowDown"];
+ const keys=e.currentTarget.getAttribute("aria-orientation")==="vertical"?["ArrowLeft","ArrowRight"]:["ArrowUp","ArrowDown"];
  if(!keys.includes(e.key)&&e.key!=="Home")return;
  e.preventDefault();e.stopPropagation();
  edResize(key,e.key==="Home"?null:edMeasure(key)+edDelta(key,(e.key===keys[0]?-1:1)*(e.shiftKey?32:10)));
