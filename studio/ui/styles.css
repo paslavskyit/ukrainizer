@@ -306,14 +306,16 @@ html.noside .wrap{grid-template-columns:48px minmax(0,1fr)}html.focus .wrap{grid
 html.noside aside{padding:8px 6px}html.noside :is(#side,.aistat,.side-top .primary,.sidehide,.appver .wide,.verrow button:not(#gear)){display:none}html.noside .sideshow,html.noside #gear{display:inline-flex;align-items:center;justify-content:center;flex:none;margin:0 auto}html.noside .appver{margin-top:auto;padding:8px 0 2px}html.noside .appver .ic{margin:0}html.noside .appver .primary{padding:0}
 /* DWM is visible only behind the project sidebar, including its collapsed state. */
 main{background:var(--bg)}
-@media not (prefers-reduced-transparency:reduce){
- html.acrylic,html.acrylic body{background:transparent}
- html.acrylic aside{
+html.acrylic,html.acrylic body{background:transparent}
+html.acrylic aside{
   background:rgba(8,9,12,var(--glass-tint,.68));
   --panel:rgba(255,255,255,.035);--panel2:rgba(255,255,255,.065);
   --line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.13)
- }
- html.acrylic aside button:hover{background:rgba(255,255,255,.07)}
+}
+html.acrylic aside button:hover{background:rgba(255,255,255,.07)}
+@media (prefers-reduced-transparency:reduce){
+ html.acrylic,html.acrylic body{background:var(--bg)}
+ html.acrylic aside{background:var(--side)}
 }
 @media (forced-colors:active){html.acrylic body,html.acrylic aside{background:Canvas}}
 /* a control that looks like the text around it: rows and numbers that open something work from the keyboard too */
