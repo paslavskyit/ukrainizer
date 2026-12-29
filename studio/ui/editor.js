@@ -47,7 +47,7 @@ function edSizeApply(){
  function prop(key,value){body.style.setProperty("--"+key+"-size",value||"");}
  prop("list",s.list&&s.list+"px");
  prop("num",s.num&&"min("+s.num+"px,25%)");
- prop("src",s.src&&s.src+"fr");prop("uk",s.src&&(100-s.src)+"fr");
+ prop("src",(s.src??50)+"fr");prop("uk",(100-(s.src??50))+"fr");
  prop("dock",s.dock&&"clamp(185px,"+s.dock+"px,100% - 360px)");
  prop("pane",s.pane&&s.pane+"px");
  body.classList.toggle("manual-height",!!s.pane);

@@ -11,6 +11,7 @@ def thumbnail(path):
 
 
 def compare(folder):
+    errors = []
     for width in (1024, 1440):
         for tab in ("overview", "editor", "strings", "gloss", "settings", "cost", "release", "check", "claude"):
             name = f"layout_{tab}_{width}.png"
@@ -21,4 +22,6 @@ def compare(folder):
                 loud = sum(delta.histogram()[32:]) / (72*45)
                 if mean > 7 or loud > .045:
                     delta.save(Path(folder) / ("diff_" + name))
-                    raise AssertionError(f"{name}: visual drift {mean:.2f}, changed cells {loud:.1%}")
+                    errors.append(f"{name}: visual drift {mean:.2f}, changed cells {loud:.1%}")
+    if errors:
+        raise AssertionError('\n'.join(errors))

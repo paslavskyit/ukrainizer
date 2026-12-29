@@ -937,9 +937,10 @@ def test_layout(pg):
             assert pg.js("edDirty()&&$('eduk').value==='Чернетка'"), 'після зміни розміру чернетка лишається'
             assert pg.js("JSON.parse(localStorage.editorSizes)") == sizes
             pg.size(1440)
+            pg.js('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))')
             assert abs(pg.js("edMeasure('dock')") - sizes['dock']) <= 1
-            pg.js("$('grip-src').dispatchEvent(new MouseEvent('dblclick'))")
-            assert abs(pg.js("edMeasure('src')") - 50) < 1
+            pg.js("$('grip-src').dispatchEvent(new MouseEvent('dblclick',{bubbles:true,detail:2}))")
+            pg.wait("!('src' in edSizes)&&Math.abs(edMeasure('src')-50)<1", 'скидання ширини колонок')
             pg.js('edCancel()')
             # A reply for the same key in another project cannot update this list.
             assert pg.js("""(async()=>{
