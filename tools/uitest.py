@@ -1034,4 +1034,13 @@ def main():
 
 if __name__ == '__main__':
     if any(k in sys.argv for k in PARTS): main()
-    else: sys.exit(max([subprocess.run([sys.executable, '-I', os.path.abspath(__file__), k, *sys.argv[1:]]).returncode for k in PARTS]))  # a part must not see the games and tabs left by another
+    else:
+        from concurrent.futures import ThreadPoolExecutor
+
+        def run_part(part):
+            # Each child imports test_profile again after capturing Edge's real profile paths.
+            return subprocess.run([sys.executable, '-I', '-X', 'utf8', os.path.abspath(__file__), part, *sys.argv[1:]],
+                                  env={**os.environ, **_browser_paths}).returncode
+
+        with ThreadPoolExecutor(max_workers=len(PARTS) if os.environ.get('GITHUB_ACTIONS') == 'true' else 1) as pool:
+            sys.exit(int(any(list(pool.map(run_part, PARTS)))))
